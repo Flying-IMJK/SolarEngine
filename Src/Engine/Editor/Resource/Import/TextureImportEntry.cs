@@ -135,7 +135,7 @@ namespace SE.Editor
         /// <inheritdoc />
         public override bool Import()
         {
-            return AssetsImporting.Import(SourceUrl, ResultUrl, m_Settings.Settings);
+            return !AssetsImporting.Import(SourceUrl, ResultUrl, m_Settings.Settings);
         }
     }
 }

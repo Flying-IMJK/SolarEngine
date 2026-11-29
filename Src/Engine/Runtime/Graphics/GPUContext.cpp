@@ -13,6 +13,7 @@
 #include <Runtime/Resource/Assets/Materials/Material.h>
 #include <Runtime/Resource/Assets/Materials/Shader.h>
 #include <Runtime/Resource/Importers/AssetsImportingSystem.h>
+#include <Runtime/Resource/Importers/CreateMaterial.h>
 
 #include <Runtime/Graphics/Base/RenderGeometry.h>
 #include <Runtime/Graphics/Textures/GPUSampler.h>
@@ -171,18 +172,25 @@ namespace SE
             AssetContent::LoadAsyncInternal<Material>(SE_TEXT("Shaders/Materials/DefaultMaterial"));
 
         if (m_PrivateData->DefaultMaterial == nullptr)
-		{
-			String outPath = EngineContext::ProjectCacheFolder / "Shaders/Materials/DefaultMaterial" + ASSET_FILES_EXTENSION_WITH_DOT;
-			AssetsImporting::Create(AssetsImporting::CreateMaterialTag, outPath);
+        {
+            String outPath = EngineContext::ProjectCacheFolder / "Shaders/Materials/DefaultMaterial" + ASSET_FILES_EXTENSION_WITH_DOT;
+            MaterialOptions options;
+            if (!AssetsImporting::Create(AssetsImporting::CreateMaterialTag, outPath, &options))
+            {
+                return false;
+            }
 
-			m_PrivateData->DefaultMaterial = AssetContent::LoadAsyncInternal<Material>(SE_TEXT("Shaders/Materials/DefaultMaterial"));
-			if (m_PrivateData->DefaultMaterial == nullptr)
-			{
-				return false;
-			}
-		}
+            m_PrivateData->DefaultMaterial = AssetContent::LoadAsyncInternal<Material>(SE_TEXT("Shaders/Materials/DefaultMaterial"));
+            if (m_PrivateData->DefaultMaterial == nullptr)
+            {
+                return false;
+            }
+        }
 
-		m_PrivateData->DefaultMaterial->WaitForLoaded();
+        if (!m_PrivateData->DefaultMaterial->WaitForLoaded())
+        {
+            return false;
+        }
 
 		// m_PrivateData->DefaultDeformableMaterial = UID(0x639e12c0, 0x42d34bae, 0x89dd8b81, 0x7e1efc2d);
 

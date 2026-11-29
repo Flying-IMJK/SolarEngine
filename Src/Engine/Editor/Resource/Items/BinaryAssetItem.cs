@@ -30,9 +30,13 @@ namespace SE.Editor
         {
             // TODO: add internal call to content backend with fast import asset metadata gather (without asset loading)
             BinaryAsset asset = AssetContent.LoadAsync<BinaryAsset>(Id);
-            if (asset != null && !asset.WaitForLoaded(100))
+            if (asset != null)
             {
-                // Get meta from loaded asset
+                // Import metadata can survive a failed Shader compilation and is needed to retry it.
+                if (!asset.IsLoaded() && !asset.LastLoadFailed())
+                {
+                    asset.WaitForLoaded(100);
+                }
                 importPath = asset.GetImportPath();
                 return string.IsNullOrEmpty(importPath);
             }

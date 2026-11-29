@@ -210,6 +210,7 @@ namespace SE::Editor
     SpriteHandle EditorIcons::GameSettings128;
     SpriteHandle EditorIcons::VisualScript128;
     SpriteHandle EditorIcons::Document128;
+    SpriteHandle EditorIcons::Shader128;
     SpriteHandle EditorIcons::XBoxOne128;
     SpriteHandle EditorIcons::UWPStore128;
     SpriteHandle EditorIcons::ColorWheel128;

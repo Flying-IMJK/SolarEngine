@@ -5,14 +5,14 @@ namespace SE.Editor
     /// <summary>
     /// Content item that contains data.
     /// </summary>
-    public class SceneItem : JsonAssetItem
+    public class SceneAssetItem : JsonAssetItem
     {
         /// <summary>
-        /// Initializes a new instance of the <see cref="SceneItem"/> class.
+        /// Initializes a new instance of the <see cref="SceneAssetItem"/> class.
         /// </summary>
         /// <param name="path">The asset path.</param>
         /// <param name="id">The asset identifier.</param>
-        public SceneItem(string path, Guid id) : base(path, id, typeof(Scene))
+        public SceneAssetItem(string path, Guid id) : base(path, id, typeof(Scene))
         {
         }
 

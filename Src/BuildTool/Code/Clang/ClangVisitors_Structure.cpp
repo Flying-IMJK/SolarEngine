@@ -135,12 +135,14 @@ namespace SE::BuildTool
     {
         const uint32_t endOffset = GetExpansionOffset(clang_getRangeEnd(clang_getCursorExtent(argCr)));
         MarkMacro macro;
-        if (context->FindParameterMacro(headerID, previousEndOffset, endOffset, macro))
+        if (context->FindParameterMacro(headerID, previousEndOffset, endOffset, macro) &&
+            macro.HasApi() &&
+            (macro.api->parameterDirection == ApiParameterDirection::Out || macro.api->parameterDirection == ApiParameterDirection::Ref))
         {
             if (!parameter.type.isRef || parameter.type.isConst || parameter.type.isMoveRef)
             {
                 HeaderInfo const* pHeaderInfo = context->GetHeaderInfo(macro.headerID);
-                context->LogError("{0}({1},{2}): error: SE_PARAM requires a mutable lvalue reference parameter",
+                context->LogError("{0}({1},{2}): error: SE_PARAM Out/Ref requires a mutable lvalue reference parameter",
                                   pHeaderInfo->filePath, macro.fileLine, macro.fileColumn);
             }
             else

@@ -23,8 +23,7 @@ namespace SE
 		return true;
 	}
 
-	Scene::Scene(const SpawnParams& params)
-		: Actor(params)
+	Scene::Scene(const SpawnParams& params) : Actor(params)
 	{
 		m_Name = SE_TEXT("Scene");
 	}

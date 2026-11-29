@@ -99,7 +99,7 @@ namespace SE
 		/// Allocates the chunk in the output data so upgrader can write to it.
 		/// </summary>
 		/// <param name="index">The index of the chunk.</param>
-		/// <returns>True if cannot allocate it.</returns>
+		/// <returns>True if the chunk was allocated, otherwise false.</returns>
 		bool AllocateChunk(int32 index);
 
 		/// <summary>

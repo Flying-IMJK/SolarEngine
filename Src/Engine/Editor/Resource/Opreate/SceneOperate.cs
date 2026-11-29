@@ -13,7 +13,7 @@ namespace SE.Editor
 
         public override Color AccentColor => Color.FromRGB(0xbb37ef);
 
-        public override bool IsProxyFor(ContentItem item) => item is SceneItem;
+        public override bool IsProxyFor(ContentItem item) => item is SceneAssetItem;
         public override bool CanCreate(ContentFolder targetLocation) => targetLocation.CanHaveAssets;
 
         public override void Create(string outputPath, object argument = null)
@@ -23,7 +23,7 @@ namespace SE.Editor
 
         public override void Open(ContentItem item)
         {
-            if (item is SceneItem scene)
+            if (item is SceneAssetItem scene)
             {
                 Editor.Instance.Scene.OpenScene(scene.Id);
             }
@@ -31,7 +31,7 @@ namespace SE.Editor
 
         public override AssetItem ConstructItem(string path, Type typeId, Guid id)
         {
-            return new SceneItem(path, id);
+            return new SceneAssetItem(path, id);
         }
     }
 }

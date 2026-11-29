@@ -324,7 +324,7 @@ namespace SE::Editor
         const String path = EngineContext::ProjectCacheFolder / SE_TEXT("Editor/ModelHighlight.sge");
         if (!FileSystem::FileExists(path))
         {
-            CreateMaterial::Options options;
+            MaterialOptions options;
             options.Info.ShadingModel  = MaterialShadingModel::Unlit;
             options.Info.BlendMode     = MaterialBlendMode::Transparent;
             options.Info.FeaturesFlags = MaterialFeatures::DisableDepthWrite;

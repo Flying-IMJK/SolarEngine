@@ -206,6 +206,14 @@ namespace SE.Editor
                         return result;
                     }
                 }
+                if (project.Engine != null)
+                {
+                    AssetItem result = project.Engine.GetFolder().Find(id) as AssetItem;
+                    if (result != null)
+                    {
+                        return result;
+                    }
+                }
             }
             return null;
         }
@@ -564,6 +572,8 @@ namespace SE.Editor
             Operate.Add(new CubeTextureOperate());
             Operate.Add(new TextureOperate());
             Operate.Add(new ModelOperate());
+            Operate.Add(new ShaderOperate());
+            Operate.Add(new MaterialOperate());
             Operate.Add(new SceneOperate());
 
             // Create content folders nodes
@@ -572,6 +582,11 @@ namespace SE.Editor
             ProjectNode.Content = new MainContentTreeNode(ProjectNode, ContentFolderType.Content, EngineContext
                 .ProjectContentFolder);
             ProjectNode.Content.GetFolder().ParentFolder = ProjectNode.GetFolder();
+            ProjectNode.Engine = new MainContentTreeNode(ProjectNode, ContentFolderType.Other, EngineContext.ProjectCacheFolder);
+            ContentFolder engineFolder = ProjectNode.Engine.GetFolder();
+            engineFolder.FileName = "Engine";
+            engineFolder.ShortName = "Engine";
+            ProjectNode.Engine.Text = "Engine";
             Projects.Add(ProjectNode);
 
             RebuildInternal();
@@ -827,6 +842,10 @@ namespace SE.Editor
                 {
                     LoadFolder(project.Source, true);
                 }
+                if (project.Engine != null)
+                {
+                    LoadFolder(project.Engine, true);
+                }
             }
             m_IsDuringFastSetup = false;
             m_EnableEvents = enableEvents;
@@ -873,6 +892,34 @@ namespace SE.Editor
 
             ContentFolder folder = node.GetFolder();
             string path = folder.Path;
+
+            // Engine groups only the two mounted directories; never enumerate the rest of Cache.
+            if (node == ProjectNode?.Engine)
+            {
+                foreach (string name in new[] { "Assets", "Shaders" })
+                {
+                    string mountedPath = FileSystem.NormalizePath(FileSystem.CombinePaths(path, name));
+                    ContentFolder mountedFolder = folder.FindChild(mountedPath) as ContentFolder;
+                    if (mountedFolder == null && Directory.Exists(mountedPath))
+                    {
+                        MainContentTreeNode mountedNode = new MainContentTreeNode(node, ContentFolderType.Content, mountedPath);
+                        mountedFolder = mountedNode.GetFolder();
+                        m_ItemsCreated++;
+                        if (m_EnableEvents)
+                        {
+                            ItemAdded?.Invoke(mountedFolder);
+                            WorkspaceModified?.Invoke();
+                        }
+                    }
+                    if (mountedFolder != null)
+                    {
+                        LoadFolder(mountedFolder.Node, checkSubDirs);
+                    }
+                }
+                node.SortChildren();
+                return;
+            }
+
             bool canHaveAssets = node.GetCanHaveAssets();
 
             if (m_IsDuringFastSetup)

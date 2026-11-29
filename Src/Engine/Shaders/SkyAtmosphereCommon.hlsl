@@ -5,6 +5,8 @@
 // Planet-relative positions are km. Coefficients are km^-1; light uses engine linear units.
 static const float AtmospherePi = 3.14159265358979323846;
 static const float AtmosphereBoundaryOffset = 0.001;
+// Match the five-meter minimum camera height in SkyAtmospherePreCompute::Update.
+static const float AtmosphereCameraHeightOffset = 0.005;
 
 struct SkyAtmosphereParameters
 {

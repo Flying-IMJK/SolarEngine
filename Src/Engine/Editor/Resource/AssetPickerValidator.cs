@@ -45,7 +45,7 @@ namespace SE.Editor
                 }
                 if (value == null)
                 {
-                    if (m_Selected == null && m_SelectedItem is SceneItem)
+                    if (m_Selected == null && m_SelectedItem is SceneAssetItem)
                     {
                         // Deselect scene reference
                         m_SelectedItem.RemoveReference(this);
@@ -61,7 +61,7 @@ namespace SE.Editor
                     m_Selected = null;
                     OnSelectedItemChanged();
                 }
-                else if (value is SceneItem item)
+                else if (value is SceneAssetItem item)
                 {
                     if (m_SelectedItem == item)
                     {

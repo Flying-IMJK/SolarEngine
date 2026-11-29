@@ -31,6 +31,7 @@ namespace SE
     const String AssetsImporting::CreateTextureAsInitDataTag(SE_TEXT("TextureAsInitData"));
     const String AssetsImporting::CreateMaterialTag(SE_TEXT("Material"));
     const String AssetsImporting::CreateMaterialInstanceTag(SE_TEXT("MaterialInstance"));
+    const String AssetsImporting::CreateShaderTag(SE_TEXT("Shader"));
     const String AssetsImporting::CreateCubeTextureTag(SE_TEXT("CubeTexture"));
     const String AssetsImporting::CreateModelTag(SE_TEXT("Model"));
     const String AssetsImporting::CreateRawDataTag(SE_TEXT("RawData"));
@@ -396,6 +397,16 @@ namespace SE
             return false;
         }
         return Create(creator->Callback, outputPath, assetId, arg);
+    }
+
+    bool AssetsImporting::Create(const String& tag, const String& outputPath, const MaterialOptions& options)
+    {
+        if (tag != CreateMaterialTag)
+        {
+            LOG_WARNING("Resource", "Material options require the material creation tag.");
+            return false;
+        }
+        return Create(tag, outputPath, (void*)&options);
     }
 
     bool AssetsImporting::Import(const StringView& inputPath, const StringView& outputPath, UID& assetId, void* arg)

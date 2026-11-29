@@ -42,6 +42,14 @@ namespace SE
         SE_FUNCTION(API())
         virtual bool IsGraphShader() const = 0;
 
+        /// <summary>
+        /// Gets the material info, structure which describes material surface.
+        /// </summary>
+        FORCE_INLINE const MaterialInfo& Info() const
+        {
+            return GetInfo();
+        }
+
     public:
         /// <summary>
         /// Gets the material parameters collection.
@@ -61,32 +69,23 @@ namespace SE
         }
 
         /// <summary>
-        /// Gets a borrowed asset reference from a valid parameter of a loaded material.
-        /// Returns null for a non-asset or empty value. Does not load assets or resolve base-material overrides.
-        /// Query on the thread that owns material edits; keep the material alive while querying.
+        /// Gets a borrowed parameter from a loaded material, or null for an invalid index.
+        /// Query and use it on the thread that owns material edits; reacquire it after parameter rebuilds. /// </summary>
+        SE_FUNCTION(API())
+        MaterialParameter* GetParameter(int32 parameterIndex);
+
+        /// <summary>Gets a borrowed parameter by parameter ID (not object ID), or null if missing or unloaded. Same lifetime as the indexed query.</summary>
+        SE_FUNCTION(API())
+        MaterialParameter* GetParameter(const UID& parameterId);
+
+
+
+        /// <summary>
+        /// Gets a borrowed parameter by display name, or null if missing or unloaded.
+        /// Query and use it on the thread that owns material edits; reacquire it after parameter rebuilds.
         /// </summary>
         SE_FUNCTION(API())
-        Asset* GetParameterAsset(int32 parameterIndex) const
-        {
-            ENGINE_ASSERT(IsLoaded() && parameterIndex >= 0 && parameterIndex < Params.Count());
-            return Params[parameterIndex].GetAssetValue();
-        }
-
-        /// <summary>
-        /// Gets the material info, structure which describes material surface.
-        /// </summary>
-        FORCE_INLINE const MaterialInfo& Info() const
-        {
-            return GetInfo();
-        }
-
-        /// <summary>
-        /// Gets the material parameter.
-        /// </summary>
-        FORCE_INLINE MaterialParameter* GetParameter(const StringView& name)
-        {
-            return Params.Get(name);
-        }
+        MaterialParameter* GetParameter(const StringView& name);
 
         /// <summary>
         /// Gets the material parameter value.
@@ -95,7 +94,7 @@ namespace SE
         Variant GetParameterValue(const StringView& name);
 
         /// <summary>
-        /// Sets the material parameter value (and sets IsOverride to true).
+        /// Sets the material parameter value (and sets GetIsOverride to true).
         /// </summary>
         /// <param name="name">The parameter name.</param>
         /// <param name="value">The value to set.</param>

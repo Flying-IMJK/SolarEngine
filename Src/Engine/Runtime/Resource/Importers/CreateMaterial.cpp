@@ -122,7 +122,7 @@ namespace SE
         }
     }
 
-    CreateMaterial::Options::Options()
+    MaterialOptions::MaterialOptions()
     {
         Info.Domain = MaterialDomain::Surface;
         Info.BlendMode = MaterialBlendMode::Opaque;
@@ -147,20 +147,20 @@ namespace SE
 
         if (!context.CustomArg)
         {
-            LOG_ERROR("Resource", "Material creation requires explicit source options.");
+            LOG_ERROR("Resource", "Material creation requires explicit source MaterialOptions.");
             return CreateAssetResult::Error;
         }
-        const Options&        options = *static_cast<const Options*>(context.CustomArg);
+        const MaterialOptions& materialOptions = *static_cast<const MaterialOptions*>(context.CustomArg);
         ShaderStorage::Header shaderHeader;
         Platform::MemoryClear(&shaderHeader, sizeof(shaderHeader));
-        shaderHeader.Material.Info   = options.Info;
+        shaderHeader.Material.Info   = materialOptions.Info;
 
-        if (options.ShaderID.IsValid())
+        if (materialOptions.ShaderID.IsValid())
         {
             shaderHeader.Material.GraphVersion = -1;
-            shaderHeader.Material.ShaderID     = options.ShaderID;
+            shaderHeader.Material.ShaderID     = materialOptions.ShaderID;
 
-            Shader* shader = AssetContent::LoadAsync<Shader>(options.ShaderID);
+            Shader* shader = AssetContent::LoadAsync<Shader>(materialOptions.ShaderID);
             if (!shader || !shader->WaitForLoaded())
             {
                 LOG_ERROR("Resource", "Cannot load the Shader used to create a material.");
@@ -170,7 +170,7 @@ namespace SE
             Threading::ScopeLock shaderLock(shader->Locker);
             if (!IShaderAsset::IsNullRenderer())
             {
-                MaterialShader* material = MaterialShader::Create(shader->GetGPUShader(), options.Info);
+                MaterialShader* material = MaterialShader::Create(shader->GetGPUShader(), materialOptions.Info);
                 if (!material)
                 {
                     return CreateAssetResult::Error;
@@ -183,7 +183,7 @@ namespace SE
             parameters.SyncShaderParameters(shader->GetMaterialParameters());
             MemoryWriteStream parameterStream(256);
             parameters.Save(&parameterStream);
-            if (context.AllocateChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS))
+            if (!context.AllocateChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS))
             {
                 return CreateAssetResult::CannotAllocateChunk;
             }
@@ -193,12 +193,14 @@ namespace SE
         {
             shaderHeader.Material.GraphVersion = MATERIAL_GRAPH_VERSION;
             {
-                // Graph source and its initial authoring values are fixed by the creation options.
+                // Graph source and its initial authoring values are fixed by the creation MaterialOptions.
 
                 // Generate Visject Surface with custom material properties setup
                 auto layer = MaterialLayer::CreateDefault(context.Data.Header.ID);
-                if (context.AllocateChunk(SHADER_FILE_CHUNK_VISJECT_SURFACE))
+                if (!context.AllocateChunk(SHADER_FILE_CHUNK_VISJECT_SURFACE))
+                {
                     return CreateAssetResult::CannotAllocateChunk;
+                }
                 layer->Graph.Nodes.EnsureCapacity(32);
                 layer->Root = &layer->Graph.Nodes[0];
                 for (auto& box : layer->Root->Boxes)
@@ -208,23 +210,23 @@ namespace SE
 
                 // Diffuse + Mask
                 ShaderGraphNode<>* diffuseTextureNode;
-                AddInput(layer, meta, MaterialGraphBoxes::Color, options.Diffuse.Texture, options.Diffuse.Color, Colors::Black, Float2::Zero, &diffuseTextureNode);
-                if (diffuseTextureNode && options.Diffuse.HasAlphaMask)
+                AddInput(layer, meta, MaterialGraphBoxes::Color, materialOptions.Diffuse.Texture, materialOptions.Diffuse.Color, Colors::Black, Float2::Zero, &diffuseTextureNode);
+                if (diffuseTextureNode && materialOptions.Diffuse.HasAlphaMask)
                 {
                     CONNECT(layer->Root->Boxes[static_cast<int32>(MaterialGraphBoxes::Mask)], diffuseTextureNode->Boxes[5]);
                 }
 
                 // Emissive
-                AddInput(layer, meta, MaterialGraphBoxes::Emissive, options.Emissive.Texture, options.Emissive.Color, Colors::Black, Float2(0, 200));
+                AddInput(layer, meta, MaterialGraphBoxes::Emissive, materialOptions.Emissive.Texture, materialOptions.Emissive.Color, Colors::Black, Float2(0, 200));
 
                 // Opacity
-                AddInput(layer, meta, MaterialGraphBoxes::Opacity, options.Opacity.Texture, options.Opacity.Value, 1.0f, Float2(0, 400));
+                AddInput(layer, meta, MaterialGraphBoxes::Opacity, materialOptions.Opacity.Texture, materialOptions.Opacity.Value, 1.0f, Float2(0, 400));
 
                 // Opacity
-                AddInput(layer, meta, MaterialGraphBoxes::Roughness, options.Roughness.Texture, options.Roughness.Value, 0.5f, Float2(200, 400));
+                AddInput(layer, meta, MaterialGraphBoxes::Roughness, materialOptions.Roughness.Texture, materialOptions.Roughness.Value, 0.5f, Float2(200, 400));
 
                 // Normal
-                auto normalMap = AddTextureNode(layer, options.Normals.Texture, true);
+                auto normalMap = AddTextureNode(layer, materialOptions.Normals.Texture, true);
                 if (normalMap)
                 {
                     CONNECT(layer->Root->Boxes[static_cast<int32>(MaterialGraphBoxes::Normal)], normalMap->Boxes[1]);

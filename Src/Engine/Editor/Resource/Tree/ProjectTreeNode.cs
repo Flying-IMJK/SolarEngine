@@ -25,6 +25,11 @@ namespace SE.Editor
         public MainContentTreeNode Source;
 
         /// <summary>
+        /// The engine assets group backed by the project cache.
+        /// </summary>
+        public MainContentTreeNode Engine;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="ProjectTreeNode"/> class.
         /// </summary>
         public ProjectTreeNode(ProjectInfo project) : base(null, project.ProjectFolderPath)

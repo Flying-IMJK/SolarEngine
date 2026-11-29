@@ -304,21 +304,20 @@ namespace SE.Editor
             };
 
             //
-            var sun = new DirectionalLight();
-            sun.Name = "Sun";
-            sun.LocalPosition = new Float3(40, 160, 0);
-            sun.LocalQuaternion = Quaternion.Euler(new Float3(45, 0, 0));
+            var sun = scene.AddChild<DirectionalLight>();
+            sun.Name = "DirectionalLight";
+            sun.LocalPosition = new Float3(0, 0, 0);
+            sun.LocalEulerAngles = new Float3(45, 0, 0);
             sun.StaticFlags = StaticMask.FullyStatic;
 
-            Level.SpawnActor(sun, scene);
 
             //
-            var sky = new Sky();
+            var sky = scene.AddChild<Sky>();
             sky.Name = "Sky";
-            sky.LocalPosition = new Float3(40, 150, 0);
+            sky.LocalPosition = new Float3(0, 0, 0);
             sky.StaticFlags = StaticMask.FullyStatic;
 
-            Level.SpawnActor(sky, scene);
+
             //
             //var skyLight = new SkyLight();
             //skyLight.Mode = SkyLight.Modes.CustomTexture;
@@ -326,25 +325,26 @@ namespace SE.Editor
             //skyLight.CustomTexture = FlaxEngine.Content.LoadAsyncInternal<CubeTexture>(EditorAssets.DefaultSkyCubeTexture);
             //skyLight.StaticFlags = StaticMask.FullyStatic;
             //
-            var floor = new StaticModel();
+            var floor = scene.AddChild<StaticModel>();
             floor.Name = "Sphere";
-            floor.Scale = new Float3(4, 0.5f, 4);
-            floor.Model = AssetContent.LoadAsync<Model>(FileSystem.CombinePaths(EngineContext.ProjectCacheFolder, "Assets/Models/Sphere.seg"));
+            floor.Scale = new Float3(1, 1, 1);
+            floor.Model = AssetContent.LoadInternal<Model>("Assets/Models/Sphere");
             if (floor.Model)
             {
                 floor.Model.WaitForLoaded();
-                //floor.SetMaterial(0, AssetContent.LoadAsync<MaterialBase>(FileSystem.CombinePaths(EngineContext.ProjectCacheFolder, "Assets/Models/WhiteMaterial.flax")));
+                floor.SetMaterial(0, AssetContent.LoadInternal<MaterialBase>("Shaders/Materials/DefaultMaterial"));
             }
             floor.StaticFlags = StaticMask.FullyStatic;
 
-            Level.SpawnActor(floor, scene);
 
             //
-            var cam = new Camera();
+            var cam = scene.AddChild<Camera>();
             cam.Name = "Camera";
-            cam.Position = new Float3(0, 150, -300);
+            cam.Position = new Float3(0, 0, -300);
 
-            Level.SpawnActor(cam, scene);
+            var fog = scene.AddChild<ExponentialHeightFog>();
+            fog.Name = "Fog";
+            fog.Position = new Float3(0, 0, 0);
 
             // Serialize
             Level.SaveSceneToBytes(scene, out byte[] bytes);

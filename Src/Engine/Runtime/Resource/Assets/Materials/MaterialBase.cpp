@@ -1,11 +1,12 @@
 
-#include "MaterialBase.h"
+#include <Runtime/Resource/Assets/Materials/MaterialBase.h>
 
-#include "Material.h"
-#include "MaterialInstance.h"
-#include "Runtime/Render/Assets/Material/MaterialShader.h"
-#include "Runtime/Utilities/Variant.h"
-#include "Runtime/Resource/AssetContent.h"
+#include <Runtime/Core/Thread/Threading.h>
+#include <Runtime/Render/Assets/Material/MaterialShader.h>
+#include <Runtime/Resource/AssetContent.h>
+#include <Runtime/Resource/Assets/Materials/Material.h>
+#include <Runtime/Resource/Assets/Materials/MaterialInstance.h>
+#include <Runtime/Utilities/Variant.h>
 
 namespace SE
 {
@@ -25,7 +26,25 @@ namespace SE
 		return Variant::Null;
 	}
 
-	void MaterialBase::SetParameterValue(const StringView& name, const Variant& value, bool warnIfMissing)
+    MaterialParameter* MaterialBase::GetParameter(int32 parameterIndex)
+    {
+        Threading::ScopeLock lock(Locker);
+        return IsLoaded() && parameterIndex >= 0 && parameterIndex < Params.Count() ? &Params[parameterIndex] : nullptr;
+    }
+
+    MaterialParameter* MaterialBase::GetParameter(const UID& parameterId)
+    {
+        Threading::ScopeLock lock(Locker);
+        return IsLoaded() ? Params.Get(parameterId) : nullptr;
+    }
+
+    MaterialParameter* MaterialBase::GetParameter(const StringView& name)
+    {
+        Threading::ScopeLock lock(Locker);
+        return IsLoaded() ? Params.Get(name) : nullptr;
+    }
+
+    void MaterialBase::SetParameterValue(const StringView& name, const Variant& value, bool warnIfMissing)
 	{
 		const auto param = Params.Get(name);
 		if (param)

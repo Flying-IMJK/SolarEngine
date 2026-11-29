@@ -149,11 +149,12 @@ void CS_AerialPerspective(uint3 id : SV_DispatchThreadID)
     {
         direction = normalize(mul(float4(viewPosition.xyz, 0.0), data.View.InvView).xyz);
     }
-    if (length(camera) < data.Atmosphere.RadiiDensity.x)
+    float height = length(camera);
+    // Use the same minimum pixel-origin height as PhysicalSky.
+    float minimumHeight = data.Atmosphere.RadiiDensity.x + AtmosphereCameraHeightOffset;
+    if (height < minimumHeight)
     {
-        // Orthographic pixel origins can lie below the planet even with a valid view origin.
-        AerialPerspectiveOutput[id] = float4(0.0, 0.0, 0.0, 1.0);
-        return;
+        camera = (height > 0.0 ? camera / height : float3(0.0, 1.0, 0.0)) * minimumHeight;
     }
     float3 origin = camera + direction * data.View.AerialPerspective.x;
     float distance = AtmosphereAerialDistance(float(id.z));

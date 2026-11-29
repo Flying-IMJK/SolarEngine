@@ -1,6 +1,7 @@
 
 #include <Runtime/Level/Actor.h>
 
+#include "Runtime/Core/Scripting/ManagedCLR/CLRClass.h"
 #include <Runtime/Core/Profiler/ProfilerCPU.h>
 #include <Runtime/Core/Scripting/Scripting.h>
 #include <Runtime/Core/Serialization/JsonTools.h>
@@ -414,6 +415,108 @@ namespace SE
             auto e = Children.Get()[i];
             if (e->GetName() == name)
                 return e;
+        }
+        return nullptr;
+    }
+
+    Actor* Actor::GetChild(const CLRClass* type) const
+    {
+        if (type == nullptr)
+        {
+            return nullptr;
+        }
+
+        if (type->IsInterface())
+        {
+            for (auto child : Children)
+            {
+                if (child->GetClass()->HasInterface(type))
+                {
+                    return child;
+                }
+            }
+        }
+        else
+        {
+            for (auto child : Children)
+            {
+                if (child->GetClass()->IsSubClassOf(type))
+                {
+                    return child;
+                }
+            }
+        }
+        return nullptr;
+    }
+
+
+    Actor* Actor::FindActor(const StringView& name) const
+    {
+        Actor* result = nullptr;
+        if (m_Name == name)
+        {
+            result = const_cast<Actor*>(this);
+        }
+        else
+        {
+            for (int32 i = 0; i < Children.Count(); i++)
+            {
+                result = Children[i]->FindActor(name);
+                if (result)
+                {
+                    break;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    Actor* Actor::FindActor(const CLRClass* type, bool activeOnly) const
+    {
+        if (type == nullptr)
+        {
+            return nullptr;
+        }
+        
+        if (activeOnly && !m_IsActive)
+        {
+            return nullptr;
+        }
+
+        if ((GetClass()->IsSubClassOf(type) || GetClass()->HasInterface(type)))
+        {
+            return const_cast<Actor*>(this);
+        }
+
+        for (auto child : Children)
+        {
+            const auto actor = child->FindActor(type, activeOnly);
+            if (actor)
+                return actor;
+        }
+        return nullptr;
+    }
+
+    Actor* Actor::FindActor(const CLRClass* type, const StringView& name) const
+    {
+        if (type == nullptr)
+        {
+            return nullptr;
+        }
+
+        if ((GetClass()->IsSubClassOf(type) || GetClass()->HasInterface(type)) && m_Name == name)
+        {
+            return const_cast<Actor*>(this);
+        }
+
+        for (auto child : Children)
+        {
+            const auto actor = child->FindActor(type, name);
+            if (actor)
+            {
+                return actor;
+            }
         }
         return nullptr;
     }

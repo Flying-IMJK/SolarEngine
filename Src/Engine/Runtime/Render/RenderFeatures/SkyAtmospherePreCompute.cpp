@@ -207,14 +207,14 @@ namespace SE
         cameraPosition.Z *= 0.001f;
 
         const float height = cameraPosition.Length();
-        if (cameraPosition.IsNaN() || cameraPosition.IsInfinity() || !std::isfinite(height) || height < atmosphereData.GroundRadius)
-        {
-            LOG_ERROR("Render", "Atmosphere camera must be finite and on or above the planet surface.");
-            return false;
-        }
 
-        // A one-meter radial offset prevents the surface origin from intersecting itself.
-        cameraPosition *= Math::Max(height, atmosphereData.GroundRadius + 0.001f) / height;
+        // Keep the atmosphere camera at least five meters above the virtual ground, even underground.
+        const float minimumHeight = atmosphereData.GroundRadius + 0.005f;
+        if (height < minimumHeight)
+        {
+            // The planet center has no radial direction; use world up there.
+            cameraPosition = (height > 0.0f ? cameraPosition / height : Float3::Up) * minimumHeight;
+        }
         const Float3 up = Float3::Normalize(cameraPosition);
         const Float3 reference = std::abs(up.Z) < 0.99f ? Float3::Forward : Float3::Right;
         const Float3 right = Float3::Normalize(Float3::Cross(up, reference));

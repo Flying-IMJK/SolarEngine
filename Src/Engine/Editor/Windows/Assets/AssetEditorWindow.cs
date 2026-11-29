@@ -201,13 +201,14 @@ namespace SE.Editor
         protected bool m_IsWaitingForLoaded;
         protected bool m_IsImporting;
         protected bool m_LastImportFailed;
-        private volatile int m_ImportResult;
+        private int m_ImportResult;
 
         public T Asset => m_Asset;
 
         protected AssetEditorWindowBase(Editor editor, AssetItem item) : base(editor, item)
         {
             AssetContent.AssetReloading += OnAssetReloadingInternal;
+            Editor.Importing.ImportFileBegin += OnImportFileBegin;
             Editor.Importing.ImportFileEnd += OnImportFileEnd;
         }
 
@@ -272,13 +273,15 @@ namespace SE.Editor
 
         public override void OnUpdate()
         {
-            int result = m_ImportResult;
+            int result = System.Threading.Interlocked.Exchange(ref m_ImportResult, 0);
             if (result != 0)
             {
-                m_ImportResult = 0;
-                m_IsImporting = false;
-                m_LastImportFailed = result == 2;
-                m_IsWaitingForLoaded = true;
+                m_IsImporting = result == -1;
+                if (result > 0)
+                {
+                    m_LastImportFailed = result == 2;
+                    m_IsWaitingForLoaded = true;
+                }
             }
             if (m_IsWaitingForLoaded && !m_IsImporting)
             {
@@ -309,13 +312,22 @@ namespace SE.Editor
             }
         }
 
+        private void OnImportFileBegin(IFileEntryAction entry)
+        {
+            AssetItem item = m_Item;
+            if (item != null && string.Equals(entry.ResultUrl, item.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                System.Threading.Interlocked.Exchange(ref m_ImportResult, -1);
+            }
+        }
+
         private void OnImportFileEnd(IFileEntryAction entry, bool failed)
         {
             // Import callbacks can run on a worker; dispatch GUI work from OnUpdate.
             AssetItem item = m_Item;
             if (item != null && string.Equals(entry.ResultUrl, item.Path, StringComparison.OrdinalIgnoreCase))
             {
-                m_ImportResult = failed ? 2 : 1;
+                System.Threading.Interlocked.Exchange(ref m_ImportResult, failed ? 2 : 1);
             }
         }
 
@@ -331,6 +343,7 @@ namespace SE.Editor
         protected override void UnlinkItem()
         {
             AssetContent.AssetReloading -= OnAssetReloadingInternal;
+            Editor.Importing.ImportFileBegin -= OnImportFileBegin;
             Editor.Importing.ImportFileEnd -= OnImportFileEnd;
             m_Asset = null;
             base.UnlinkItem();

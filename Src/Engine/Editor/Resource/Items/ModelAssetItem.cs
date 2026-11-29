@@ -8,11 +8,10 @@ namespace SE.Editor
     /// <summary>
     /// Implementation of <see cref="BinaryAssetItem"/> for <see cref="Model"/> assets.
     /// </summary>
-    public class ModelItem : BinaryAssetItem
+    public class ModelAssetlItem : BinaryAssetItem
     {
         /// <inheritdoc />
-        public ModelItem(string path, Guid id, Type typeID)
-            : base(path, id, typeID, ContentItemSearchFilter.Model)
+        public ModelAssetlItem(string path, Guid id, Type typeID): base(path, id, typeID, ContentItemSearchFilter.Model)
         {
         }
 

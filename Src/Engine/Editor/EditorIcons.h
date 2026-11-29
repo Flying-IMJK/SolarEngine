@@ -158,6 +158,8 @@ namespace SE::Editor
         SE_FIELD(API(ReadOnly)) static SpriteHandle GameSettings128;
         SE_FIELD(API(ReadOnly)) static SpriteHandle VisualScript128;
         SE_FIELD(API(ReadOnly)) static SpriteHandle Document128;
+        // Icon field names match the name-based asset loader and managed API.
+        SE_FIELD(API(ReadOnly)) static SpriteHandle Shader128;
         SE_FIELD(API(ReadOnly)) static SpriteHandle XBoxOne128;
         SE_FIELD(API(ReadOnly)) static SpriteHandle UWPStore128;
         SE_FIELD(API(ReadOnly)) static SpriteHandle ColorWheel128;

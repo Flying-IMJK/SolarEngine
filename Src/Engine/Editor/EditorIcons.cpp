@@ -129,6 +129,7 @@ namespace SE::Editor
 			DEFINE_ICON_PACK(EditorIcons::GameSettings128),
 			DEFINE_ICON_PACK(EditorIcons::VisualScript128),
 			DEFINE_ICON_PACK(EditorIcons::Document128),
+            DEFINE_ICON_PACK(EditorIcons::Shader128),
 			DEFINE_ICON_PACK(EditorIcons::XBoxOne128),
 			DEFINE_ICON_PACK(EditorIcons::UWPStore128),
 			DEFINE_ICON_PACK(EditorIcons::ColorWheel128),

@@ -204,13 +204,15 @@ namespace SE
 		SE_FUNCTION(API())
 		Actor* GetChild(const StringView& name) const;
 
-		/*/// <summary>
+		/// <summary>
 		/// Gets the child actor of the given type.
 		/// </summary>
 		/// <param name="type">Type of the actor to search for. Includes any actors derived from the type.</param>
 		/// <returns>The child actor or null.</returns>
-		Actor* GetChild(const MClass* type) const;
+		SE_FUNCTION(API())
+		Actor* GetChild(const CLRClass* type) const;
 
+		/*
 		/// <summary>
 		/// Gets the child actor of the given type.
 		/// </summary>
@@ -258,6 +260,65 @@ namespace SE
 					result.Add((T*)child);
 			return result;
 		}*/
+
+		/// <summary>
+		/// Tries to find the actor with the given name in this actor hierarchy (checks this actor and all children hierarchy).
+		/// </summary>
+		/// <param name="name">The name of the actor.</param>
+		/// <returns>Actor instance if found, null otherwise.</returns>
+		SE_FUNCTION(API()) 
+		Actor* FindActor(const StringView& name) const;
+
+		/// <summary>
+		/// Tries to find the actor of the given type in this actor hierarchy (checks this actor and all children hierarchy).
+		/// </summary>
+		/// <param name="type">Type of the actor to search for. Includes any actors derived from the type. Supports interface types.</param>
+		/// <param name="activeOnly">Finds only a active actor.</param>
+		/// <returns>Actor instance if found, null otherwise.</returns>
+		SE_FUNCTION(API())
+		Actor* FindActor(const CLRClass* type, bool activeOnly = false) const;
+
+		/// <summary>
+		/// Tries to find the actor of the given type and name in this actor hierarchy (checks this actor and all children hierarchy).
+		/// </summary>
+		/// <param name="type">Type of the actor to search for. Includes any actors derived from the type. Supports interface types.</param>
+		/// <param name="name">The name of the actor.</param>
+		/// <returns>Actor instance if found, null otherwise.</returns>
+		SE_FUNCTION(API()) 
+		Actor* FindActor(const CLRClass* type, const StringView& name) const;
+
+		/// <summary>
+		/// Tries to find the actor of the given type in this actor hierarchy (checks this actor and all children hierarchy).
+		/// </summary>
+		/// <returns>Actor instance if found, null otherwise.</returns>
+		template<typename T>
+		FORCE_INLINE T* FindActor() const
+		{
+			return (T*)FindActor(T::GetStaticClass());
+		}
+
+		/// <summary>
+		/// Tries to find the actor of the given type and name in this actor hierarchy (checks this actor and all children hierarchy).
+		/// </summary>
+		/// <param name="name">The name of the actor.</param>
+		/// <returns>Actor instance if found, null otherwise.</returns>
+		template<typename T>
+		FORCE_INLINE T* FindActor(const StringView& name) const
+		{
+			return (T*)FindActor(T::GetStaticClass(), name);
+		}
+
+		/// <summary>
+		/// Tries to find the actor of the given type and tag in this actor hierarchy (checks this actor and all children hierarchy).
+		/// </summary>
+		/// <param name="tag">The tag of the actor to search for.</param>
+		/// <returns>Actor instance if found, null otherwise.</returns>
+		template<typename T>
+		FORCE_INLINE T* FindActor(const Tag& tag) const
+		{
+			return (T*)FindActor(T::GetStaticClass(), tag);
+		}
+
 
 		/// <summary>
 		/// Destroys the children. Calls Object.Destroy on every child actor and unlinks them for this actor.
@@ -488,7 +549,7 @@ namespace SE
 		/// Gets local rotation of the actor in parent actor space.
 		/// </summary>
 		/// <code>Actor.LocalOrientation *= Quaternion.Euler(0, 10 * Time.DeltaTime, 0)</code>
-		SE_FUNCTION(API(Prop, Attributes = "HideInEditor"))
+		SE_FUNCTION(API(Attributes = "HideInEditor"))
 		FORCE_INLINE Quaternion GetLocalQuaternion() const
 		{
 			return m_LocalTransform.Orientation;
@@ -498,7 +559,7 @@ namespace SE
 		/// Sets local rotation of the actor in parent actor space.
 		/// </summary>
 		/// <param name="value">The value to set.</param>
-		SE_FUNCTION(API(Prop, Attributes = "HideInEditor"))
+		SE_FUNCTION(API(Attributes = "HideInEditor"))
 		void SetLocalQuaternion(const Quaternion& value);
 
 		/// <summary>
@@ -523,14 +584,14 @@ namespace SE
 		/// </summary>
 		/// <param name="worldToLocal">The world to local matrix.</param>
 		SE_FUNCTION(API())
-		void GetWorldToLocalMatrix(Matrix& worldToLocal) const;
+		void GetWorldToLocalMatrix(SE_PARAM(API(Out)) Matrix& worldToLocal) const;
 
 		/// <summary>
 		/// Gets the matrix that transforms a point from the local space of the actor to world space.
 		/// </summary>
 		/// <param name="localToWorld">The world to local matrix.</param>
 		SE_FUNCTION(API())
-		void GetLocalToWorldMatrix(Matrix& localToWorld) const;
+		void GetLocalToWorldMatrix(SE_PARAM(API(Out)) Matrix& localToWorld) const;
 	public:
 
 		/// <summary>

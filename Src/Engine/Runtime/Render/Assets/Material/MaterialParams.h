@@ -2,6 +2,7 @@
 #include <Runtime/Core/Math/Color.h>
 #include <Runtime/Core/Math/Vector2.h>
 #include <Runtime/Core/Math/Vector3.h>
+#include <Runtime/Core/Scripting/ScriptingObject.h>
 #include <Runtime/Core/Types/Collections/DataContainer.h>
 #include <Runtime/Core/Types/Object.h>
 #include <Runtime/Core/Types/Strings/String.h>
@@ -35,6 +36,7 @@ namespace SE
     /// <summary>
     /// The material parameter types.
     /// </summary>
+    SE_ENUM(API())
     enum class MaterialParameterType : byte
     {
         /// <summary>
@@ -143,6 +145,7 @@ namespace SE
         GlobalSDF = 20,
     };
 
+    SE_ENUM(API())
     enum class MaterialParameterSetResult : byte
     {
         Success,
@@ -180,8 +183,11 @@ namespace SE
     /// <summary>
     /// Material variable object. Allows to modify material parameter value at runtime.
     /// </summary>
-    class SE_API_RUNTIME MaterialParameter : public Object
+    SE_CLASS(API(NoSpawn))
+    class SE_API_RUNTIME MaterialParameter : public ScriptingObject
     {
+        SCRIPTING_TYPE_NO_SPAWN(MaterialParameter)
+
         friend MaterialParams;
         friend MaterialInstance;
     private:
@@ -189,8 +195,8 @@ namespace SE
 
         UID m_ParamId;
         MaterialParameterType m_Type = MaterialParameterType::Invalid;
-        bool m_IsPublic;
-        bool m_Override;
+        bool m_IsPublic = false;
+        bool m_Override = false;
         StringID m_ShaderName;
 
         union
@@ -231,6 +237,7 @@ namespace SE
         }
 
     public:
+        SE_FUNCTION(API(Prop))
         FORCE_INLINE UID GetID() const
         {
             return m_Id;
@@ -239,6 +246,7 @@ namespace SE
         /// <summary>
         /// Gets the parameter ID (not the parameter instance Id but the original parameter ID).
         /// </summary>
+        SE_FUNCTION(API(Prop))
         FORCE_INLINE UID GetParameterID() const
         {
             return m_ParamId;
@@ -247,6 +255,7 @@ namespace SE
         /// <summary>
         /// Gets the parameter type.
         /// </summary>
+        SE_FUNCTION(API(Prop))
         FORCE_INLINE MaterialParameterType GetParameterType() const
         {
             return m_Type;
@@ -255,6 +264,7 @@ namespace SE
         /// <summary>
         /// Gets the parameter name.
         /// </summary>
+        SE_FUNCTION(API(Prop))
         FORCE_INLINE const String& GetName() const
         {
             return m_Name;
@@ -263,6 +273,7 @@ namespace SE
         /// <summary>
         /// Returns true is parameter is public visible.
         /// </summary>
+        SE_FUNCTION(API(Prop))
         FORCE_INLINE bool IsPublic() const
         {
             return m_IsPublic;
@@ -271,7 +282,8 @@ namespace SE
         /// <summary>
         /// Returns true is parameter is overriding the value.
         /// </summary>
-        FORCE_INLINE bool IsOverride() const
+        SE_FUNCTION(API(Prop))
+        FORCE_INLINE bool GetIsOverride() const
         {
             return m_Override;
         }
@@ -279,6 +291,7 @@ namespace SE
         /// <summary>
         /// Sets the value override mode.
         /// </summary>
+        SE_FUNCTION(API(Prop))
         void SetIsOverride(bool value)
         {
             m_Override = value;
@@ -289,11 +302,14 @@ namespace SE
 
     public:
         /// <summary>
-        /// Gets the value of the parameter.
+        /// Gets the parameter's stored value. Read it on the thread that owns material edits.
         /// </summary>
         /// <returns>The value.</returns>
+        SE_FUNCTION(API(Prop))
         Variant GetValue() const;
 
+        /// Gets a borrowed asset reference, or null for an empty or non-asset value. Does not load assets.
+        SE_FUNCTION(API(Prop))
         FORCE_INLINE Asset* GetAssetValue() const
         {
             return m_AsAsset.Get();
@@ -305,14 +321,18 @@ namespace SE
         }
 
         /// <summary>
-        /// Tries to set the parameter value and reports a deterministic failure reason.
+        /// Tries to set the stored value and reports a deterministic failure reason without changing it on failure.
+        /// Edit between draws on the main thread. The caller controls the parameter's override flag.
         /// </summary>
+        SE_FUNCTION(API())
         MaterialParameterSetResult TrySetValue(const Variant& value);
 
         /// <summary>
-        /// Sets the value of the parameter. Kept as the compatibility logging wrapper.
+        /// Sets the stored value, logging type errors. Edit between draws on the main thread.
+        /// The caller controls the parameter's override flag.
         /// </summary>
         /// <param name="value">The value.</param>
+        SE_FUNCTION(API(Prop))
         void SetValue(const Variant& value);
 
     public:
@@ -340,7 +360,6 @@ namespace SE
 
     private:
         void clone(const MaterialParameter* param);
-
     };
 
     /// <summary>

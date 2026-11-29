@@ -270,6 +270,11 @@ namespace SE::BuildTool
             expr = Utils::String::Format("CLRUtils::UnboxScriptingTypeHandle((CLRTypeObject*){0})", expr);
             return true;
         }
+        if (IsTypeName(baseType, "CLRClass"))
+        {
+            expr = Utils::String::Format("CLRUtils::GetClass((CLRTypeObject*){0})", expr);
+            return true;
+        }
         if (conversion.kind == BindingTypeKind::ScriptingObject || 
             conversion.kind == BindingTypeKind::NativeObject ||
             conversion.kind == BindingTypeKind::OpaquePointer)

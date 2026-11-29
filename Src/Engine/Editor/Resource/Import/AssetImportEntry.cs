@@ -14,8 +14,8 @@ namespace SE.Editor
         /// <inheritdoc />
         public override bool Import()
         {
-            // Use engine backend
-            return false;// Editor.Import(SourceUrl, ResultUrl);
+            // Native importing reports success; the editor queue reports failure.
+            return !AssetsImporting.Import(SourceUrl, ResultUrl, System.IntPtr.Zero);
         }
     }
 }

@@ -619,7 +619,7 @@ namespace SE.Editor.GUI
                 {
                     m_IsMouseDown = true;
                     m_MouseDownPos = location;
-                    m_MouseDownTime = 0; // Time.UnscaledGameTime
+                    m_MouseDownTime = Time.GetUnscaledGameTime();
                 }
                 Focus();
                 return true;

@@ -152,6 +152,35 @@ namespace SE
 
     bool Material::IsMaterialInstance() const { return false; }
 
+#if SE_EDITOR
+    bool Material::SetInfo(const MaterialInfo& info)
+    {
+        if (IsGraphShader() || !IsLoaded() || !Threading::IsMainThread() || !m_ShaderAsset || !m_ShaderAsset->IsLoaded())
+        {
+            return false;
+        }
+        if ((info.Domain != MaterialDomain::Surface && info.Domain != MaterialDomain::GUI) ||
+            info.BlendMode < MaterialBlendMode::Opaque || info.BlendMode > MaterialBlendMode::Multiply ||
+            info.CullMode < CullMode::Normal || info.CullMode > CullMode::TwoSided)
+        {
+            return false;
+        }
+
+        Threading::ScopeLock lock(Locker);
+        Threading::ScopeLock shaderLock(m_ShaderAsset->Locker);
+        MemoryReadStream emptyStream(nullptr, 0);
+        MaterialShader* candidate = IsNullRenderer() ? MaterialShader::CreateDummy(emptyStream, info) : MaterialShader::Create(m_ShaderAsset->GetGPUShader(), info);
+        if (!candidate)
+        {
+            return false;
+        }
+        Delete(m_MaterialShader);
+        m_MaterialShader = candidate;
+        m_ShaderHeader.Material.Info = info;
+        return true;
+    }
+#endif
+
     const MaterialInfo& Material::GetInfo() const
     {
         if (m_MaterialShader)

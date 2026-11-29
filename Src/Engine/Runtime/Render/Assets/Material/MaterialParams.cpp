@@ -17,8 +17,9 @@
 
 namespace SE
 {
-    MaterialParameter::MaterialParameter() :
-        m_Id(UID::New()), m_ParamId(UID::New()), m_IsPublic(false), m_Override(false), AsData {}
+    MaterialParameter::MaterialParameter() : 
+        ScriptingObject(ScriptingObjectSpawnParams(UID::New(), MaterialParameter::TypeInitializer)),
+        m_Id(UID::New()), m_ParamId(UID::New()), AsData()
     {
     }
 
@@ -526,7 +527,7 @@ namespace SE
             for (const MaterialParamsLink* current = pLink; current != base; current = current->Down)
             {
                 const MaterialParameter* candidate = current->This->Get(original.GetParameterID());
-                if (candidate && candidate->IsOverride())
+                if (candidate && candidate->GetIsOverride())
                 {
                     value = candidate;
                     break;

@@ -364,7 +364,7 @@ namespace SE
             for (auto& param : layer->Graph.Parameters)
             {
                 const auto instanceParam = instanceParams->Get(param.Identifier);
-                if (instanceParam && instanceParam->IsOverride())
+                if (instanceParam && instanceParam->GetIsOverride())
                 {
                     param.Value = instanceParam->GetValue();
 

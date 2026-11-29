@@ -1065,17 +1065,23 @@ namespace SE.Editor
                 ContextMenuChildMenu createMenu = menu.GetOrAddChildMenu("Create");
                 foreach (ContentOperate operate in Editor.AssetDatabase.Operate)
                 {
-                    if (operate.IsProxyFor(typeof(SceneAsset)))
+                    if (operate.CanCreate(folder))
                     {
-                        createMenu.ContextMenu.AddButton("Scene", () => CreateItem(operate));
-                        break;
+                        createMenu.ContextMenu.AddButton(operate.Name, () =>
+                        {
+                            if (CurrentViewFolder != folder)
+                            {
+                                Navigate(folder.Node);
+                            }
+                            CreateItem(operate, withRenaming: true);
+                        });
                     }
                 }
             }
 
             if (folder.CanHaveAssets)
             {
-                menu.AddButton("Import file", () => { });
+                menu.AddButton("Import file", () => Editor.Importing.ShowImportFileDialog(folder));
             }
 
             menu.Show(this, location);

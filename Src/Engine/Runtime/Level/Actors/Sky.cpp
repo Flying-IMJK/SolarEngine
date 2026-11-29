@@ -21,8 +21,7 @@ namespace SE
     // AtmosphericFogData Fog;
     });
 
-    Sky::Sky(const SpawnParams& params) :
-        RenderActor(params), m_Shader(nullptr), m_PsoSkyBox(nullptr), RenderSkyType()
+    Sky::Sky(const SpawnParams& params) : RenderActor(params)
     {
         m_DrawNoCulling = 1;
         m_DrawCategory = SceneRendering::PreRender;

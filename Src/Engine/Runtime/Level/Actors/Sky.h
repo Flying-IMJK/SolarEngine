@@ -27,9 +27,9 @@ namespace SE
         SCRIPTING_TYPE(Sky);
         SE_DEFINE_CLASS(Sky, RenderActor);
     private:
-        AssetRef<Shader> m_Shader;
-        GPUPipelineState*  m_PsoSkyBox;
-        ShaderProgramInstance* m_SkyBoxProgram    = nullptr;
+        AssetRef<Shader> m_Shader = nullptr;
+        GPUPipelineState*  m_PsoSkyBox = nullptr;
+        ShaderProgramInstance* m_SkyBoxProgram = nullptr;
         int32 m_SceneRenderingKey = -1;
 
     public:
@@ -39,7 +39,7 @@ namespace SE
         /// The cube texture to draw.
         /// </summary> 
         SE_FIELD(API(Attributes = "EditorOrder(20), DefaultValue(null), EditorDisplay(\"Skybox\")"))
-        AssetRef<CubeTexture> CubeTexture;
+        AssetRef<CubeTexture> CubeTexture = nullptr;
 
         /// <summary>
         /// The skybox texture tint color.
@@ -57,7 +57,7 @@ namespace SE
         SkyAtmosphereData AtmosphereData;
     public:
         SE_FIELD(API(Attributes = "EditorOrder(10), DefaultValue(null), EditorDisplay(\"Sky\")"))
-        SkyType RenderSkyType;
+        SkyType RenderSkyType = SkyType::Physical;
 
         /// <summary>
         /// The sun disc scale.

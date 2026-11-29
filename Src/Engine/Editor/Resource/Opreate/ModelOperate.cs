@@ -40,7 +40,7 @@ namespace SE.Editor
 
         public override AssetItem ConstructItem(string path, Type typeId, Guid id)
         {
-            return new ModelItem(path, id, typeId);
+            return new ModelAssetlItem(path, id, typeId);
         }
 
 

@@ -44,6 +44,17 @@ namespace SE
 
         // [ShaderAssetBase]
         void InitCompilationRequest(ShaderCompileRequest& request, StringAnsi& preamble) override;
+
+        /// <summary>
+        /// Updates a loaded Shader material between draws on the main thread. Keeps the old state if the candidate fails.
+        /// </summary>
+        SE_FUNCTION(API())
+        bool SetInfo(const MaterialInfo& info);
+
+        // Internal compilation saves may run before the asset has finished loading.
+        SE_FUNCTION(API())
+        bool Save() override;
+
 #endif
 
     public:
@@ -70,12 +81,6 @@ namespace SE
 
         SE_FUNCTION(API())
         ShaderProgramInstance* GetProgram() override;
-
-#if SE_EDITOR
-        // Internal compilation saves may run before the asset has finished loading.
-        bool Save() override;
-#endif
-
     protected:
         // [BinaryAsset]
         bool OnInit(AssetInitData& initData) override;

@@ -66,8 +66,13 @@ GBufferOutput PS_PhysicalSky(Quad_VS2PS input)
         direction = normalize(mul(float4(viewPosition.xyz, 0.0), data.View.InvView).xyz);
     }
     float height = length(origin);
-    if (height < data.Atmosphere.RadiiDensity.x)
-        return output;
+    // Orthographic pixel offsets can move the origin below the minimum camera height.
+    float minimumHeight = data.Atmosphere.RadiiDensity.x + AtmosphereCameraHeightOffset;
+    if (height < minimumHeight)
+    {
+        origin = (height > 0.0 ? origin / height : float3(0.0, 1.0, 0.0)) * minimumHeight;
+        height = length(origin);
+    }
 
     float3 luminance;
     if (!orthographic && height < data.Atmosphere.RadiiDensity.y)

@@ -162,7 +162,7 @@ namespace SE
         }
         m_Programs.Clear();
 
-        if (m_Shader)
+        if (m_NativeShader && m_Shader)
         {
             m_Shader->ReleaseGPU();
         }

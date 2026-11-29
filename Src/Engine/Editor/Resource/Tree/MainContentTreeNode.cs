@@ -32,12 +32,18 @@ namespace SE.Editor
         /// <summary>
         /// Initializes a new instance of the <see cref="MainContentTreeNode"/> class.
         /// </summary>
-        /// <param name="parent">The parent project.</param>
+        /// <param name="parent">The parent content node.</param>
         /// <param name="type">The folder type.</param>
         /// <param name="path">The folder path.</param>
-        public MainContentTreeNode(ProjectTreeNode parent, ContentFolderType type, string path)
+        public MainContentTreeNode(ContentTreeNode parent, ContentFolderType type, string path)
             : base(parent, type, path)
         {
+            // Group nodes only expose their mounted children, so they do not watch the backing directory.
+            if (type == ContentFolderType.Other)
+            {
+                return;
+            }
+
             m_Watcher = new FileSystemWatcher(path)
             {
                 IncludeSubdirectories = true,
@@ -54,8 +60,7 @@ namespace SE.Editor
         /// <inheritdoc />
         public override void OnDestroy()
         {
-            // _watcher.EnableRaisingEvents = false;
-            m_Watcher.Dispose();
+            m_Watcher?.Dispose();
             m_Watcher = null;
 
             base.OnDestroy();

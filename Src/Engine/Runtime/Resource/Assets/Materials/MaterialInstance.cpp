@@ -103,7 +103,7 @@ namespace SE
                     const Variant value = oldParam.GetValue();
                     if (param->TrySetValue(value) == MaterialParameterSetResult::Success)
                     {
-                        param->SetIsOverride(oldParam.IsOverride());
+                        param->SetIsOverride(oldParam.GetIsOverride());
                     }
                 }
                 else
