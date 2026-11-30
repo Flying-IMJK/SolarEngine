@@ -320,12 +320,7 @@ namespace SE
             writer.Key(SE_TEXT("type"));
             writer.Uint(static_cast<uint32>(parameter.Type));
             writer.Key(SE_TEXT("defaultValue"));
-            writer.StartArray();
-            for (byte value : parameter.DefaultValue)
-            {
-                writer.Uint(value);
-            }
-            writer.EndArray(parameter.DefaultValue.Length());
+            writer.Blob(parameter.DefaultValue.Get(), parameter.DefaultValue.Length());
             writer.EndObject();
         }
         writer.EndArray(artifact.MaterialParameters.Count());

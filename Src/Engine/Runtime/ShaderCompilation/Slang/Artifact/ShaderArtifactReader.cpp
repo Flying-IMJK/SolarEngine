@@ -938,8 +938,8 @@ namespace SE
         for (auto it = materialParameters->Begin(); it != materialParameters->End(); ++it)
         {
             ShaderMaterialParameter parameter;
-            uint32                  type;
-            const Json::Value*      defaultValue = nullptr;
+            uint32 type;
+            StringAnsi defaultValue = nullptr;
             if (!ReadString(*it, "name", parameter.Name, error))
             {
                 return false;
@@ -957,27 +957,31 @@ namespace SE
                 return false;
             }
 
-			if (!ReadArray(*it, "defaultValue", defaultValue, error))
+			if (!ReadString(*it, "defaultValue", defaultValue, error))
             {
                 return false;
             }
 
             parameter.Type = static_cast<MaterialParameterType>(type);
-            if (type > 255 || parameter.ShaderName == StringID::Invalid || (parameter.GetValueSize() == 0 && parameter.Type != MaterialParameterType::Texture && parameter.Type != MaterialParameterType::CubeTexture) ||
-                defaultValue->Size() != parameter.GetValueSize())
+            if (type > 255 || parameter.ShaderName == StringID::Invalid || (parameter.GetValueSize() == 0 && parameter.Type != MaterialParameterType::Texture && parameter.Type != MaterialParameterType::CubeTexture))
             {
                 error = SE_TEXT("ShaderArtifact material parameter type or default value size is invalid.");
                 return false;
             }
-            for (auto value = defaultValue->Begin(); value != defaultValue->End(); ++value)
+
+            const int32 valueSize = static_cast<int32>(parameter.GetValueSize());
+            if (defaultValue.Length() != Encoding::Base64::EncodeLength(valueSize))
             {
-                if (!value->IsUint() || value->GetUint() > 255)
-                {
-                    error = SE_TEXT("ShaderArtifact material parameter default value must contain bytes.");
-                    return false;
-                }
-                parameter.DefaultValue.Append((byte*)value->GetUint(), sizeof(byte));
+                error = SE_TEXT("ShaderArtifact material parameter default value size is invalid.");
+                return false;
             }
+
+            if (valueSize != 0)
+            {
+                parameter.DefaultValue.Allocate(valueSize);
+                Encoding::Base64::Decode(defaultValue.Get(), defaultValue.Length(), parameter.DefaultValue.Get());
+            }
+
             for (const ShaderMaterialParameter& existing : artifact.MaterialParameters)
             {
                 if (existing.ShaderName == parameter.ShaderName)
@@ -994,6 +998,7 @@ namespace SE
 		{
 			return false;
 		}
+
 		for (auto it = programs->Begin(); it != programs->End(); ++it)
 		{
 			ShaderProgramRecord program;
