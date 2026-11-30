@@ -20,6 +20,9 @@ if(CMAKE_GENERATOR MATCHES "^Visual Studio")
     )
 endif()
 
+# 将 CMake 配置、构建规则和目标占位文件统一归入 CMake 分组。
+source_group("CMake" REGULAR_EXPRESSION "(^|/)(CMakeLists[.]txt$|CMakeFiles/)|[.]rule$")
+
 # 在 Visual Studio 中按 Engine/Shaders 目录结构展示所有 Shader 文件。
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Shaders" FILES ${SE_SHADER_FILES})
 

@@ -122,8 +122,8 @@ namespace SE
             for (uint32 index = 0; index < pVariable->getUserAttributeCount(); index++)
             {
                 slang::Attribute* attribute = pVariable->getUserAttributeByIndex(index);
-                const bool        color     = ShaderArtifactUtil::IsAttribute(attribute, "ShadeColorParam");
-                if (color || ShaderArtifactUtil::IsAttribute(attribute, "SolarShadeParam"))
+                const bool color= ShaderArtifactUtil::IsAttribute(attribute, "ShadeColorParam");
+                if (color || ShaderArtifactUtil::IsAttribute(attribute, "ShadeParam"))
                 {
                     if (marker != nullptr)
                     {

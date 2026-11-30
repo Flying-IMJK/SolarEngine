@@ -10,7 +10,7 @@
 #include "Shaders/GBufferCommon.hlsl"
 @7
 // Primary constant buffer (with additional material parameters)
-cbuffer Data
+cbuffer ObjectData
 {
 float4x4 WorldMatrix;
 float4x4 PrevWorldMatrix;

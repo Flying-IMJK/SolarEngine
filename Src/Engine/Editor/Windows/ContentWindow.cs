@@ -1057,7 +1057,7 @@ namespace SE.Editor
 
             if (!isRootFolder && item is not ContentFolder { Node: ProjectTreeNode })
             {
-                menu.AddButton("New folder", () => { });
+                menu.AddButton("New folder", () => CreateFolder(folder));
             }
 
             if (!isRootFolder)

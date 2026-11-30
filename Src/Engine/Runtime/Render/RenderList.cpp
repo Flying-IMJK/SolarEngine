@@ -753,12 +753,12 @@ namespace SE
             {SE_TEXT("ViewData.ViewInfo"), &view.ViewInfo, sizeof(view.ViewInfo)},
             {SE_TEXT("ViewData.ScreenSize"), &view.ScreenSize, sizeof(view.ScreenSize)},
             {SE_TEXT("ViewData.TemporalAAJitter"), &view.TemporalAAJitter, sizeof(view.TemporalAAJitter)},
-            {SE_TEXT("Data.WorldMatrix"), &worldMatrix, sizeof(worldMatrix)},
-            {SE_TEXT("Data.PrevWorldMatrix"), &prevWorldMatrix, sizeof(prevWorldMatrix)},
-            {SE_TEXT("Data.WorldDeterminantSign"), &draw.WorldDeterminantSign, sizeof(draw.WorldDeterminantSign)},
-            {SE_TEXT("Data.LODDitherFactor"), &draw.Surface.LODDitherFactor, sizeof(draw.Surface.LODDitherFactor)},
-            {SE_TEXT("Data.PerInstanceRandom"), &draw.PerInstanceRandom, sizeof(draw.PerInstanceRandom)},
-            {SE_TEXT("Data.GeometrySize"), &draw.Surface.GeometrySize, sizeof(draw.Surface.GeometrySize)},
+            {SE_TEXT("ObjectData.WorldMatrix"), &worldMatrix, sizeof(worldMatrix)},
+            {SE_TEXT("ObjectData.PrevWorldMatrix"), &prevWorldMatrix, sizeof(prevWorldMatrix)},
+            {SE_TEXT("ObjectData.WorldDeterminantSign"), &draw.WorldDeterminantSign, sizeof(draw.WorldDeterminantSign)},
+            {SE_TEXT("ObjectData.LODDitherFactor"), &draw.Surface.LODDitherFactor, sizeof(draw.Surface.LODDitherFactor)},
+            {SE_TEXT("ObjectData.PerInstanceRandom"), &draw.PerInstanceRandom, sizeof(draw.PerInstanceRandom)},
+            {SE_TEXT("ObjectData.GeometrySize"), &draw.Surface.GeometrySize, sizeof(draw.Surface.GeometrySize)},
         };
 
         for (const auto& parameter : parameters)

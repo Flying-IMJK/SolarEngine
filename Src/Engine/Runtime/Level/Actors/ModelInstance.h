@@ -34,7 +34,7 @@ namespace SE
 		/// <summary>
 		/// Sets the model entries collection. Each entry contains data how to render meshes using this entry (transformation, material, shadows casting, etc.).
 		/// </summary>
-		SE_FUNCTION(API())
+		SE_FUNCTION(API(Prop))
 		void SetEntries(const List<ModelInstanceEntry>& value);
 
 		/// <summary>

@@ -939,7 +939,7 @@ namespace SE
         {
             ShaderMaterialParameter parameter;
             uint32 type;
-            StringAnsi defaultValue = nullptr;
+            StringAnsi defaultValue = StringAnsi::Empty;
             if (!ReadString(*it, "name", parameter.Name, error))
             {
                 return false;
@@ -957,7 +957,7 @@ namespace SE
                 return false;
             }
 
-			if (!ReadString(*it, "defaultValue", defaultValue, error))
+			if (it->FindMember("defaultValue") != it->MemberEnd() && !ReadString(*it, "defaultValue", defaultValue, error))
             {
                 return false;
             }
@@ -969,17 +969,20 @@ namespace SE
                 return false;
             }
 
-            const int32 valueSize = static_cast<int32>(parameter.GetValueSize());
-            if (defaultValue.Length() != Encoding::Base64::EncodeLength(valueSize))
+            if (defaultValue != StringAnsi::Empty)
             {
-                error = SE_TEXT("ShaderArtifact material parameter default value size is invalid.");
-                return false;
-            }
+                const int32 valueSize = static_cast<int32>(parameter.GetValueSize());
+                if (defaultValue.Length() != Encoding::Base64::EncodeLength(valueSize))
+                {
+                    error = SE_TEXT("ShaderArtifact material parameter default value size is invalid.");
+                    return false;
+                }
 
-            if (valueSize != 0)
-            {
-                parameter.DefaultValue.Allocate(valueSize);
-                Encoding::Base64::Decode(defaultValue.Get(), defaultValue.Length(), parameter.DefaultValue.Get());
+                if (valueSize != 0)
+                {
+                    parameter.DefaultValue.Allocate(valueSize);
+                    Encoding::Base64::Decode(defaultValue.Get(), defaultValue.Length(), parameter.DefaultValue.Get());
+                }
             }
 
             for (const ShaderMaterialParameter& existing : artifact.MaterialParameters)

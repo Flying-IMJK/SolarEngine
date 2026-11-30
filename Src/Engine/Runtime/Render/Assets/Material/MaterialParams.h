@@ -298,7 +298,7 @@ namespace SE
         }
 
         /// The stable reflected path generated for this parameter, independent of its display name.
-        const StringView& GetShaderName() const { return m_ShaderName.ToString(); }
+        const StringView GetShaderName() const { return m_ShaderName.ToString(); }
 
     public:
         /// <summary>

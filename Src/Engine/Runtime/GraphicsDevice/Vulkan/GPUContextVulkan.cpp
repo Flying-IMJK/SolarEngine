@@ -389,7 +389,7 @@ namespace SE
 		layout.RTsCount = _rtCount;
 		layout.BlendEnable = m_CurrentGraphicsState != nullptr && m_CurrentGraphicsState->blendEnable;
 		layout.DepthFormat = _rtDepth ? _rtDepth->GetFormat() : PixelFormat::Undefined;
-		for (int32 i = 0; i < GPU_MAX_RT_BINDED; i++)
+        for (int32 i = 0; i < ARRAY_SIZE(framebufferKey.attachments); i++)
 		{
 			auto handle = _rtHandles[i];
 			if (handle)

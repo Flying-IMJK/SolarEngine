@@ -319,8 +319,11 @@ namespace SE
             writer.String(parameter.ShaderName.ToString());
             writer.Key(SE_TEXT("type"));
             writer.Uint(static_cast<uint32>(parameter.Type));
-            writer.Key(SE_TEXT("defaultValue"));
-            writer.Blob(parameter.DefaultValue.Get(), parameter.DefaultValue.Length());
+            if (parameter.DefaultValue.IsAllocated())
+            {
+                writer.Key(SE_TEXT("defaultValue"));
+                writer.Blob(parameter.DefaultValue.Get(), parameter.DefaultValue.Length());
+            }
             writer.EndObject();
         }
         writer.EndArray(artifact.MaterialParameters.Count());

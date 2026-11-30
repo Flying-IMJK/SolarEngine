@@ -56,7 +56,7 @@ struct SolarShadeTargetAttribute
 };
 
 [__AttributeUsage(_AttributeTargets.Var)]
-struct SolarShadeParamAttribute
+struct ShadeParamAttribute
 {
 	string name;
 };

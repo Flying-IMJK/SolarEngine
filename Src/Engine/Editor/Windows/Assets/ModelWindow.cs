@@ -200,11 +200,11 @@ namespace SE.Editor
             // Entries are copied across the binding boundary; submit changed arrays to the native actors.
             if (previewChanged)
             {
-                m_Preview.PreviewModel.SetEntries(previewEntries);
+                m_Preview.PreviewModel.Entries = previewEntries;
             }
             if (highlightChanged)
             {
-                m_HighlightActor.SetEntries(highlightEntries);
+                m_HighlightActor.Entries = highlightEntries;
             }
         }
 

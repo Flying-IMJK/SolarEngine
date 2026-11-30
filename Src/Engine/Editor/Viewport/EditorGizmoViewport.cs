@@ -84,6 +84,60 @@ namespace SE.Editor
             m_Scene.Select(nodes);
         }
 
+        private void FocusSelection()
+        {
+            if (ViewportCamera is not FPSCamera camera || TransformGizmo.IsTransforming || Width <= 0.0f || Height <= 0.0f)
+            {
+                return;
+            }
+
+            BoundingBox bounds = BoundingBox.Empty;
+            List<ScenesGraphNode> nodes = new List<ScenesGraphNode>(TransformGizmo.SelectedParents);
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                ScenesGraphNode node = nodes[i];
+                if (node.IsDisposed)
+                {
+                    continue;
+                }
+                if (node is ActorGraphNode actorNode && actorNode.Actor != null)
+                {
+                    BoundingBox actorBounds = actorNode.Actor.Box;
+                    if (actorBounds.Size == Float3.Zero)
+                    {
+                        // Actors without volume may retain an empty native box at the origin.
+                        Float3 position = actorNode.Transform.Translation;
+                        actorBounds = new BoundingBox(position, position);
+                    }
+                    bounds = BoundingBox.Merge(bounds, actorBounds);
+                }
+                nodes.AddRange(node.ChildNodes);
+            }
+            if (bounds == BoundingBox.Empty)
+            {
+                return;
+            }
+
+            BoundingSphere sphere = BoundingSphere.FromBox(bounds);
+            float radius = Mathf.Max(sphere.Radius, 1.0f) * 1.1f;
+            float distance;
+            if (UseOrthographicProjection)
+            {
+                OrthographicScale = radius * 2.0f / Mathf.Min(Width, Height);
+                distance = radius * 2.0f;
+            }
+            else
+            {
+                // Fit the sphere against the narrower field of view, including portrait viewports.
+                float halfFov = FieldOfView * Mathf.DegreesToRadians * 0.5f;
+                float horizontalHalfFov = Mathf.Atan(Mathf.Tan(halfFov) * Width / Height);
+                distance = radius / Mathf.Sin(Mathf.Min(halfFov, horizontalHalfFov));
+            }
+            distance = Mathf.Max(distance, NearPlane + radius);
+            camera.TargetPoint = sphere.Center;
+            camera.MoveViewport(sphere.Center - ViewDirection * distance, ViewOrientation);
+        }
+
         private void OnSelectionChanged()
         {
             m_CanPick = false;

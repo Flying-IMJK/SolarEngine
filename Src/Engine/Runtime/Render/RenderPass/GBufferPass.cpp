@@ -56,14 +56,20 @@ namespace SE
 
 		// Draw objects that can get decals
 		context->SetRenderTarget(ToSpan(targetBuffers, ARRAY_SIZE(targetBuffers)), *renderContext.buffers->DepthBuffer);
-		renderContext.list->ExecuteDrawCalls(renderContext, DrawCallsListType::GBuffer);
+		renderContext.list->ExecuteDrawCalls(renderContext, DrawCallsListType::GBuffer,
+		    [](IMaterial* material) {
+
+		});
 
 		// Draw decals
 		// DrawDecals(renderContext, lightBuffer->View());
 
 		// Draw objects that cannot get decals
 		context->SetRenderTarget(ToSpan(targetBuffers, ARRAY_SIZE(targetBuffers)), *renderContext.buffers->DepthBuffer);
-		renderContext.list->ExecuteDrawCalls(renderContext, DrawCallsListType::GBufferNoDecals);
+	    renderContext.list->ExecuteDrawCalls(renderContext, DrawCallsListType::GBufferNoDecals,
+	        [](IMaterial* material) {
+
+        });
 
         // SkyBox and PhysicalSky share this stage and never draw over each other.
         ENGINE_ASSERT(!(renderContext.list->Sky && renderContext.list->SkyAtmosphere));

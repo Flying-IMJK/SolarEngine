@@ -9,6 +9,17 @@
 #define SHADING_MODEL_SUBSURFACE 2
 #define SHADING_MODEL_FOLIAGE 3
 
+// Per-object parameters populated by the scene draw bindings.
+struct PreObjectData
+{
+    float4x4 WorldMatrix;
+    float4x4 PrevWorldMatrix;
+    float WorldDeterminantSign;
+    float LODDitherFactor;
+    float PerInstanceRandom;
+    float3 GeometrySize;
+};
+
 // GBuffer sample data structure
 struct GBufferSample
 {

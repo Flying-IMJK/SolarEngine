@@ -1069,6 +1069,16 @@ public:
         CLRCore::TypeCache::Rectangle = nullptr;
         CLRCore::TypeCache::Ray = nullptr;
 
+        CLRCore::TypeCache::Int2 = nullptr;
+        CLRCore::TypeCache::Int3 = nullptr;
+        CLRCore::TypeCache::Int4 = nullptr;
+        CLRCore::TypeCache::Float2 = nullptr;
+        CLRCore::TypeCache::Float3 = nullptr;
+        CLRCore::TypeCache::Float4 = nullptr;
+        CLRCore::TypeCache::Double2 = nullptr;
+        CLRCore::TypeCache::Double3 = nullptr;
+        CLRCore::TypeCache::Double4 = nullptr;
+
         CLRCore::TypeCache::CollisionClass = nullptr;
 
         CLRCore::TypeCache::JSON = nullptr;
@@ -1115,6 +1125,16 @@ public:
         GET_CLASS(SERuntime, CLRCore::TypeCache::BoundingSphere, "SE.BoundingSphere");
         GET_CLASS(SERuntime, CLRCore::TypeCache::Rectangle, "SE.Rectangle");
         GET_CLASS(SERuntime, CLRCore::TypeCache::Ray, "SE.Ray");
+
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Int2, "SE.Int2");
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Int3, "SE.Int3");
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Int4, "SE.Int4");
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Float2, "SE.Float2");
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Float3, "SE.Float3");
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Float4, "SE.Float4");
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Double2, "SE.Double2");
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Double3, "SE.Double3");
+        GET_CLASS(SERuntime, CLRCore::TypeCache::Double4, "SE.Double4");
 
         // GET_CLASS(SERuntime, CLRCore::TypeCache::CollisionClass, "SE.Collision");
 

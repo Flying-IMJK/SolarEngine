@@ -8,6 +8,7 @@ namespace SE.Editor
 {
     public partial class EditorGizmoViewport
     {
+        private ViewportWidgetButton m_FocusSelectionButton;
         private ViewportWidgetButton m_MoveButton;
         private ViewportWidgetButton m_RotateButton;
         private ViewportWidgetButton m_ScaleButton;
@@ -24,6 +25,13 @@ namespace SE.Editor
         {
             ArgumentNullException.ThrowIfNull(toolStrip);
             // Append gizmo controls after the common viewport controls.
+            m_ToolStripItems.Add(toolStrip.AddSeparator());
+
+            m_FocusSelectionButton = new ViewportWidgetButton(string.Empty, EditorIcons.CenterView64)
+            {
+                Parent = toolStrip, Tag = this, TooltipText = "Focus selected objects",
+            };
+            m_FocusSelectionButton.Clicked += button => { FocusSelection(); Focus(); };
             m_ToolStripItems.Add(toolStrip.AddSeparator());
 
             m_MoveButton = new ViewportWidgetButton(string.Empty, EditorIcons.Translate32)
@@ -179,7 +187,7 @@ namespace SE.Editor
             };
             m_ToolStripItems.AddRange(new Control[]
             {
-                m_MoveButton, m_RotateButton, m_ScaleButton, m_SpaceButton, m_PivotButton,
+                m_FocusSelectionButton, m_MoveButton, m_RotateButton, m_ScaleButton, m_SpaceButton, m_PivotButton,
                 m_TranslationSnapButton, m_TranslationStepButton, m_RotationSnapButton,
                 m_RotationStepButton, m_ScaleSnapButton, m_ScaleStepButton
             });
@@ -188,6 +196,7 @@ namespace SE.Editor
 
         private void UpdateToolStrip()
         {
+            m_FocusSelectionButton.Enabled = TransformGizmo.SelectedParents.Count > 0 && !TransformGizmo.IsTransforming;
             m_MoveButton.Checked = TransformGizmo.ActiveMode == TransformGizmoBase.Mode.Translate;
             m_RotateButton.Checked = TransformGizmo.ActiveMode == TransformGizmoBase.Mode.Rotate;
             m_ScaleButton.Checked = TransformGizmo.ActiveMode == TransformGizmoBase.Mode.Scale;
