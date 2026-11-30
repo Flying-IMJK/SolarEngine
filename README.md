@@ -1,6 +1,22 @@
 # SolarEngine
 
-SolarEngine 是一个以 C++17 为核心、结合 .NET 8 托管代码的游戏引擎项目。仓库包含运行时、编辑器、Shader 与资源、Win32 编辑器入口，以及用于反射和绑定生成的 SEBuilder。
+SolarEngine 是一个以 C++\C#的游戏引擎项目。仓库包含运行时、编辑器、Shader 与资源、Win32 编辑器入口，以及用于反射和绑定生成的 SEBuilder。
+
+## 编辑器预览
+
+![SolarEngine 编辑器预览](docs/Privew.png)
+
+编辑器中的 FlightHelmet 模型场景，展示场景层级、场景视图、属性面板和资源浏览器。
+
+- 场景层级：查看场景中的模型、灯光、相机等对象。
+- 属性面板：查看模型变换、材质槽及阴影和可见性设置。
+- 资源浏览器：以缩略图展示模型、材质和纹理资源。
+
+### 材质编辑器
+
+![SolarEngine 材质编辑器](docs/Material.png)
+
+材质编辑器展示 RubberWood 材质球预览，并提供 Shader 引用、渲染设置、纹理及材质参数编辑。
 
 ## 项目结构
 
