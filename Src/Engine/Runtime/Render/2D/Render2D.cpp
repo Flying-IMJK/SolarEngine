@@ -681,7 +681,7 @@ namespace SE
         }
 
         PROFILE_GPU_CPU_NAMED("Render2D");
-
+        render2DData->Context->EventBegin(SE_TEXT("Render2D"));
         // Prepare shader
         GPUShader* shader;
         {
@@ -689,6 +689,7 @@ namespace SE
             {
                 // End
                 render2DData->DrawCalls.Clear();
+                render2DData->Context->EventEnd();
                 render2DData->Context = nullptr;
                 render2DData->Output  = nullptr;
                 return;
@@ -758,6 +759,7 @@ namespace SE
 
         // End
         render2DData->DrawCalls.Clear();
+        render2DData->Context->EventEnd();
         render2DData->Context = nullptr;
         render2DData->Output  = nullptr;
     }

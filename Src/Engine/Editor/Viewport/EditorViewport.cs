@@ -559,22 +559,21 @@ namespace SE.Editor
                 ContextMenuButton nearPlane = cameraCM.AddButton("Near Plane");
                 nearPlane.CloseMenuOnClick = false;
                 FloatValueBox nearPlaneValue = new FloatValueBox(
-                    NearPlane, xLocationForExtras, 2, 70.0f, 0.001f, 1000.0f);
+                    NearPlane, xLocationForExtras, 2, 70.0f, 0.1f, 1000.0f);
                 nearPlaneValue.Parent = nearPlane;
                 nearPlaneValue.ValueChanged += () => OnNearPlaneChanged(nearPlaneValue);
                 cameraCM.VisibleChanged += control =>
                 {
-                    nearPlane.Visible = UseOrthographicProjection;
                     nearPlaneValue.SetValue(NearPlane);
                 };
 
                 ContextMenuButton farPlane = cameraCM.AddButton("Far Plane");
                 farPlane.CloseMenuOnClick = false;
                 FloatValueBox farPlaneValue = new FloatValueBox(
-                    FarPlane, xLocationForExtras, 2, 70.0f, 10.0f);
+                    FarPlane, xLocationForExtras, 2, 70.0f, 1000.0f);
                 farPlaneValue.Parent = farPlane;
                 farPlaneValue.ValueChanged += () => OnFarPlaneChanged(farPlaneValue);
-                cameraCM.VisibleChanged += control => farPlaneValue.SetValue(NearPlane);
+                cameraCM.VisibleChanged += control => farPlaneValue.SetValue(FarPlane);
 
                 // Exposure is a task-local post effect; camera projection remains independent.
                 ContextMenu exposureMenu = cameraCM.AddChildMenu("Exposure").ContextMenu;

@@ -114,7 +114,7 @@ namespace SE
         SE_FIELD(API(Attributes="EditorOrder(20), EditorDisplay(\"Geometry\"), VisibleIf(nameof(ShowGeometry))"))
         bool CalculateNormals = false;
         // Specifies the maximum angle (in degrees) that may be between two face normals at the same vertex position before they are smoothed together. The default value is 175.
-        SE_FIELD(API(Attributes="EditorOrder(30), EditorDisplay(\"Geometry\"), VisibleIf(nameof(ShowSmoothingNormalsAngle)), Limit(0, 175, 0.1f)"))
+        SE_FIELD(API(Attributes="EditorOrder(30), EditorDisplay(\"Geometry\"), VisibleIf(nameof(ShowSmoothingNormalsAngle)), Limit(0, 175, 0.1f), DefaultValue(175.0f)"))
         float SmoothingNormalsAngle = 175.0f;
         // If checked, the imported normal vectors of the mesh will be flipped (scaled by -1).
         SE_FIELD(API(Attributes="EditorOrder(35), EditorDisplay(\"Geometry\"), VisibleIf(nameof(ShowGeometry))"))
@@ -124,7 +124,7 @@ namespace SE
         bool CalculateTangents = false;
         // Specifies the maximum angle (in degrees) that may be between two vertex tangents before their tangents and bi-tangents are smoothed. The default value is 45.
         // 0 ~ 45
-        SE_FIELD(API(Attributes="EditorOrder(45), EditorDisplay(\"Geometry\"), VisibleIf(nameof(ShowSmoothingTangentsAngle)), Limit(0, 45, 0.1f)"))
+        SE_FIELD(API(Attributes="EditorOrder(45), EditorDisplay(\"Geometry\"), VisibleIf(nameof(ShowSmoothingTangentsAngle)), Limit(0, 45, 0.1f), DefaultValue(45.0f)"))
         float SmoothingTangentsAngle = 45.0f;
         // Enable/disable meshes geometry optimization.
         SE_FIELD(API(Attributes="EditorOrder(50), EditorDisplay(\"Geometry\"), VisibleIf(nameof(ShowGeometry))"))
@@ -155,7 +155,7 @@ namespace SE
     public: // Transform
 
         // Custom uniform import scale.
-        SE_FIELD(API(Attributes="EditorOrder(500), EditorDisplay(\"Transform\")"))
+        SE_FIELD(API(Attributes="EditorOrder(500), EditorDisplay(\"Transform\"), DefaultValue(1.0f)"))
         float Scale = 1.0f;
         // Custom import geometry rotation.
         SE_FIELD(API(Attributes="EditorOrder(510), EditorDisplay(\"Transform\")"))
@@ -188,10 +188,10 @@ namespace SE
         SE_FIELD(API(Attributes="EditorOrder(1030), EditorDisplay(\"Animation\"), VisibleIf(nameof(ShowAnimation)), Limit(0, 1000, 0.01f)"))
         float SamplingRate = 0.0f;
         // The imported animation will have tracks with no keyframes or unspecified data removed.
-        SE_FIELD(API(Attributes="EditorOrder(1040), EditorDisplay(\"Animation\"), VisibleIf(nameof(ShowAnimation))"))
+        SE_FIELD(API(Attributes="EditorOrder(1040), EditorDisplay(\"Animation\"), VisibleIf(nameof(ShowAnimation)), DefaultValue(true)"))
         bool SkipEmptyCurves = true;
         // The imported animation channels will be optimized to remove redundant keyframes.
-        SE_FIELD(API(Attributes="EditorOrder(1050), EditorDisplay(\"Animation\"), VisibleIf(nameof(ShowAnimation))"))
+        SE_FIELD(API(Attributes="EditorOrder(1050), EditorDisplay(\"Animation\"), VisibleIf(nameof(ShowAnimation)), DefaultValue(true)"))
         bool OptimizeKeyframes = true;
         // If checked, the importer will import scale animation tracks (otherwise scale animation will be ignored).
         SE_FIELD(API(Attributes="EditorOrder(1055), EditorDisplay(\"Animation\"), VisibleIf(nameof(ShowAnimation))"))
@@ -216,18 +216,18 @@ namespace SE
         int32 BaseLOD = 0;
         // The amount of LODs to include in the model (all remaining ones starting from Base LOD will be generated).
         // 1 ~ 6
-        SE_FIELD(API(Attributes="EditorOrder(1120), EditorDisplay(\"Level Of Detail\", \"LOD Count\"), VisibleIf(nameof(ShowGenerateLODs)), Limit(1, 6, 0.065f)"))
+        SE_FIELD(API(Attributes="EditorOrder(1120), EditorDisplay(\"Level Of Detail\", \"LOD Count\"), VisibleIf(nameof(ShowGenerateLODs)), Limit(1, 6, 0.065f), DefaultValue(4)"))
         int32 LODCount = 4;
         // The target amount of triangles for the generated LOD (based on the higher LOD). Normalized to range 0-1. For instance 0.4 cuts the triangle count to 40%.
         // 0 ~ 1
-        SE_FIELD(API(Attributes="EditorOrder(1130), EditorDisplay(\"Level Of Detail\"), VisibleIf(nameof(ShowGenerateLODs)), Limit(0, 1, 0.001f)"))
+        SE_FIELD(API(Attributes="EditorOrder(1130), EditorDisplay(\"Level Of Detail\"), VisibleIf(nameof(ShowGenerateLODs)), Limit(0, 1, 0.001f), DefaultValue(0.5f)"))
         float TriangleReduction = 0.5f;
         // Whether to do a sloppy mesh optimization. This is faster but does not follow the topology of the original mesh.
         SE_FIELD(API(Attributes="EditorOrder(1140), EditorDisplay(\"Level Of Detail\"), VisibleIf(nameof(ShowGenerateLODs))"))
         bool SloppyOptimization = false;
         // Only used if Sloppy is false. Target error is an approximate measure of the deviation from the original mesh using distance normalized to [0..1] range (e.g. 1e-2f means that simplifier will try to maintain the error to be below 1% of the mesh extents).
         // 0.01f ~ 1
-        SE_FIELD(API(Attributes="EditorOrder(1150), EditorDisplay(\"Level Of Detail\", \"LOD Target Error\"), VisibleIf(nameof(SloppyOptimization), true), VisibleIf(nameof(ShowGenerateLODs)), Limit(0.01f, 1, 0.001f)"))
+        SE_FIELD(API(Attributes="EditorOrder(1150), EditorDisplay(\"Level Of Detail\", \"LOD Target Error\"), VisibleIf(nameof(SloppyOptimization), true), VisibleIf(nameof(ShowGenerateLODs)), Limit(0.01f, 1, 0.001f), DefaultValue(0.05f)"))
         float LODTargetError = 0.05f;
 
     public: // Materials
@@ -258,7 +258,7 @@ namespace SE
         bool GenerateSDF = false;
         // Resolution scale for generated Signed Distance Field (SDF) texture. Higher values improve accuracy but increase memory usage and reduce performance.
         // 0.0001f, 100.0f
-        SE_FIELD(API(Attributes="EditorOrder(1510), EditorDisplay(\"SDF\"), VisibleIf(nameof(ShowModel)), Limit(0.0001f, 100.0f)"))
+        SE_FIELD(API(Attributes="EditorOrder(1510), EditorDisplay(\"SDF\"), VisibleIf(nameof(ShowModel)), Limit(0.0001f, 100.0f), DefaultValue(1.0f)"))
         float SDFResolution = 1.0f;
 
     public: // Splitting
@@ -267,7 +267,7 @@ namespace SE
         SE_FIELD(API(Attributes="EditorOrder(2000), EditorDisplay(\"Splitting\"), VisibleIf(nameof(ShowSplitting))"))
         bool SplitObjects = false;
         // The zero-based index for the mesh/animation clip to import. If the source file has more than one mesh/animation it can be used to pick a desired object. Default -1 imports all objects.
-        SE_FIELD(API(Attributes="EditorOrder(2010), EditorDisplay(\"Splitting\"), VisibleIf(nameof(ShowSplitting)), Limit(int.MinValue, int.MaxValue, -1)"))
+        SE_FIELD(API(Attributes="EditorOrder(2010), EditorDisplay(\"Splitting\"), VisibleIf(nameof(ShowSplitting)), Limit(int.MinValue, int.MaxValue, -1), DefaultValue(-1)"))
         int32 ObjectIndex = -1;
 
     public: // Other

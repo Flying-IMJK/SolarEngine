@@ -125,6 +125,10 @@ namespace SE.Editor.GUI
                 {
                     FindItems(project.Content.GetFolder());
                 }
+                if (project.Engine != null)
+                {
+                    FindItems(project.Engine.GetFolder());
+                }
             }
             SortItems();
         }
@@ -227,6 +231,10 @@ namespace SE.Editor.GUI
                 if (project.Content != null)
                 {
                     FindAssets(project.Content.GetFolder());
+                }
+                if (project.Engine != null)
+                {
+                    FindAssets(project.Engine.GetFolder());
                 }
             }
             SortItems();

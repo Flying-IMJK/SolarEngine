@@ -21,24 +21,31 @@ struct PerLight
 
 ParameterBlock<PerLight> preLight;
 
-DECLARE_GBUFFERDATA_ACCESS(GBuffer)
-DECLARE_LIGHTSHADOWDATA_ACCESS(LightShadow);
+GBufferData GetGBufferData()
+{
+	return preLight.GBuffer;
+}
+
+LightShadowData GetLightShadowData()
+{
+	return preLight.LightShadow;
+}
 
 #if CONTACT_SHADOWS
 
 float RayCastScreenSpaceShadow(GBufferData gBufferData, GBufferSample gBuffer, float3 rayStartWS, float3 rayDirWS, float rayLength)
 {
-#if SHADOWS_QUALITY == 3
+#if SHADOWS_QUALITY3
 	const uint maxSteps = 16;
-#elif SHADOWS_QUALITY == 3
+#elif SHADOWS_QUALITY2
 	const uint maxSteps = 12;
 #else
 	const uint maxSteps = 8;
 #endif
-	float distanceFade = 1 - saturate(pow(length(gBuffer.WorldPos - gBufferData.ViewPos) / ContactShadowsDistance, 2));
+	float distanceFade = 1 - saturate(pow(length(gBuffer.WorldPos - gBufferData.ViewPos) / preLight.ContactShadowsDistance, 2));
 	float maxShadowLength = gBufferData.InvProjectionMatrix[1][1] * gBuffer.ViewPos.z * rayLength * distanceFade;
-	float4 rayStartCS = mul(float4(rayStartWS, 1), ViewProjectionMatrix);
-	float4 rayEndCS = mul(float4(rayStartWS + rayDirWS * maxShadowLength, 1), ViewProjectionMatrix);
+	float4 rayStartCS = mul(float4(rayStartWS, 1), preLight.ViewProjectionMatrix);
+	float4 rayEndCS = mul(float4(rayStartWS + rayDirWS * maxShadowLength, 1), preLight.ViewProjectionMatrix);
 	float4 rayStepCS = (rayEndCS - rayStartCS) / maxSteps;
 	float4 rayCS = rayStartCS + rayStepCS;
 	float lightAmountMax = 0;
@@ -99,7 +106,7 @@ float4 PS_PointLight(Model_VS2PS input) : SV_Target0
 
 #if CONTACT_SHADOWS
 	// Calculate screen-space contact shadow
-	shadow *= RayCastScreenSpaceShadow(gBufferData, gBuffer, gBuffer.WorldPos, normalize(Light.Position - gBuffer.WorldPos), ContactShadowsLength);
+	shadow *= RayCastScreenSpaceShadow(gBufferData, gBuffer, gBuffer.WorldPos, normalize(preLight.Light.Position - gBuffer.WorldPos), preLight.ContactShadowsLength);
 #endif
 
 	return float4(shadow, subsurfaceShadow, 1, 1);
@@ -107,7 +114,7 @@ float4 PS_PointLight(Model_VS2PS input) : SV_Target0
 
 
 
-Texture2DArray ShadowMapDir
+Texture2DArray ShadowMapDir;
 
 // shader for directional light shadow rendering
 SHADER_PROGRAM(
@@ -135,7 +142,7 @@ float4 PS_DirLight(Quad_VS2PS input) : SV_Target0
 
 #if CONTACT_SHADOWS
 	// Calculate screen-space contact shadow
-	shadow *= RayCastScreenSpaceShadow(gBufferData, gBuffer, gBuffer.WorldPos, Light.Direction, preLight.ContactShadowsLength);
+	shadow *= RayCastScreenSpaceShadow(gBufferData, gBuffer, gBuffer.WorldPos, preLight.Light.Direction, preLight.ContactShadowsLength);
 #endif
 
 	return float4(shadow, subsurfaceShadow, 1, 1);
@@ -149,7 +156,7 @@ Texture2D ShadowMapSpot;
 SHADER_PROGRAM(
 	SpotLight,
 	SHADER_VS(VS_Model),
-	SHADER_PS(PS_DirLight),
+	SHADER_PS(PS_SpotLight),
 	SHADER_MACRO(SHADOWS_QUALITY0, SHADOWS_QUALITY1, SHADOWS_QUALITY2, SHADOWS_QUALITY3),
 	SHADER_MACRO(_, CSM_BLENDING),
 	SHADER_MACRO(_, CONTACT_SHADOWS)
@@ -177,5 +184,5 @@ float4 PS_SpotLight(Model_VS2PS input) : SV_Target0
 	shadow *= RayCastScreenSpaceShadow(gBufferData, gBuffer, gBuffer.WorldPos, normalize(preLight.Light.Position - gBuffer.WorldPos), preLight.ContactShadowsLength);
 #endif
 
-	return float4(shadow, preLight.subsurfaceShadow, 1, 1);
+	return float4(shadow, subsurfaceShadow, 1, 1);
 }

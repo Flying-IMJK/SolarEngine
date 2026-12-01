@@ -70,14 +70,15 @@ namespace SE.Editor.GUI
             m_Task.Enabled = false;
             m_Task.ActorsSource = ActorsSources.CustomActors;
             BackgroundColor = Color.Black;
-            NearPlane = 0.01f;
+            NearPlane = 0.1f;
             FarPlane = 1000.0f;
             RelativePanning = true;
 
             m_PreviewModel = Object.New<StaticModel>();
             m_PreviewLight = Object.New<DirectionalLight>();
             m_PreviewLight.Illuminance = 10.0f;
-            m_PreviewLight.ShadowsMode = ShadowsCastingMode.None;
+            m_PreviewLight.ShadowsMode = ShadowsCastingMode.All;
+            m_PreviewLight.ShadowsDistance = 500;
 
             m_PreviewSky = Object.New<Sky>();
             m_PreviewSky.RenderSkyType = SkyType.Physical;

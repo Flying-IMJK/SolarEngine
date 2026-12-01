@@ -26,7 +26,7 @@ namespace SE
 		}
 		else if (result != Result::Ok)
 		{
-			LOG_WARNING("Graphic", "\'{0}\' failed with result: {1}", ToString(), Types::GetEnumString(result));
+			LOG_WARNING("Graphic", "\'{0}\' failed with result: {1}", ToString(), ::SE::ToString(result));
 			OnFail();
 		}
 		else

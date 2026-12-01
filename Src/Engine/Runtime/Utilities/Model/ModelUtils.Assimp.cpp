@@ -647,24 +647,10 @@ namespace SE
             // Link mesh
             meshData->NodeIndex = nodeIndex;
             AssimpNode* curNode = &data.Nodes[meshData->NodeIndex];
-            Float3 translation = Float3::Zero;
-            Float3 scale = Float3::One;
-            Quaternion rotation = Quaternion::Identity;
 
-            while (true)
-            {
-                translation += curNode->LocalTransform.Translation;
-                scale *= curNode->LocalTransform.Scale;
-                rotation *= curNode->LocalTransform.Orientation;
-
-                if (curNode->ParentIndex == -1)
-                    break;
-                curNode = &data.Nodes[curNode->ParentIndex];
-            }
-
-            meshData->OriginTranslation = translation;
-            meshData->OriginOrientation = rotation;
-            meshData->Scaling = scale;
+            meshData->OriginTranslation = curNode->LocalTransform.Translation;
+            meshData->OriginOrientation = curNode->LocalTransform.Orientation;
+            meshData->Scaling = curNode->LocalTransform.Scale;
 
             if (result.LODs.Count() <= lodIndex)
                 result.LODs.Resize(lodIndex + 1);
@@ -776,7 +762,7 @@ namespace SE
         // Setup import options
         context.AssimpImporter.SetPropertyFloat(AI_CONFIG_PP_GSN_MAX_SMOOTHING_ANGLE, options.SmoothingNormalsAngle);
         context.AssimpImporter.SetPropertyFloat(AI_CONFIG_PP_CT_MAX_SMOOTHING_ANGLE, options.SmoothingTangentsAngle);
-        context.AssimpImporter.SetPropertyFloat(AI_CONFIG_GLOBAL_SCALE_FACTOR_KEY, 100.0f); // Convert to cm
+        context.AssimpImporter.SetPropertyFloat(AI_CONFIG_GLOBAL_SCALE_FACTOR_KEY, 1.0f); // Preserve Assimp's conversion to meters.
         //context.AssimpImporter.SetPropertyInteger(AI_CONFIG_PP_SLM_TRIANGLE_LIMIT, MAX_uint16);
         context.AssimpImporter.SetPropertyBool(AI_CONFIG_IMPORT_FBX_READ_CAMERAS, false);
         context.AssimpImporter.SetPropertyBool(AI_CONFIG_IMPORT_FBX_READ_LIGHTS, false);

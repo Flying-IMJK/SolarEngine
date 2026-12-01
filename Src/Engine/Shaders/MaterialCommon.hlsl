@@ -163,6 +163,10 @@ struct Model_VS2PS
     float4 ScreenPos : TEXCOORD0;
 };
 
+// GBuffer 0. RGB: Color, A: AO
+// GBuffer 1. RGB: Normal, A: ShadingModel
+// GBuffer 2. R: Roughness, G: Metalness, B:Specular
+// GBuffer 3. RGBA: Custom Data
 struct GBufferOutput
 {
     float4 Light : SV_Target0;

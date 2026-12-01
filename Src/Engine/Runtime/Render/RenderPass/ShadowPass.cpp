@@ -903,6 +903,7 @@ namespace SE
         RenderContext& renderContext     = renderContextBatch.GetMainContext();
         ShadowData&    shadowData        = m_ShadowData[light.ShadowDataIndex];
         const float    shadowMapsSizeCSM = (float)m_ShadowMapsSizeCSM;
+
         context->SetViewportAndScissors(shadowMapsSizeCSM, shadowMapsSizeCSM);
 
         Function<void(IMaterial*)> preDraw = [&](IMaterial* material) {

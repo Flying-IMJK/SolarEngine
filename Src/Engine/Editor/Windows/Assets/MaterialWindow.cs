@@ -5,7 +5,9 @@ using SE.GUI;
 
 namespace SE.Editor
 {
-    /// <summary>Edits a Shader-referenced material through the native resource API.</summary>
+    /// <summary>
+    /// Edits a Shader-referenced material through the native resource API.
+    /// </summary>
     public sealed class MaterialWindow : AssetEditorWindowBase<Material>
     {
         private sealed class PropertiesProxy
@@ -20,6 +22,17 @@ namespace SE.Editor
                 {
                     MaterialInfo info = Window.Asset.Info();
                     info.BlendMode = value;
+                    Window.ApplyInfo(info);
+                }
+            }
+
+            public MaterialShadingModel ShadingModel
+            {
+                get => Window.Asset.Info().ShadingModel;
+                set
+                {
+                    MaterialInfo info = Window.Asset.Info();
+                    info.ShadingModel = value;
                     Window.ApplyInfo(info);
                 }
             }
@@ -61,7 +74,9 @@ namespace SE.Editor
             }
         }
 
-        /// <summary>The existing property editors read and write parameters by identity, never by display name.</summary>
+        /// <summary>
+        /// The existing property editors read and write parameters by identity, never by display name.
+        /// </summary>
         private sealed class ParameterValues : ValueContainer
         {
             private readonly MaterialWindow m_Window;
@@ -128,16 +143,21 @@ namespace SE.Editor
                 layout.Label("Domain");
                 m_Domain = layout.Custom<ComboBox>().CustomControl;
                 m_Domain.Height = ComboBox.DefaultHeight;
-                m_Domain.Items.Add("Surface");
-                m_Domain.Items.Add("GUI");
-                m_Domain.SelectedIndexChanged += OnDomainChanged;
-                if (m_Window.Asset.Info().Domain == MaterialDomain.Surface)
+                foreach (string enumName in typeof(MaterialDomain).GetEnumNames())
                 {
-                    layout.Property("Blend Mode", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.BlendMode)), Values));
-                    layout.Property("Cull Mode", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.CullMode)), Values));
-                    layout.Property("Disable Depth Test", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.DisableDepthTest)), Values));
-                    layout.Property("Disable Depth Write", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.DisableDepthWrite)), Values));
+                    if (enumName == "MAX")
+                    {
+                        continue;
+                    }
+                    m_Domain.Items.Add(enumName);
                 }
+                m_Domain.SelectedIndexChanged += OnDomainChanged;
+
+                layout.Property("Blend Mode", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.BlendMode)), Values));
+                layout.Property("Shading Model", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.ShadingModel)), Values));
+                layout.Property("Cull Mode", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.CullMode)), Values));
+                layout.Property("Disable Depth Test", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.DisableDepthTest)), Values));
+                layout.Property("Disable Depth Write", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.DisableDepthWrite)), Values));
                 layout.Property("Wireframe", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.Wireframe)), Values));
 
                 layout.Header("Parameters");
@@ -147,6 +167,7 @@ namespace SE.Editor
                     {
                         continue;
                     }
+
                     Type valueType = type switch
                     {
                         MaterialParameterType.Bool => typeof(bool),
@@ -197,7 +218,7 @@ namespace SE.Editor
                     return;
                 }
                 MaterialInfo info = m_Window.Asset.Info();
-                info.Domain = combo.SelectedIndex == 0 ? MaterialDomain.Surface : MaterialDomain.GUI;
+                info.Domain = Enum.Parse<MaterialDomain>(combo.SelectedIndex.ToString());
                 m_Window.ApplyInfo(info);
             }
 
@@ -221,7 +242,7 @@ namespace SE.Editor
                 try
                 {
                     m_Shader.Validator.SelectedAsset = m_Window.Asset.GetShaderReference();
-                    m_Domain.SelectedIndex = m_Window.Asset.Info().Domain == MaterialDomain.Surface ? 0 : 1;
+                    m_Domain.SelectedIndex = (int)m_Window.Asset.Info().Domain;
                 }
                 finally
                 {

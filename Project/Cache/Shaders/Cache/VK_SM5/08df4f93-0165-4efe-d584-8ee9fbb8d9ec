@@ -1,0 +1,193 @@
+{
+	"format": "SLC2",
+	"version": 5,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/5",
+	"materialParameters": [],
+	"programs": [
+		{
+			"programId": "TransformGizmo",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "c6d096578b77c431e4785da5fbcd110f4905a3e386471fa3f2a25367c390069f",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Basic",
+										"name": "matrix",
+										"uniformByteSize": 64,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 1,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 2,
+										"kind": "Struct",
+										"name": "PerGizmo",
+										"uniformByteSize": 80,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "WVP",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Color",
+												"typeId": 1,
+												"uniformOffset": 64,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": []
+									},
+									{
+										"id": 3,
+										"kind": "ParameterBlock",
+										"name": "ParameterBlock",
+										"uniformByteSize": 0,
+										"elementTypeId": 2,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "ParameterBlock",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 4,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "perGizmo",
+												"typeId": 3,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 4,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "parameterBlock",
+												"subBlockId": 1,
+												"descriptorRanges": []
+											}
+										]
+									},
+									{
+										"id": 1,
+										"name": "perGizmo",
+										"elementTypeId": 2,
+										"uniformByteSize": 80,
+										"defaultUniformBuffer": {
+											"role": "uniformData",
+											"set": 1,
+											"binding": 0,
+											"arrayElementBase": 0,
+											"logicalElementStride": 1,
+											"descriptorCount": 1,
+											"descriptorType": "ConstantBuffer",
+											"stageMask": "vs|ps",
+											"flags": []
+										},
+										"rangeBindings": []
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "vs",
+									"entryPoint": "VS_Gizmo",
+									"vertexInputSignature": [
+										{
+											"semantic": "POSITION",
+											"semanticIndex": 0,
+											"location": 0,
+											"shaderType": "float3"
+										}
+									],
+									"outputControlPoints": 0,
+									"code": "AwIjBwAAAQAAACgAJAAAAAAAAAARAAIAAQAAAA4AAwAAAAAAAQAAAA8ACAAAAAAAAgAAAFZTX0dpem1vAAAAACMAAAARAAAAAwADAAsAAAABAAAABQAGABEAAABpbnB1dC5Qb3NpdGlvbgAABQAGABQAAABQZXJHaXptb19zdGQxNDAABgAEABQAAAAAAAAAV1ZQAAYABQAUAAAAAQAAAENvbG9yAAAABQAFABcAAABwZXJHaXptbwAAAAAFAAUAAgAAAFZTX0dpem1vAAAAAEcABAARAAAAHgAAAAAAAABHAAMAFAAAAAIAAABIAAUAFAAAAAAAAAAjAAAAAAAAAEgABAAUAAAAAAAAAAUAAABIAAUAFAAAAAAAAAAHAAAAEAAAAEgABQAUAAAAAQAAACMAAABAAAAARwAEABcAAAAhAAAAAAAAAEcABAAXAAAAIgAAAAEAAABHAAQAIwAAAAsAAAAAAAAAEwACAAEAAAAhAAMAAwAAAAEAAAAWAAMABgAAACAAAAAXAAQABwAAAAYAAAAEAAAAFQAEAAoAAAAgAAAAAQAAACsABAAKAAAACwAAAAAAAAAXAAQADgAAAAYAAAADAAAAIAAEABAAAAABAAAADgAAACsABAAGAAAAEwAAAAAAgD8YAAQAFQAAAAcAAAAEAAAAHgAEABQAAAAVAAAABwAAACAABAAWAAAAAgAAABQAAAAgAAQAGAAAAAIAAAAVAAAAIAAEACIAAAADAAAABwAAADsABAAQAAAAEQAAAAEAAAA7AAQAFgAAABcAAAACAAAAOwAEACIAAAAjAAAAAwAAADYABQABAAAAAgAAAAAAAAADAAAA+AACAAQAAAA9AAQADgAAAA8AAAARAAAAUAAFAAcAAAASAAAADwAAABMAAABBAAUAGAAAABkAAAAXAAAACwAAAD0ABAAVAAAAGgAAABkAAACRAAUABwAAABsAAAAaAAAAEgAAAFEABQAGAAAAHwAAABsAAAABAAAAfwAEAAYAAAAgAAAAHwAAAFIABgAHAAAAIQAAACAAAAAbAAAAAQAAAD4AAwAjAAAAIQAAAP0AAQA4AAEA",
+									"codeHash": "0e0733b02cb1869414ba689be00c12e79dc38f93d7fbcb4121e05eb0d9a29cb2"
+								},
+								{
+									"stage": "ps",
+									"entryPoint": "PS_Gizmo",
+									"outputControlPoints": 0,
+									"code": "AwIjBwAAAQAAACgAFAAAAAAAAAARAAIAAQAAAA4AAwAAAAAAAQAAAA8ABwAEAAAAAgAAAFBTX0dpem1vAAAAABEAAAAQAAMAAgAAAAcAAAADAAMACwAAAAEAAAAFAAYABQAAAFBlckdpem1vX3N0ZDE0MAAGAAQABQAAAAAAAABXVlAABgAFAAUAAAABAAAAQ29sb3IAAAAFAAUACgAAAHBlckdpem1vAAAAAAUACQARAAAAZW50cnlQb2ludFBhcmFtX1BTX0dpem1vAAAAAAUABQACAAAAUFNfR2l6bW8AAAAARwADAAUAAAACAAAASAAFAAUAAAAAAAAAIwAAAAAAAABIAAQABQAAAAAAAAAFAAAASAAFAAUAAAAAAAAABwAAABAAAABIAAUABQAAAAEAAAAjAAAAQAAAAEcABAAKAAAAIQAAAAAAAABHAAQACgAAACIAAAABAAAARwAEABEAAAAeAAAAAAAAABMAAgABAAAAIQADAAMAAAABAAAAFgADAAYAAAAgAAAAFwAEAAcAAAAGAAAABAAAABgABAAIAAAABwAAAAQAAAAeAAQABQAAAAgAAAAHAAAAIAAEAAkAAAACAAAABQAAABUABAALAAAAIAAAAAEAAAArAAQACwAAAAwAAAABAAAAIAAEAA0AAAACAAAABwAAACAABAAQAAAAAwAAAAcAAAA7AAQACQAAAAoAAAACAAAAOwAEABAAAAARAAAAAwAAADYABQABAAAAAgAAAAAAAAADAAAA+AACAAQAAABBAAUADQAAAA4AAAAKAAAADAAAAD0ABAAHAAAADwAAAA4AAAA+AAMAEQAAAA8AAAD9AAEAOAABAA==",
+									"codeHash": "17582d1f9714bc68d63b76af4c92a8b9aceaaea0f581e3996d0eb0a9b776ef33"
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

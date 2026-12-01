@@ -43,7 +43,8 @@ namespace SE::Editor
 
     int32 EditorApp::LoadProduct()
     {
-        String ProjectPath = EngineContext::StartupFolder / SE_TEXT("Project");
+        // 测试项目 在引擎项目根目录创建
+        String ProjectPath = EngineContext::StartupFolder / SE_TEXT("../Project");
         bool NewProject = true;
 
 

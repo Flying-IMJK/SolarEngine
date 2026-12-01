@@ -1,16 +1,19 @@
 
-#include "ModelUtils.h"
+#include <Runtime/Utilities/Model/ModelUtils.h>
 
-#include "Runtime/Core/Profiler/ProfilerCPU.h"
-#include "Runtime/Core/Types/DateTime.h"
-#include "Runtime/Core/Platform/FileSystem.h"
-#include "Runtime/Core/Types/Collections/ListExtensions.h"
-#include "Runtime/Render/Assets/Geometry/Model.h"
-#include "Runtime/Resource/AssetConfig.h"
-#include "Runtime/Resource/Assets/Materials/MaterialInstance.h"
-#include "Runtime/Resource/AssetRefSerialize.h"
+#include <Runtime/Core/Platform/FileSystem.h>
+#include <Runtime/Core/Profiler/ProfilerCPU.h>
+#include <Runtime/Core/Types/Collections/BitArray.h>
+#include <Runtime/Core/Types/Collections/ListExtensions.h>
+#include <Runtime/Core/Types/DateTime.h>
+#include <Runtime/Render/Assets/Geometry/Model.h>
+#include <Runtime/Resource/AssetConfig.h>
+#include <Runtime/Resource/AssetRefSerialize.h>
+#include <Runtime/Resource/Assets/Materials/MaterialInstance.h>
+#include <Runtime/Utilities/Model/SkeletonMapping.h>
+#include <Runtime/Utilities/Model/SkeletonUpdater.h>
 
-#include "meshoptimizer/meshoptimizer.h"
+#include <meshoptimizer/meshoptimizer.h>
 
 namespace SE
 {
@@ -873,23 +876,25 @@ namespace SE
 
         // Prepare import transformation
         Transform importTransform(options.Translation, options.Rotation, Float3(options.Scale));
-        if (options.UseLocalOrigin && data.LODs.HasItems() && data.LODs[0].Meshes.HasItems())
-        {
-            importTransform.Translation -= importTransform.Orientation * data.LODs[0].Meshes[0]->OriginTranslation * importTransform.Scale;
-        }
-        if (options.CenterGeometry && data.LODs.HasItems() && data.LODs[0].Meshes.HasItems())
-        {
-            // Calculate the bounding box (use LOD0 as a reference)
-            BoundingBox box = data.LODs[0].GetBox();
-            auto center = data.LODs[0].Meshes[0]->OriginOrientation * importTransform.Orientation * box.GetCenter() * importTransform.Scale * data.LODs[0].Meshes[0]->Scaling;
-            importTransform.Translation -= center;
-        }
 
         // Apply the import transformation
-        if (!importTransform.IsIdentity() && data.Nodes.HasItems())
+        if ((!importTransform.IsIdentity() || options.UseLocalOrigin || options.CenterGeometry) && data.Nodes.HasItems())
         {
             if (options.Type == ModelUtilsModelType::SkinnedModel)
             {
+                // Setup other transform options
+                if (options.UseLocalOrigin && data.LODs.HasItems() && data.LODs[0].Meshes.HasItems())
+                {
+                    importTransform.Translation -= importTransform.Orientation * data.LODs[0].Meshes[0]->OriginTranslation * importTransform.Scale;
+                }
+                if (options.CenterGeometry && data.LODs.HasItems() && data.LODs[0].Meshes.HasItems())
+                {
+                    // Calculate the bounding box (use LOD0 as a reference)
+                    BoundingBox box = data.LODs[0].GetBox();
+                    auto center = data.LODs[0].Meshes[0]->OriginOrientation * importTransform.Orientation * box.GetCenter() * importTransform.Scale * data.LODs[0].Meshes[0]->Scaling;
+                    importTransform.Translation -= center;
+                }
+
                 // Transform the root node using the import transformation
                 /*auto& root = data.Skeleton.RootNode();
                 Transform meshTransform = root.LocalTransform.WorldToLocal(importTransform).LocalToWorld(root.LocalTransform);
@@ -920,9 +925,36 @@ namespace SE
             }
             else
             {
-                // Transform the root node using the import transformation
-                auto& root = data.Nodes[0];
-                root.LocalTransform = importTransform.LocalToWorld(root.LocalTransform);
+                // Transform the nodes using the import transformation
+                if (data.LODs.HasItems() && data.LODs[0].Meshes.HasItems())
+                {
+                    BitArray<> visitedNodes;
+                    visitedNodes.Resize(data.Nodes.Count());
+                    visitedNodes.SetAll(false);
+                    for (int i = 0; i < data.LODs[0].Meshes.Count(); ++i)
+                    {
+                        auto* meshData = data.LODs[0].Meshes[i];
+                        int32 nodeIndex = meshData->NodeIndex;
+                        if (visitedNodes[nodeIndex])
+                            continue;
+                        visitedNodes.Set(nodeIndex, true);
+                        Transform transform = importTransform;
+                        if (options.UseLocalOrigin)
+                        {
+                            transform.Translation -= transform.Orientation * meshData->OriginTranslation * transform.Scale;
+                        }
+                        if (options.CenterGeometry)
+                        {
+                            // Calculate the bounding box (use LOD0 as a reference)
+                            BoundingBox box = data.LODs[0].GetBox();
+                            auto center = meshData->OriginOrientation * transform.Orientation * box.GetCenter() * transform.Scale * meshData->Scaling;
+                            transform.Translation -= center;
+                        }
+
+                        auto& node = data.Nodes[nodeIndex];
+                        node.LocalTransform = transform.LocalToWorld(node.LocalTransform);
+                    }
+                }
             }
         }
 
@@ -964,7 +996,7 @@ namespace SE
         if (EnumHasAnyFlags(options.ImportTypes, ImportDataTypes::Geometry) && options.Type != ModelUtilsModelType::Prefab)
         {
             // Perform simple nodes mapping to single node (will transform meshes to model local space)
-            /*SkeletonMapping<ModelDataNode> skeletonMapping(data.Nodes, nullptr);
+            SkeletonMapping<ModelDataNode> skeletonMapping(data.Nodes, nullptr);
 
             // Refresh skeleton updater with model skeleton
             SkeletonUpdater<ModelDataNode> hierarchyUpdater(data.Nodes);
@@ -990,7 +1022,7 @@ namespace SE
                     // Update new node index using real asset skeleton
                     mesh.NodeIndex = skeletonMapping.SourceToTarget[mesh.NodeIndex];
                 }
-            }*/
+            }
         }
         if (EnumHasAnyFlags(options.ImportTypes, ImportDataTypes::Geometry) && options.Type == ModelUtilsModelType::Prefab)
         {

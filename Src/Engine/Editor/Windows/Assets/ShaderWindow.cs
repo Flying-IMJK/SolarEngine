@@ -3,7 +3,9 @@ using SE.GUI;
 
 namespace SE.Editor
 {
-    /// <summary>Shows Shader source metadata and loading state without owning its source file.</summary>
+    /// <summary>
+    /// Shows Shader source metadata and loading state without owning its source file.
+    /// </summary>
     public sealed class ShaderWindow : AssetEditorWindowBase<Shader>
     {
         private readonly Label m_Status;

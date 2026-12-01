@@ -1,0 +1,876 @@
+{
+	"format": "SLC2",
+	"version": 5,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/5",
+	"materialParameters": [],
+	"programs": [
+		{
+			"programId": "HeightFog",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "07aacfb4a2b656c93c243d6e62351d7aa6c936f37e6b964caa8f548a6ca636f2",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Basic",
+										"name": "matrix",
+										"uniformByteSize": 64,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 1,
+										"kind": "Basic",
+										"name": "matrix",
+										"uniformByteSize": 64,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 2,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 3,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 4,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 5,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 6,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 7,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 8,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 9,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 10,
+										"kind": "Struct",
+										"name": "HeightFogParameters",
+										"uniformByteSize": 256,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "InvProjection",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "InvView",
+												"typeId": 1,
+												"uniformOffset": 64,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "CameraPosition",
+												"typeId": 2,
+												"uniformOffset": 128,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FogLayer0",
+												"typeId": 3,
+												"uniformOffset": 144,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FogLayer1",
+												"typeId": 4,
+												"uniformOffset": 160,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FogColorOpacity",
+												"typeId": 5,
+												"uniformOffset": 176,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Distances",
+												"typeId": 6,
+												"uniformOffset": 192,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "LightDirection",
+												"typeId": 7,
+												"uniformOffset": 208,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "DirectionalColor",
+												"typeId": 8,
+												"uniformOffset": 224,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "AtmosphereAmbientScale",
+												"typeId": 9,
+												"uniformOffset": 240,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": []
+									},
+									{
+										"id": 11,
+										"kind": "ParameterBlock",
+										"name": "ConstantBuffer",
+										"uniformByteSize": 0,
+										"elementTypeId": 10,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "ParameterBlock",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 12,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 13,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "fogData",
+												"typeId": 11,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "SceneDepth",
+												"typeId": 12,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 13,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "constantBuffer",
+												"subBlockId": 1,
+												"descriptorRanges": []
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 1,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "ps",
+														"flags": []
+													}
+												]
+											}
+										]
+									},
+									{
+										"id": 1,
+										"name": "fogData",
+										"elementTypeId": 10,
+										"uniformByteSize": 256,
+										"defaultUniformBuffer": {
+											"role": "uniformData",
+											"set": 0,
+											"binding": 0,
+											"arrayElementBase": 0,
+											"logicalElementStride": 1,
+											"descriptorCount": 1,
+											"descriptorType": "ConstantBuffer",
+											"stageMask": "ps",
+											"flags": []
+										},
+										"rangeBindings": []
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "vs",
+									"entryPoint": "VS_Quad",
+									"vertexInputSignature": [
+										{
+											"semantic": "POSITION",
+											"semanticIndex": 0,
+											"location": 0,
+											"shaderType": "float2"
+										},
+										{
+											"semantic": "TEXCOORD",
+											"semanticIndex": 0,
+											"location": 1,
+											"shaderType": "float2"
+										}
+									],
+									"outputControlPoints": 0,
+									"code": "AwIjBwAAAQAAACgAJwAAAAAAAAARAAIAAQAAAA4AAwAAAAAAAQAAAA8ACQAAAAAAAgAAAFZTX1F1YWQAIgAAACYAAAARAAAAGgAAAAMAAwALAAAAAQAAAAUABQARAAAAUG9zaXRpb24AAAAABQAFABoAAABUZXhDb29yZAAAAAAFAAsAJgAAAGVudHJ5UG9pbnRQYXJhbV9WU19RdWFkLlRleENvb3JkAAAAAAUABAACAAAAVlNfUXVhZABHAAQAEQAAAB4AAAAAAAAARwAEABoAAAAeAAAAAQAAAEcABAAiAAAACwAAAAAAAABHAAQAJgAAAB4AAAAAAAAARwADACYAAAANAAAAEwACAAEAAAAhAAMAAwAAAAEAAAAWAAMABgAAACAAAAAXAAQABwAAAAYAAAAEAAAAFwAEAAgAAAAGAAAAAgAAACAABAAQAAAAAQAAAAgAAAArAAQABgAAABMAAAAAAAAAKwAEAAYAAAAUAAAAAACAPyAABAAhAAAAAwAAAAcAAAAgAAQAJQAAAAMAAAAIAAAAOwAEABAAAAARAAAAAQAAADsABAAQAAAAGgAAAAEAAAA7AAQAIQAAACIAAAADAAAAOwAEACUAAAAmAAAAAwAAADYABQABAAAAAgAAAAAAAAADAAAA+AACAAQAAAA9AAQACAAAAA8AAAARAAAAUAAGAAcAAAASAAAADwAAABMAAAAUAAAAPQAEAAgAAAAZAAAAGgAAAFEABQAGAAAAHgAAABIAAAABAAAAfwAEAAYAAAAfAAAAHgAAAFIABgAHAAAAIAAAAB8AAAASAAAAAQAAAD4AAwAiAAAAIAAAAD4AAwAmAAAAGQAAAP0AAQA4AAEA",
+									"codeHash": "1716760c3cced5fb3fd7ddfe5d58f59ffbf7312a81816e290367d9365e8bdd4e"
+								},
+								{
+									"stage": "ps",
+									"entryPoint": "PS_HeightFog",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "257365ccb98af1bdb96658584d631c54f60df3e176e5f897e85ffddf9ea59c47"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"programId": "HeightFogAtmosphere",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "d651a2dd77828882965e59e2225ec252f094ede3a444853fd77cca952c312ce2",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Basic",
+										"name": "matrix",
+										"uniformByteSize": 64,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 1,
+										"kind": "Basic",
+										"name": "matrix",
+										"uniformByteSize": 64,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 2,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 3,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 4,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 5,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 6,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 7,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 8,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 9,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 10,
+										"kind": "Struct",
+										"name": "HeightFogParameters",
+										"uniformByteSize": 256,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "InvProjection",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "InvView",
+												"typeId": 1,
+												"uniformOffset": 64,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "CameraPosition",
+												"typeId": 2,
+												"uniformOffset": 128,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FogLayer0",
+												"typeId": 3,
+												"uniformOffset": 144,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FogLayer1",
+												"typeId": 4,
+												"uniformOffset": 160,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FogColorOpacity",
+												"typeId": 5,
+												"uniformOffset": 176,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Distances",
+												"typeId": 6,
+												"uniformOffset": 192,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "LightDirection",
+												"typeId": 7,
+												"uniformOffset": 208,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "DirectionalColor",
+												"typeId": 8,
+												"uniformOffset": 224,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "AtmosphereAmbientScale",
+												"typeId": 9,
+												"uniformOffset": 240,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": []
+									},
+									{
+										"id": 11,
+										"kind": "ParameterBlock",
+										"name": "ConstantBuffer",
+										"uniformByteSize": 0,
+										"elementTypeId": 10,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "ParameterBlock",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 12,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 13,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 14,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "fogData",
+												"typeId": 11,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "SceneDepth",
+												"typeId": 12,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "AtmosphereFogLighting",
+												"typeId": 13,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 2
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 14,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "constantBuffer",
+												"subBlockId": 1,
+												"descriptorRanges": []
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 1,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "ps",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 2,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "ps",
+														"flags": []
+													}
+												]
+											}
+										]
+									},
+									{
+										"id": 1,
+										"name": "fogData",
+										"elementTypeId": 10,
+										"uniformByteSize": 256,
+										"defaultUniformBuffer": {
+											"role": "uniformData",
+											"set": 0,
+											"binding": 0,
+											"arrayElementBase": 0,
+											"logicalElementStride": 1,
+											"descriptorCount": 1,
+											"descriptorType": "ConstantBuffer",
+											"stageMask": "ps",
+											"flags": []
+										},
+										"rangeBindings": []
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "vs",
+									"entryPoint": "VS_Quad",
+									"vertexInputSignature": [
+										{
+											"semantic": "POSITION",
+											"semanticIndex": 0,
+											"location": 0,
+											"shaderType": "float2"
+										},
+										{
+											"semantic": "TEXCOORD",
+											"semanticIndex": 0,
+											"location": 1,
+											"shaderType": "float2"
+										}
+									],
+									"outputControlPoints": 0,
+									"code": "AwIjBwAAAQAAACgAJwAAAAAAAAARAAIAAQAAAA4AAwAAAAAAAQAAAA8ACQAAAAAAAgAAAFZTX1F1YWQAIgAAACYAAAARAAAAGgAAAAMAAwALAAAAAQAAAAUABQARAAAAUG9zaXRpb24AAAAABQAFABoAAABUZXhDb29yZAAAAAAFAAsAJgAAAGVudHJ5UG9pbnRQYXJhbV9WU19RdWFkLlRleENvb3JkAAAAAAUABAACAAAAVlNfUXVhZABHAAQAEQAAAB4AAAAAAAAARwAEABoAAAAeAAAAAQAAAEcABAAiAAAACwAAAAAAAABHAAQAJgAAAB4AAAAAAAAARwADACYAAAANAAAAEwACAAEAAAAhAAMAAwAAAAEAAAAWAAMABgAAACAAAAAXAAQABwAAAAYAAAAEAAAAFwAEAAgAAAAGAAAAAgAAACAABAAQAAAAAQAAAAgAAAArAAQABgAAABMAAAAAAAAAKwAEAAYAAAAUAAAAAACAPyAABAAhAAAAAwAAAAcAAAAgAAQAJQAAAAMAAAAIAAAAOwAEABAAAAARAAAAAQAAADsABAAQAAAAGgAAAAEAAAA7AAQAIQAAACIAAAADAAAAOwAEACUAAAAmAAAAAwAAADYABQABAAAAAgAAAAAAAAADAAAA+AACAAQAAAA9AAQACAAAAA8AAAARAAAAUAAGAAcAAAASAAAADwAAABMAAAAUAAAAPQAEAAgAAAAZAAAAGgAAAFEABQAGAAAAHgAAABIAAAABAAAAfwAEAAYAAAAfAAAAHgAAAFIABgAHAAAAIAAAAB8AAAASAAAAAQAAAD4AAwAiAAAAIAAAAD4AAwAmAAAAGQAAAP0AAQA4AAEA",
+									"codeHash": "1716760c3cced5fb3fd7ddfe5d58f59ffbf7312a81816e290367d9365e8bdd4e"
+								},
+								{
+									"stage": "ps",
+									"entryPoint": "PS_HeightFogAtmosphere",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "1a08ec0cd91554c6f5ba23aa7b464509eae0834f5432f7e276308829b9227a11"
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

@@ -28,19 +28,19 @@ namespace SE
 		/// <summary>
 		/// The shadows casting mode.
 		/// </summary>
-		SE_FIELD(API())
+		SE_FIELD(API(Attributes="EditorDisplay(\"Settings\")"))
 		ShadowsCastingMode ShadowsMode = ShadowsCastingMode::All;
 
 		/// <summary>
 		/// Determines whenever this mesh is visible.
 		/// </summary>
-		SE_FIELD(API())
+		SE_FIELD(API(Attributes="EditorDisplay(\"Settings\")"))
 		bool Visible = true;
 
 		/// <summary>
 		/// Determines whenever this mesh can receive decals.
 		/// </summary>
-		SE_FIELD(API())
+		SE_FIELD(API(Attributes="EditorDisplay(\"Settings\")"))
 		bool ReceiveDecals = true;
 
 	public:

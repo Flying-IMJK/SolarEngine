@@ -1,0 +1,10 @@
+{
+	"Name": "Project",
+	"Version": "1.0",
+	"Company": "My Company",
+	"Copyright": "",
+	"GameTarget": "GameTarget",
+	"EditorTarget": "GameEditorTarget",
+	"References": [],
+	"MinEngineVersion": "1.0"
+}

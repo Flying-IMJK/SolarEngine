@@ -111,7 +111,7 @@ namespace SE.Editor
             m_ToolStrip = new ToolStrip(ToolStripHeight) { Parent = this };
             Viewport = new EditorGizmoViewport(new SceneRenderTask(), editor.Scene, m_ToolStrip);
             Viewport.Parent = this;
-            Viewport.NearPlane = 0.01f;
+            Viewport.NearPlane = 0.1f;
             Viewport.FarPlane = 20000.0f;
             // Viewport.GetTask().ViewFlags = ViewFlags.DefaultEditor;
             // editor.Scene.SelectionChanged += OnSelectionChanged;
