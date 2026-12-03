@@ -738,26 +738,17 @@ namespace SE
         }
 
         context->UpdateCB(m_GPUConstantBuffer, &sperLight);
-        if (!m_SPShadowPoint->SetConstantBuffer(SE_TEXT("preLight"), m_GPUConstantBuffer) ||
-            !m_SPShadowPoint->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View()) ||
-            !m_SPShadowPoint->SetTexture(SE_TEXT("Depth"), depthBufferSRV) ||
-            !m_SPShadowPoint->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View()) ||
-            !m_SPShadowPoint->SetTexture(SE_TEXT("ShadowMapPoint"), m_ShadowMapCube->ViewArray()) ||
-            !m_SPShadowPoint->SetSampler(SE_TEXT("ShadowSamplerPCF"), m_ShadowSamplerPCF))
-        {
-            return;
-        }
+        m_SPShadowPoint->SetConstantBuffer(SE_TEXT("preLight"), m_GPUConstantBuffer);
+        m_SPShadowPoint->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View());
+        m_SPShadowPoint->SetTexture(SE_TEXT("Depth"), depthBufferSRV);
+        m_SPShadowPoint->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View());
+        m_SPShadowPoint->SetTexture(SE_TEXT("ShadowMapPoint"), m_ShadowMapCube->ViewArray());
+        m_SPShadowPoint->SetSampler(SE_TEXT("ShadowSamplerPCF"), m_ShadowSamplerPCF);
 
         // Slang may remove GBuffer fields that shadow sampling does not consume.
-        ShaderVar var;
-        if (m_SPShadowPoint->FindVar(SE_TEXT("GBuffer0"), var) && !var.SetTexture(renderContext.buffers->GBuffer0->View()))
-        {
-            return;
-        }
-        if (m_SPShadowPoint->FindVar(SE_TEXT("GBuffer2"), var) && !var.SetTexture(renderContext.buffers->GBuffer2->View()))
-        {
-            return;
-        }
+        m_SPShadowPoint->SetTexture(SE_TEXT("GBuffer0"), renderContext.buffers->GBuffer0->View());
+        m_SPShadowPoint->SetTexture(SE_TEXT("GBuffer2"), renderContext.buffers->GBuffer2->View());
+
 
         context->SetRenderTarget(pShadowMask);
         context->SetState(m_SpoShadowPoint);
@@ -855,27 +846,15 @@ namespace SE
         }
 
         context->UpdateCB(m_GPUConstantBuffer, &sperLight);
-        if (!m_SPShadowSpot->SetConstantBuffer(SE_TEXT("preLight"), m_GPUConstantBuffer) ||
-            !m_SPShadowSpot->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View()) ||
-            !m_SPShadowSpot->SetTexture(SE_TEXT("Depth"), depthBufferSRV) ||
-            !m_SPShadowSpot->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View()) ||
-            !m_SPShadowSpot->SetTexture(SE_TEXT("ShadowMapSpot"), m_ShadowMapCube->View(faceIndex)) ||
-            !m_SPShadowSpot->SetSampler(SE_TEXT("ShadowSamplerPCF"), m_ShadowSamplerPCF))
-        {
-            return;
-        }
+        m_SPShadowSpot->SetConstantBuffer(SE_TEXT("preLight"), m_GPUConstantBuffer);
+        m_SPShadowSpot->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View());
+        m_SPShadowSpot->SetTexture(SE_TEXT("Depth"), depthBufferSRV);
+        m_SPShadowSpot->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View());
+        m_SPShadowSpot->SetTexture(SE_TEXT("ShadowMapSpot"), m_ShadowMapCube->View(faceIndex));
+        m_SPShadowSpot->SetSampler(SE_TEXT("ShadowSamplerPCF"), m_ShadowSamplerPCF);
         // Slang may remove GBuffer fields that shadow sampling does not consume.
-        ShaderVar var;
-        if (m_SPShadowSpot->FindVar(SE_TEXT("GBuffer0"), var) &&
-            !var.SetTexture(renderContext.buffers->GBuffer0->View()))
-        {
-            return;
-        }
-        if (m_SPShadowSpot->FindVar(SE_TEXT("GBuffer2"), var) &&
-            !var.SetTexture(renderContext.buffers->GBuffer2->View()))
-        {
-            return;
-        }
+        m_SPShadowSpot->SetTexture(SE_TEXT("GBuffer0"), renderContext.buffers->GBuffer0->View());
+        m_SPShadowSpot->SetTexture(SE_TEXT("GBuffer2"), renderContext.buffers->GBuffer2->View());
 
         context->SetRenderTarget(pShadowMask);
         context->SetState(m_SpoShadowSpot);
@@ -966,29 +945,17 @@ namespace SE
         }
 
         context->UpdateCB(m_GPUConstantBuffer, &sperLight);
-        if (!m_SPShadowDir->SetConstantBuffer(SE_TEXT("preLight"), m_GPUConstantBuffer) ||
-            !m_SPShadowDir->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View()) ||
-            !m_SPShadowDir->SetTexture(SE_TEXT("Depth"), depthBufferSRV) ||
-            !m_SPShadowDir->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View()) ||
-            !m_SPShadowDir->SetTexture(SE_TEXT("ShadowMapDir"), m_ShadowMapCSM->ViewArray()) ||
-            !m_SPShadowDir->SetSampler(SE_TEXT("ShadowSamplerPCF"), m_ShadowSamplerPCF))
-        {
-            return;
-        }
+        m_SPShadowDir->SetConstantBuffer(SE_TEXT("preLight"), m_GPUConstantBuffer);
+        m_SPShadowDir->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View());
+        m_SPShadowDir->SetTexture(SE_TEXT("Depth"), depthBufferSRV);
+        m_SPShadowDir->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View());
+        m_SPShadowDir->SetTexture(SE_TEXT("ShadowMapDir"), m_ShadowMapCSM->ViewArray());
+        m_SPShadowDir->SetSampler(SE_TEXT("ShadowSamplerPCF"), m_ShadowSamplerPCF);
 
         // Slang may remove GBuffer fields that shadow sampling does not consume.
-        ShaderVar var;
-        if (m_SPShadowDir->FindVar(SE_TEXT("GBuffer0"), var) &&
-            !var.SetTexture(renderContext.buffers->GBuffer0->View()))
-        {
-            return;
-        }
+        m_SPShadowDir->SetTexture(SE_TEXT("GBuffer0"), renderContext.buffers->GBuffer0->View());
 
-        if (m_SPShadowDir->FindVar(SE_TEXT("GBuffer2"), var) &&
-            !var.SetTexture(renderContext.buffers->GBuffer2->View()))
-        {
-            return;
-        }
+        m_SPShadowDir->SetTexture(SE_TEXT("GBuffer2"), renderContext.buffers->GBuffer2->View());
 
         context->SetRenderTarget(pShadowMask);
         context->SetState(m_SpoShadowDir);

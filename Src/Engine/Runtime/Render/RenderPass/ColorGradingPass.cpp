@@ -218,11 +218,10 @@ namespace SE
 
         context->UpdateCB(m_GPUConstantBuffer, &data);
 
-        if (!m_ProgramInstance->SetConstantBuffer(SE_TEXT("data"), m_GPUConstantBuffer) || (useLut && !m_ProgramInstance->SetTexture(SE_TEXT("LutTexture"), ldrLut->View())))
+        m_ProgramInstance->SetConstantBuffer(SE_TEXT("data"), m_GPUConstantBuffer);
+        if (useLut)
         {
-            LOG_ERROR("Render", "Cannot bind the color grading LUT inputs.");
-            RenderTargetPool::Release(lut);
-            return nullptr;
+            m_ProgramInstance->SetTexture(SE_TEXT("LutTexture"), ldrLut->View());
         }
         context->SetViewportAndScissors((float)lutDesc.Width, (float)lutDesc.Height);
         context->SetState(m_PipelineState);

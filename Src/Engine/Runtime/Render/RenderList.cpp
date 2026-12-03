@@ -763,12 +763,7 @@ namespace SE
 
         for (const auto& parameter : parameters)
         {
-            ShaderVar variable;
-            // Preserve optimized-out fields; any present field must match the value's ABI.
-            if (program->FindVar(parameter.Path, variable))
-            {
-                variable.SetUniform(parameter.Value, parameter.Size);
-            }
+            program->SetUniform(parameter.Path, parameter.Value, parameter.Size);
         }
 
         if (draw.Material->GetInfo().BlendMode != MaterialBlendMode::Opaque && renderContext.list)
@@ -828,17 +823,17 @@ namespace SE
                 for (const auto& parameter : lightParameters)
                 {
                     ShaderVar variable;
-                    if (program->FindVar(path + parameter.Name, variable) && (variable.GetLocation().UniformByteSize != parameter.Size || !variable.SetUniform(parameter.Value, parameter.Size)))
+                    if (program->FindVar(path + parameter.Name, variable))
                     {
-                        return;
+                        if (variable.GetLocation().UniformByteSize != parameter.Size)
+                        {
+                            return;
+                        }
+                        variable.SetUniform(parameter.Value, parameter.Size);
                     }
                 }
             }
-            ShaderVar variable;
-            if (program->FindVar(SE_TEXT("Data.LocalLightsCount"), variable))
-            {
-                variable.SetUniform(&localLightsCount, sizeof(localLightsCount));
-            }
+            program->SetUInt(SE_TEXT("Data.LocalLightsCount"), localLightsCount);
         }
 
         if (submitContext.PrepareDraw->IsBinded())

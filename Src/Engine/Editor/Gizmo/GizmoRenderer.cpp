@@ -165,10 +165,7 @@ namespace SE::Editor
         data.WVP = Matrix::Multiply(relativeWorld, pTask->View.ViewProjection());
         //Matrix::Transpose(, data.WVP);
         data.Color = Float4(color.R, color.G, color.B, color.A);
-        if (!m_Program->SetConstantBuffer(SE_TEXT("perGizmo"), &data, sizeof(data)))
-        {
-            return;
-        }
+        m_Program->SetConstantBuffer(SE_TEXT("perGizmo"), &data, sizeof(data));
 
         // Gizmos are editor overlays, drawn after the scene and its post processing.
         pContext->SetViewportAndScissors(pTask->GetOutputViewport());

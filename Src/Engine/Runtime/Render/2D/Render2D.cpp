@@ -1048,10 +1048,13 @@ namespace SE
             for (const auto& parameter : parameters)
             {
                 ShaderVar variable;
-                if (programInstance->FindVar(parameter.Path, variable) && 
-                    (variable.GetLocation().UniformByteSize != parameter.Size || !variable.SetUniform(parameter.Value, parameter.Size)))
+                if (programInstance->FindVar(parameter.Path, variable))
                 {
-                    return;
+                    if (variable.GetLocation().UniformByteSize != parameter.Size)
+                    {
+                        return;
+                    }
+                    variable.SetUniform(parameter.Value, parameter.Size);
                 }
             }
 
@@ -1060,12 +1063,9 @@ namespace SE
                 // A font atlas overrides this draw's resource only; the authored material value stays unchanged.
                 static StringView FontParamName = SE_TEXT("Font");
                 const auto        param         = material->Params.Get(FontParamName);
-                ShaderVar         font;
-                if (param && param->GetParameterType() == MaterialParameterType::Texture &&
-                    programInstance->FindVar(param->GetShaderName(), font) &&
-                    !font.SetTexture(d.AsChar.Tex ? d.AsChar.Tex->View() : nullptr))
+                if (param && param->GetParameterType() == MaterialParameterType::Texture)
                 {
-                    return;
+                    programInstance->SetTexture(param->GetShaderName(), d.AsChar.Tex ? d.AsChar.Tex->View() : nullptr);
                 }
             }
             RenderGeometry geometry;
@@ -1120,15 +1120,10 @@ namespace SE
             data.InvBufferSize.Y = 1.0f / (float)renderTargetHeight;
             data.SampleCount = ComputeBlurWeights(kernelSize, blurStrength, data.WeightAndOffsets);
             auto pso             = render2DData->CurrentPso;
-            if (!pso->SP_Downscale->SetConstantBuffer(SE_TEXT("data"), constantBuffer) ||
-                !pso->SP_Downscale->SetConstantBuffer(SE_TEXT("blurData"), &data, sizeof(data)) ||
-                !pso->SP_BlurH->SetConstantBuffer(SE_TEXT("blurData"), &data, sizeof(data)) ||
-                !pso->SP_BlurV->SetConstantBuffer(SE_TEXT("blurData"), &data, sizeof(data)))
-            {
-                RenderTargetPool::Release(blurA);
-                RenderTargetPool::Release(blurB);
-                return;
-            }
+            pso->SP_Downscale->SetConstantBuffer(SE_TEXT("data"), constantBuffer);
+            pso->SP_Downscale->SetConstantBuffer(SE_TEXT("blurData"), &data, sizeof(data));
+            pso->SP_BlurH->SetConstantBuffer(SE_TEXT("blurData"), &data, sizeof(data));
+            pso->SP_BlurV->SetConstantBuffer(SE_TEXT("blurData"), &data, sizeof(data));
 
             // Downscale (or not) and extract the background image for the blurring
             render2DData->Context->ResetRenderTarget();
@@ -1181,8 +1176,9 @@ namespace SE
 #endif
         }
 
-        if (!programInstance || !programInstance->SetConstantBuffer(SE_TEXT("data"), constantBuffer))
+        if (!programInstance)
             return;
+        programInstance->SetConstantBuffer(SE_TEXT("data"), constantBuffer);
 
         RenderGeometry renderGeometry;
         renderGeometry.Layout = &render2DData->vertexLayout;

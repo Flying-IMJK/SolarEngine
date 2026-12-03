@@ -29,23 +29,23 @@ namespace SE
         ShaderVar GetRootVar();
         bool      FindVar(const String& path, ShaderVar& result);
         // Passing nullptr clears a resource binding; BuildSnapshot supplies the device-owned dummy resource.
-        bool      SetTexture(const String& path, GPUTextureView* value);
-        bool      SetBuffer(const String& path, GPUBuffer* value);
-        bool      SetSampler(const String& path, GPUSampler* value);
+        void      SetTexture(const String& path, GPUTextureView* value);
+        void      SetBuffer(const String& path, GPUBuffer* value);
+        void      SetSampler(const String& path, GPUSampler* value);
         // NamePath typed convenience writes use fixed host sizes; no Shader scalar type or field-size validation is performed.
-        bool      SetInt(const String& path, int32 value);
-        bool      SetUInt(const String& path, uint32 value);
-        bool      SetFloat(const String& path, float value);
-        bool      SetFloat2(const String& path, Float2& value);
-        bool      SetFloat3(const String& path, Float3& value);
-        bool      SetFloat4(const String& path, Float4& value);
-        bool      SetBool(const String& path, bool value);
+        void      SetInt(const String& path, int32 value);
+        void      SetUInt(const String& path, uint32 value);
+        void      SetFloat(const String& path, float value);
+        void      SetFloat2(const String& path, Float2& value);
+        void      SetFloat3(const String& path, Float3& value);
+        void      SetFloat4(const String& path, Float4& value);
+        void      SetBool(const String& path, bool value);
         // Raw field writes require a valid UniformValue address and remain inside its Uniform Block; the caller owns ABI correctness.
-        bool      SetUniform(const String& path, const void* data, uint32 size);
+        void      SetUniform(const String& path, const void* data, uint32 size);
         // Full-block writes require an exact reflected ByteSize and leave the previous bytes unchanged on failure.
-        bool      SetConstantBuffer(const String& path, const void* data, uint32 size);
+        void      SetConstantBuffer(const String& path, const void* data, uint32 size);
         // Binds an already uploaded external constant buffer; the caller owns its update and lifetime contract.
-        bool      SetConstantBuffer(const String& path, GPUConstantBuffer* buffer);
+        void      SetConstantBuffer(const String& path, GPUConstantBuffer* buffer);
         // Completes empty resource slots with device-owned dummies before freezing resources and uniform data.
         // The snapshot retains the Program pointer identity and any external CB identity.
         bool BuildSnapshot(ShaderBindingSnapshot& snapshot) const;
@@ -62,10 +62,10 @@ namespace SE
             GPUConstantBuffer*       ExternalBuffer = nullptr;
         };
 
-        bool SetTexture(const ShaderVarLocation& location, GPUTextureView* value);
-        bool SetBuffer(const ShaderVarLocation& location, GPUBuffer* value);
-        bool SetSampler(const ShaderVarLocation& location, GPUSampler* value);
-        bool SetUniform(const ShaderVarLocation& location, const void* data, uint32 size);
+        void SetTexture(const ShaderVarLocation& location, GPUTextureView* value);
+        void SetBuffer(const ShaderVarLocation& location, GPUBuffer* value);
+        void SetSampler(const ShaderVarLocation& location, GPUSampler* value);
+        void SetUniform(const ShaderVarLocation& location, const void* data, uint32 size);
         ShaderBindingResource* GetResourceSlot(const ShaderVarLocation& location,
                                                ShaderProgramBindingKind expectedKind) const;
         void ClearResources();

@@ -142,103 +142,115 @@ namespace SE
         return true;
     }
 
-    bool ShaderProgramInstance::SetTexture(const String& path, GPUTextureView* value)
+    void ShaderProgramInstance::SetTexture(const String& path, GPUTextureView* value)
     {
         ShaderVar var;
-        return FindVar(path, var) && var.SetTexture(value);
+        if (FindVar(path, var))
+        {
+            var.SetTexture(value);
+        }
     }
 
-    bool ShaderProgramInstance::SetBuffer(const String& path, GPUBuffer* value)
+    void ShaderProgramInstance::SetBuffer(const String& path, GPUBuffer* value)
     {
         ShaderVar var;
-        return FindVar(path, var) && var.SetBuffer(value);
+        if (FindVar(path, var))
+        {
+            var.SetBuffer(value);
+        }
     }
 
-    bool ShaderProgramInstance::SetSampler(const String& path, GPUSampler* value)
+    void ShaderProgramInstance::SetSampler(const String& path, GPUSampler* value)
     {
         ShaderVar var;
-        return FindVar(path, var) && var.SetSampler(value);
+        if (FindVar(path, var))
+        {
+            var.SetSampler(value);
+        }
     }
 
-    bool ShaderProgramInstance::SetInt(const String& path, const int32 value)
+    void ShaderProgramInstance::SetInt(const String& path, const int32 value)
     {
         return SetUniform(path, &value, sizeof(value));
     }
 
-    bool ShaderProgramInstance::SetUInt(const String& path, const uint32 value)
+    void ShaderProgramInstance::SetUInt(const String& path, const uint32 value)
     {
         return SetUniform(path, &value, sizeof(value));
     }
 
-    bool ShaderProgramInstance::SetFloat(const String& path, const float value)
+    void ShaderProgramInstance::SetFloat(const String& path, const float value)
     {
         return SetUniform(path, &value, sizeof(value));
     }
 
-    bool ShaderProgramInstance::SetFloat2(const String& path, Float2& value)
+    void ShaderProgramInstance::SetFloat2(const String& path, Float2& value)
     {
         return SetUniform(path, &value, sizeof(value));
     }
 
-    bool ShaderProgramInstance::SetFloat3(const String& path, Float3& value)
+    void ShaderProgramInstance::SetFloat3(const String& path, Float3& value)
     {
         return SetUniform(path, &value, sizeof(value));
     }
 
-    bool ShaderProgramInstance::SetFloat4(const String& path, Float4& value)
+    void ShaderProgramInstance::SetFloat4(const String& path, Float4& value)
     {
         return SetUniform(path, &value, sizeof(value));
     }
 
-    bool ShaderProgramInstance::SetBool(const String& path, const bool value)
+    void ShaderProgramInstance::SetBool(const String& path, const bool value)
     {
         const uint32 encodedValue = value ? 1u : 0u;
         return SetUniform(path, &encodedValue, sizeof(encodedValue));
     }
 
-    bool ShaderProgramInstance::SetUniform(const String& path, const void* data, const uint32 size)
+    void ShaderProgramInstance::SetUniform(const String& path, const void* data, const uint32 size)
     {
         ShaderVar var;
-        return FindVar(path, var) && var.SetUniform(data, size);
+        if (FindVar(path, var))
+        {
+            var.SetUniform(data, size);
+        }
     }
 
-    bool ShaderProgramInstance::SetConstantBuffer(const String& path, const void* data, const uint32 size)
+    void ShaderProgramInstance::SetConstantBuffer(const String& path, const void* data, const uint32 size)
     {
         if (m_Program == nullptr)
         {
             LOG_ERROR("Graphics", "Shader program instance is not initialized.");
-            return false;
+            return;
         }
         ShaderVarLocation location;
         String msg;
         if (!ShaderNameResolver::ResolveUniformBlock(m_Program->GetReflection(), path, location, msg))
         {
             LOG_ERROR("Graphics", "{0}", msg);
+            return;
         }
 
         if (location.UniformBlockIndex < 0 || location.UniformBlockIndex >= m_UniformBlocks.Count() || data == nullptr)
         {
-            return false;
+            return;
         }
 
         ShaderUniformBlockState& state = m_UniformBlocks[location.UniformBlockIndex];
         if (size != static_cast<uint32>(state.Data.Count()))
         {
             LOG_ERROR("Graphics", "Constant buffer write size does not match the reflected uniform block size.");
-            return false;
+            return;
         }
         Platform::MemoryCopy(state.Data.Get(), data, size);
         state.Source         = ShaderUniformBlockSource::InternalData;
         state.ExternalBuffer = nullptr;
-        return true;
     }
 
-    bool ShaderProgramInstance::SetConstantBuffer(const String& path, GPUConstantBuffer* buffer)
+    void ShaderProgramInstance::SetConstantBuffer(const String& path, GPUConstantBuffer* buffer)
     {
         if (m_Program == nullptr)
         {
             LOG_ERROR("Graphics", "Shader program instance is not initialized.");
-            return false;
+            return;
         }
         ShaderVarLocation location;
         String msg;
@@ -250,20 +262,19 @@ namespace SE
         if (location.UniformBlockIndex < 0 || location.UniformBlockIndex >= m_UniformBlocks.Count() ||
             buffer == nullptr)
         {
-            return false;
+            return;
         }
 
         ShaderUniformBlockState& state = m_UniformBlocks[location.UniformBlockIndex];
         if (buffer->GetSize() < static_cast<uint32>(state.Data.Count()))
         {
             LOG_ERROR("Graphics", "External constant buffer is smaller than the reflected uniform block size.");
-            return false;
+            return;
         }
 
         // Validation is complete before switching the active source, so failure preserves the previous mode.
         state.Source         = ShaderUniformBlockSource::ExternalConstantBuffer;
         state.ExternalBuffer = buffer;
-        return true;
     }
 
     bool ShaderProgramInstance::BuildSnapshot(ShaderBindingSnapshot& snapshot) const
@@ -388,18 +399,18 @@ namespace SE
         return m_Resources[location.LogicalResourceSlotIndex];
     }
 
-    bool ShaderProgramInstance::SetTexture(const ShaderVarLocation& location, GPUTextureView* value)
+    void ShaderProgramInstance::SetTexture(const ShaderVarLocation& location, GPUTextureView* value)
     {
         ShaderBindingResource* slot = GetResourceSlot(location, ShaderProgramBindingKind::Texture);
         if (slot != nullptr && value == nullptr)
         {
             slot->SetTexture(nullptr, nullptr);
-            return true;
+            return;
         }
         if (slot == nullptr || value->GetParent() == nullptr ||!IsTextureResource(value->GetParent()))
         {
             LOG_ERROR("Graphics", "Texture binding requires a valid texture view and parent texture.");
-            return false;
+            return;
         }
 
         GPUTexture* parent = static_cast<GPUTexture*>(value->GetParent());
@@ -410,22 +421,21 @@ namespace SE
             (RequiresWriteAccess(*type) ? !parent->IsUnorderedAccess() : !parent->IsShaderResource()))
         {
             LOG_ERROR("Graphics", "Texture binding does not satisfy the reflected access capability.");
-            return false;
+            return;
         }
 
         // Validation is complete before the tracked slot replaces its previous binding.
         slot->SetTexture(value, parent);
-        return true;
     }
 
 
-    bool ShaderProgramInstance::SetBuffer(const ShaderVarLocation& location, GPUBuffer* value)
+    void ShaderProgramInstance::SetBuffer(const ShaderVarLocation& location, GPUBuffer* value)
     {
         ShaderBindingResource* slot = GetResourceSlot(location, ShaderProgramBindingKind::Buffer);
         if (slot != nullptr && value == nullptr)
         {
             slot->SetBuffer(nullptr);
-            return true;
+            return;
         }
         const ShaderIRTypeRecord* type =
             slot != nullptr ? m_Program->GetReflection().GetType(location.TypeId) : nullptr;
@@ -434,7 +444,7 @@ namespace SE
             (RequiresWriteAccess(*type) ? !value->IsUnorderedAccess() : !value->IsShaderResource()))
         {
             LOG_ERROR("Graphics", "Buffer binding does not satisfy the reflected access capability.");
-            return false;
+            return;
         }
 
         const bool isStructured = EnumHasAnyFlags(value->GetFlags(), GPUBufferFlags::Structured);
@@ -445,7 +455,7 @@ namespace SE
         if (!shapeMatches)
         {
             LOG_ERROR("Graphics", "Buffer binding does not match the reflected typed/raw/structured shape.");
-            return false;
+            return;
         }
 
 		// Append/Consume is one logical structured-buffer binding whose backend view owns
@@ -455,51 +465,48 @@ namespace SE
 			!EnumHasAnyFlags(value->GetFlags(), GPUBufferFlags::Counter))
 		{
 			LOG_ERROR("Graphics", "Append/Consume buffer binding has no counter capability.");
-			return false;
+			return;
 		}
 
         slot->SetBuffer(value);
-        return true;
     }
 
-    bool ShaderProgramInstance::SetSampler(const ShaderVarLocation& location, GPUSampler* value)
+    void ShaderProgramInstance::SetSampler(const ShaderVarLocation& location, GPUSampler* value)
     {
         ShaderBindingResource* slot = GetResourceSlot(location, ShaderProgramBindingKind::Sampler);
         if (slot == nullptr || (value != nullptr && !value->IsInitialized()))
         {
             LOG_ERROR("Graphics", "Sampler binding requires an initialized sampler.");
-            return false;
+            return;
         }
         slot->SetSampler(value);
-        return true;
     }
 
-    bool ShaderProgramInstance::SetUniform(const ShaderVarLocation& location, const void* data, const uint32 size)
+    void ShaderProgramInstance::SetUniform(const ShaderVarLocation& location, const void* data, const uint32 size)
     {
         if (location.Kind != ShaderParameterAddressKind::UniformValue || location.UniformBlockIndex < 0 ||
             location.UniformBlockIndex >= m_UniformBlocks.Count() || location.UniformByteOffset < 0 ||
             data == nullptr)
         {
             LOG_ERROR("Graphics", "Shader variable does not identify writable ordinary data.");
-            return false;
+            return;
         }
 
         ShaderUniformBlockState& state = m_UniformBlocks[location.UniformBlockIndex];
         if (static_cast<uint64>(location.UniformByteOffset) + size > static_cast<uint64>(state.Data.Count()))
         {
             LOG_ERROR("Graphics", "Shader uniform write is outside the reflected uniform block.");
-            return false;
+            return;
         }
 
         if (state.Source == ShaderUniformBlockSource::ExternalConstantBuffer)
         {
             LOG_ERROR("Graphics", "Cannot write a field while its uniform block uses an external constant buffer.");
-            return false;
+            return;
         }
 
         // SetUniform 是原始字节写入；调用者选择何种 typed setter 以及写入多少字节属于接口使用契约。
         Platform::MemoryCopy(state.Data.Get() + location.UniformByteOffset, data, size);
-        return true;
     }
 
     void ShaderProgramInstance::ClearResources()

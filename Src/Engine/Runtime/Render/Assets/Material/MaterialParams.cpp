@@ -249,13 +249,18 @@ namespace SE
             return false;
         }
 
-        ShaderVar variable;
-        if (!meta.Program->FindVar(m_ShaderName.ToString(), variable))
-        {
+        const auto write = [this, &meta](const void* pData, uint32 size) {
+            ShaderVar variable;
+            if (!meta.Program->FindVar(m_ShaderName.ToString(), variable))
+            {
+                return true;
+            }
+            if (variable.GetLocation().UniformByteSize != size)
+            {
+                return false;
+            }
+            variable.SetUniform(pData, size);
             return true;
-        }
-        const auto write = [&variable](const void* pData, uint32 size) {
-            return variable.GetLocation().UniformByteSize == size && variable.SetUniform(pData, size);
         };
         switch (m_Type)
         {
@@ -282,14 +287,16 @@ namespace SE
                 return write(&value, sizeof(value));
             }
             case MaterialParameterType::TextureGroupSampler:
-                return variable.SetSampler(Streaming::GetTextureGroupSampler(_asInteger));
+                meta.Program->SetSampler(m_ShaderName.ToString(), Streaming::GetTextureGroupSampler(_asInteger));
+                return true;
             case MaterialParameterType::NormalMap:
             case MaterialParameterType::Texture:
             case MaterialParameterType::CubeTexture: {
                 auto            asset   = TypeTryCast<TextureBase>(m_AsAsset.Get());
                 GPUTexture*     texture = asset ? asset->GetTexture() : nullptr;
                 GPUTextureView* view = texture ? texture->View() : nullptr;
-                return variable.SetTexture(view);
+                meta.Program->SetTexture(m_ShaderName.ToString(), view);
+                return true;
             }
             case MaterialParameterType::GPUTexture:
             case MaterialParameterType::GPUTextureArray:
@@ -306,7 +313,8 @@ namespace SE
                     else
                         view = m_AsGPUTexture->View();
                 }
-                return variable.SetTexture(view);
+                meta.Program->SetTexture(m_ShaderName.ToString(), view);
+                return true;
             }
             case MaterialParameterType::SceneTexture: {
                 GPUTextureView* view = nullptr;
@@ -349,7 +357,8 @@ namespace SE
                     if (!view && texture)
                         view = texture->View();
                 }
-                return variable.SetTexture(view);
+                meta.Program->SetTexture(m_ShaderName.ToString(), view);
+                return true;
             }
             default:
                 LOG_ERROR("Render", "Unsupported ShaderArtifact material parameter {0}.", m_Name);

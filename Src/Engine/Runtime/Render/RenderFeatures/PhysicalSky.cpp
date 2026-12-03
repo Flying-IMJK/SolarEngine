@@ -113,14 +113,11 @@ namespace SE
         } data = {buffers->SkyAtmosphereCachedParameters, buffers->SkyAtmosphereView};
 
         // Use the same view/atmosphere snapshot that produced this view's LUTs.
-        if (!m_Program->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data)) ||
-            !m_Program->SetTexture(SE_TEXT("TransmittanceLut"), textures[0]->View()) ||
-            !m_Program->SetTexture(SE_TEXT("MultiScatteringLut"), textures[1]->View()) ||
-            !m_Program->SetTexture(SE_TEXT("SkyViewLut"), textures[2]->View()) ||
-            !m_Program->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler))
-        {
-            return;
-        }
+        m_Program->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+        m_Program->SetTexture(SE_TEXT("TransmittanceLut"), textures[0]->View());
+        m_Program->SetTexture(SE_TEXT("MultiScatteringLut"), textures[1]->View());
+        m_Program->SetTexture(SE_TEXT("SkyViewLut"), textures[2]->View());
+        m_Program->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler);
         renderContext.gpuContext->SetState(m_Pipeline);
         renderContext.gpuContext->DrawFullscreenTriangle(m_Program);
     }

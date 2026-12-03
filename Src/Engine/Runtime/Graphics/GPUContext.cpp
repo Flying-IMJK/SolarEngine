@@ -385,26 +385,10 @@ namespace SE
 	{
 	    // Default
 
-		ShaderVar var;
-        if (program->FindVar(SE_TEXT("SamplerLinearClamp"), var))
-        {
-            var.SetSampler(m_PrivateData->SamplerLinearClamp);
-        }
-
-		if (program->FindVar(SE_TEXT("SamplerPointClamp"), var))
-        {
-            var.SetSampler(m_PrivateData->SamplerPointClamp);
-        }
-
-		if (program->FindVar(SE_TEXT("SamplerLinearWrap"), var))
-        {
-            var.SetSampler(m_PrivateData->SamplerLinearWrap);
-        }
-
-		if (program->FindVar(SE_TEXT("SamplerPointWrap"), var))
-        {
-            var.SetSampler(m_PrivateData->SamplerPointWrap);
-        }
+        program->SetSampler(SE_TEXT("SamplerLinearClamp"), m_PrivateData->SamplerLinearClamp);
+        program->SetSampler(SE_TEXT("SamplerPointClamp"), m_PrivateData->SamplerPointClamp);
+        program->SetSampler(SE_TEXT("SamplerLinearWrap"), m_PrivateData->SamplerLinearWrap);
+        program->SetSampler(SE_TEXT("SamplerPointWrap"), m_PrivateData->SamplerPointWrap);
 
 	}
 

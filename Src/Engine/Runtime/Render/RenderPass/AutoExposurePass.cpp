@@ -146,18 +146,14 @@ namespace SE
         const int32 nextIndex = 1 - buffers->AutoExposureHistoryIndex;
         auto        output    = buffers->AutoExposureHistory[nextIndex];
 
-        if (!m_ResetProgram->SetTexture(SE_TEXT("HistogramOutput"), buffers->AutoExposureHistogram->View()) || 
-            !m_HistogramProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data)) ||
-            !m_HistogramProgram->SetTexture(SE_TEXT("SceneColor"), pSceneColor->View()) || 
-            !m_HistogramProgram->SetTexture(SE_TEXT("HistogramOutput"), buffers->AutoExposureHistogram->View()) ||
-            !m_AdaptProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data)) || 
-            !m_AdaptProgram->SetTexture(SE_TEXT("HistogramInput"), buffers->AutoExposureHistogram->View()) ||
-            !m_AdaptProgram->SetTexture(SE_TEXT("ExposureHistory"), previous->View()) || 
-            !m_AdaptProgram->SetTexture(SE_TEXT("ExposureOutput"), output->View()))
-        {
-            buffers->AutoExposureHistoryValid = false;
-            return nullptr;
-        }
+        m_ResetProgram->SetTexture(SE_TEXT("HistogramOutput"), buffers->AutoExposureHistogram->View());
+        m_HistogramProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+        m_HistogramProgram->SetTexture(SE_TEXT("SceneColor"), pSceneColor->View());
+        m_HistogramProgram->SetTexture(SE_TEXT("HistogramOutput"), buffers->AutoExposureHistogram->View());
+        m_AdaptProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+        m_AdaptProgram->SetTexture(SE_TEXT("HistogramInput"), buffers->AutoExposureHistogram->View());
+        m_AdaptProgram->SetTexture(SE_TEXT("ExposureHistory"), previous->View());
+        m_AdaptProgram->SetTexture(SE_TEXT("ExposureOutput"), output->View());
         context->ResetRenderTarget();
         context->Dispatch(*m_ResetProgram, 1, 1, 1);
         context->Dispatch(*m_HistogramProgram, (pSceneColor->Width() + 15) / 16, (pSceneColor->Height() + 15) / 16, 1);

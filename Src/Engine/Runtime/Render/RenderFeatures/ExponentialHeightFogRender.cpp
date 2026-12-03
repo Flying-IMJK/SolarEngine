@@ -143,13 +143,11 @@ namespace SE
 
         const int32 index   = useAtmosphere ? 1 : 0;
         auto        program = m_Programs[index];
-        if (!program->SetConstantBuffer(SE_TEXT("fogData"), &data, sizeof(data)) || !program->SetTexture(SE_TEXT("SceneDepth"), buffers->DepthBuffer->View()))
+        program->SetConstantBuffer(SE_TEXT("fogData"), &data, sizeof(data));
+        program->SetTexture(SE_TEXT("SceneDepth"), buffers->DepthBuffer->View());
+        if (useAtmosphere)
         {
-            return;
-        }
-        if (useAtmosphere && !program->SetTexture(SE_TEXT("AtmosphereFogLighting"), buffers->SkyAtmosphereDistantSkyLightLut->View()))
-        {
-            return;
+            program->SetTexture(SE_TEXT("AtmosphereFogLighting"), buffers->SkyAtmosphereDistantSkyLightLut->View());
         }
         auto context = renderContext.gpuContext;
         context->ResetRenderTarget();

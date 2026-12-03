@@ -46,43 +46,43 @@ namespace SE
         return result;
     }
 
-    bool ShaderVar::SetTexture(GPUTextureView* value) const
+    void ShaderVar::SetTexture(GPUTextureView* value) const
     {
         if (!IsValid())
         {
             LOG_ERROR("Graphics", "Shader variable is not valid.");
-            return false;
+            return;
         }
-        return m_Instance->SetTexture(_location, value);
+        m_Instance->SetTexture(_location, value);
     }
 
-    bool ShaderVar::SetBuffer(GPUBuffer* value) const
+    void ShaderVar::SetBuffer(GPUBuffer* value) const
     {
         if (!IsValid())
         {
             LOG_ERROR("Graphics", "Shader variable is not valid.");
-            return false;
+            return;
         }
-        return m_Instance->SetBuffer(_location, value);
+        m_Instance->SetBuffer(_location, value);
     }
 
-    bool ShaderVar::SetSampler(GPUSampler* value) const
+    void ShaderVar::SetSampler(GPUSampler* value) const
     {
         if (!IsValid())
         {
             LOG_ERROR("Graphics", "Shader variable is not valid.");
-            return false;
+            return;
         }
-        return m_Instance->SetSampler(_location, value);
+        m_Instance->SetSampler(_location, value);
     }
 
-    bool ShaderVar::SetUniform(const void* data, const uint32 size) const
+    void ShaderVar::SetUniform(const void* data, const uint32 size) const
     {
         if (!IsValid())
         {
             LOG_ERROR("Graphics", "Shader variable is not valid.");
-            return false;
+            return;
         }
-        return m_Instance->SetUniform(_location, data, size);
+        m_Instance->SetUniform(_location, data, size);
     }
 } // namespace SE

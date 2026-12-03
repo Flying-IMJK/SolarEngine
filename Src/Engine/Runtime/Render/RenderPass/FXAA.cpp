@@ -101,7 +101,8 @@ namespace SE
         if (validAA)
         {
             Float4 screenSize(static_cast<float>(input->Width()), static_cast<float>(input->Height()), 1.0f / input->Width(), 1.0f / input->Height());
-            validAA = m_ProgramInstance->SetFloat4(SE_TEXT("ScreenSize"), screenSize) && m_ProgramInstance->SetTexture(SE_TEXT("Source"), input->View());
+            m_ProgramInstance->SetFloat4(SE_TEXT("ScreenSize"), screenSize);
+            m_ProgramInstance->SetTexture(SE_TEXT("Source"), input->View());
         }
 
 		context->SetRenderTarget(output);

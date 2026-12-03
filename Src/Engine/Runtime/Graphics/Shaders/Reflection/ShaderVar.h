@@ -50,10 +50,10 @@ namespace SE
         bool      FindMember(const String& name, ShaderVar& result) const;
         bool      GetElement(uint32 index, ShaderVar& result) const;
         ShaderVar operator[](uint32 index) const;
-        bool      SetTexture(GPUTextureView* value) const;
-        bool      SetBuffer(GPUBuffer* value) const;
-        bool      SetSampler(GPUSampler* value) const;
-        bool      SetUniform(const void* data, uint32 size) const;
+        void      SetTexture(GPUTextureView* value) const;
+        void      SetBuffer(GPUBuffer* value) const;
+        void      SetSampler(GPUSampler* value) const;
+        void      SetUniform(const void* data, uint32 size) const;
 
         const ShaderVarLocation& GetLocation() const { return _location; }
 

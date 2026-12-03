@@ -207,16 +207,14 @@ namespace SE
         GBufferPass::SetInputs(renderContext.view, data.GBuffer);
         data.ViewOffset = renderContext.view.Origin + GetPosition();
 
-        if (!instance->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data)))
-        {
-            return nullptr;
-        }
+        instance->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
 
         GPUTexture* texture = CubeTexture ? CubeTexture->GetTexture() : nullptr;
-        if (!texture || !instance->SetTexture(SE_TEXT("SkyBoxTex"), texture->View()))
+        if (!texture)
         {
             return nullptr;
         }
+        instance->SetTexture(SE_TEXT("SkyBoxTex"), texture->View());
         context->SetState(pipeline);
         return instance;
     }

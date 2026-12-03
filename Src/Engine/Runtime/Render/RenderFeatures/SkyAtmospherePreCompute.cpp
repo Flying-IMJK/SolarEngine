@@ -237,23 +237,16 @@ namespace SE
         viewData.SunIlluminance = Float4(illuminance, Math::Max(atmosphereData.HeightFogContribution, 0.0f));
         viewData.AerialPerspective = Float4(atmosphereData.AerialPerspectiveStartDepth, atmosphereData.AerialPerspectiveDepth, view.IsOrthographicProjection() ? 1.0f : 0.0f, 0.0f);
 
-        // Bind only resources consumed by each entry point. Missing required bindings abort dispatch.
+        // Bind only resources consumed by each entry point.
         if (changed)
         {
-            if (!m_TransmittanceProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data)) ||
-                !m_TransmittanceProgram->SetTexture(SE_TEXT("TransmittanceOutput"), buffers->SkyAtmosphereTransmittanceLut->View()))
-            {
-                return false;
-            }
+            m_TransmittanceProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+            m_TransmittanceProgram->SetTexture(SE_TEXT("TransmittanceOutput"), buffers->SkyAtmosphereTransmittanceLut->View());
             context->Dispatch(*m_TransmittanceProgram, 32, 8, 1);
-            if (!m_MultiScatteringProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data)) ||
-                !m_MultiScatteringProgram->SetTexture(SE_TEXT("TransmittanceLut"), buffers->SkyAtmosphereTransmittanceLut->View()) ||
-                !m_MultiScatteringProgram->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler) ||
-                !m_MultiScatteringProgram->SetTexture(SE_TEXT("MultiScatteringOutput"), buffers->SkyAtmosphereMultiScatteringLut->View()))
-            {
-                buffers->SkyAtmosphereBaseLutsSubmitted = false;
-                return false;
-            }
+            m_MultiScatteringProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+            m_MultiScatteringProgram->SetTexture(SE_TEXT("TransmittanceLut"), buffers->SkyAtmosphereTransmittanceLut->View());
+            m_MultiScatteringProgram->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler);
+            m_MultiScatteringProgram->SetTexture(SE_TEXT("MultiScatteringOutput"), buffers->SkyAtmosphereMultiScatteringLut->View());
             context->Dispatch(*m_MultiScatteringProgram, 4, 4, 1);
             buffers->SkyAtmosphereCachedParameters = atmosphere;
             buffers->SkyAtmosphereShaderVersion = m_ShaderVersion;
@@ -262,33 +255,24 @@ namespace SE
 
         // Fog lighting has its own submission flag so a failed sky-view update cannot reuse old lighting.
         buffers->SkyAtmosphereView = viewData;
-        if (!m_DistantSkyLightProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data)) ||
-            !m_DistantSkyLightProgram->SetTexture(SE_TEXT("TransmittanceLut"), buffers->SkyAtmosphereTransmittanceLut->View()) ||
-            !m_DistantSkyLightProgram->SetTexture(SE_TEXT("MultiScatteringLut"), buffers->SkyAtmosphereMultiScatteringLut->View()) ||
-            !m_DistantSkyLightProgram->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler) ||
-            !m_DistantSkyLightProgram->SetTexture(SE_TEXT("DistantSkyLightOutput"), buffers->SkyAtmosphereDistantSkyLightLut->View()))
-        {
-            return false;
-        }
+        m_DistantSkyLightProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+        m_DistantSkyLightProgram->SetTexture(SE_TEXT("TransmittanceLut"), buffers->SkyAtmosphereTransmittanceLut->View());
+        m_DistantSkyLightProgram->SetTexture(SE_TEXT("MultiScatteringLut"), buffers->SkyAtmosphereMultiScatteringLut->View());
+        m_DistantSkyLightProgram->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler);
+        m_DistantSkyLightProgram->SetTexture(SE_TEXT("DistantSkyLightOutput"), buffers->SkyAtmosphereDistantSkyLightLut->View());
         context->Dispatch(*m_DistantSkyLightProgram, 1, 1, 1);
         buffers->SkyAtmosphereHeightFogSubmitted = true;
 
         ShaderProgramInstance* viewPrograms[] = {m_SkyViewProgram, m_AerialPerspectiveProgram};
         for (auto program : viewPrograms)
         {
-            if (!program->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data)) ||
-                !program->SetTexture(SE_TEXT("TransmittanceLut"), buffers->SkyAtmosphereTransmittanceLut->View()) ||
-                !program->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler) ||
-                !program->SetTexture(SE_TEXT("MultiScatteringLut"), buffers->SkyAtmosphereMultiScatteringLut->View()))
-            {
-                return false;
-            }
+            program->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+            program->SetTexture(SE_TEXT("TransmittanceLut"), buffers->SkyAtmosphereTransmittanceLut->View());
+            program->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler);
+            program->SetTexture(SE_TEXT("MultiScatteringLut"), buffers->SkyAtmosphereMultiScatteringLut->View());
         }
-        if (!m_SkyViewProgram->SetTexture(SE_TEXT("SkyViewOutput"), buffers->SkyAtmosphereSkyViewLut->View()) ||
-            !m_AerialPerspectiveProgram->SetTexture(SE_TEXT("AerialPerspectiveOutput"), buffers->SkyAtmosphereAerialPerspectiveLut->ViewVolume()))
-        {
-            return false;
-        }
+        m_SkyViewProgram->SetTexture(SE_TEXT("SkyViewOutput"), buffers->SkyAtmosphereSkyViewLut->View());
+        m_AerialPerspectiveProgram->SetTexture(SE_TEXT("AerialPerspectiveOutput"), buffers->SkyAtmosphereAerialPerspectiveLut->ViewVolume());
         context->Dispatch(*m_SkyViewProgram, 24, 13, 1);
         context->Dispatch(*m_AerialPerspectiveProgram, 8, 8, 4);
         buffers->SkyAtmosphereView = viewData;

@@ -232,20 +232,17 @@ namespace SE
             perLight.WVP = wvp;
             context->UpdateCB(m_PerLightBuffer, &perLight);
 
-            if (!m_ProgramLightPoint->SetConstantBuffer(SE_TEXT("perLight"), m_PerLightBuffer) ||
-                !m_ProgramLightPoint->SetConstantBuffer(SE_TEXT("perFrame"), m_PerFrameBuffer) ||
-                !m_ProgramLightPoint->SetTexture(SE_TEXT("GBuffer0"), renderContext.buffers->GBuffer0->View()) ||
-                !m_ProgramLightPoint->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View()) ||
-                !m_ProgramLightPoint->SetTexture(SE_TEXT("GBuffer2"), renderContext.buffers->GBuffer2->View()) ||
-                !m_ProgramLightPoint->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View()) ||
-                !m_ProgramLightPoint->SetTexture(SE_TEXT("Depth"), depthBufferSRV))
-            {
-                continue;
-            }
+            m_ProgramLightPoint->SetConstantBuffer(SE_TEXT("perLight"), m_PerLightBuffer);
+            m_ProgramLightPoint->SetConstantBuffer(SE_TEXT("perFrame"), m_PerFrameBuffer);
+            m_ProgramLightPoint->SetTexture(SE_TEXT("GBuffer0"), renderContext.buffers->GBuffer0->View());
+            m_ProgramLightPoint->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View());
+            m_ProgramLightPoint->SetTexture(SE_TEXT("GBuffer2"), renderContext.buffers->GBuffer2->View());
+            m_ProgramLightPoint->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View());
+            m_ProgramLightPoint->SetTexture(SE_TEXT("Depth"), depthBufferSRV);
 
-            if (renderShadow && !m_ProgramLightPoint->SetTexture(SE_TEXT("Shadow"), shadowMask->View()))
+            if (renderShadow)
             {
-                continue;
+                m_ProgramLightPoint->SetTexture(SE_TEXT("Shadow"), shadowMask->View());
             }
 
             context->SetRenderTarget(pLightBuffer, depthBufferRTV);
@@ -309,19 +306,16 @@ namespace SE
 
             light.SetupLightData(&perLight.Light, renderShadow);
             context->UpdateCB(m_PerLightBuffer, &perLight);
-            if (!m_ProgramLightDir->SetConstantBuffer(SE_TEXT("perLight"), m_PerLightBuffer) ||
-                !m_ProgramLightDir->SetConstantBuffer(SE_TEXT("perFrame"), m_PerFrameBuffer) ||
-                !m_ProgramLightDir->SetTexture(SE_TEXT("GBuffer0"), renderContext.buffers->GBuffer0->View()) ||
-                !m_ProgramLightDir->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View()) ||
-                !m_ProgramLightDir->SetTexture(SE_TEXT("GBuffer2"), renderContext.buffers->GBuffer2->View()) ||
-                !m_ProgramLightDir->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View()) ||
-                !m_ProgramLightDir->SetTexture(SE_TEXT("Depth"), depthBufferSRV))
+            m_ProgramLightDir->SetConstantBuffer(SE_TEXT("perLight"), m_PerLightBuffer);
+            m_ProgramLightDir->SetConstantBuffer(SE_TEXT("perFrame"), m_PerFrameBuffer);
+            m_ProgramLightDir->SetTexture(SE_TEXT("GBuffer0"), renderContext.buffers->GBuffer0->View());
+            m_ProgramLightDir->SetTexture(SE_TEXT("GBuffer1"), renderContext.buffers->GBuffer1->View());
+            m_ProgramLightDir->SetTexture(SE_TEXT("GBuffer2"), renderContext.buffers->GBuffer2->View());
+            m_ProgramLightDir->SetTexture(SE_TEXT("GBuffer3"), renderContext.buffers->GBuffer3->View());
+            m_ProgramLightDir->SetTexture(SE_TEXT("Depth"), depthBufferSRV);
+            if (renderShadow)
             {
-                continue;
-            }
-            if (renderShadow && !m_ProgramLightDir->SetTexture(SE_TEXT("Shadow"), shadowMask->View()))
-            {
-                continue;
+                m_ProgramLightDir->SetTexture(SE_TEXT("Shadow"), shadowMask->View());
             }
 
             context->SetRenderTarget(pLightBuffer, depthBufferRTV);

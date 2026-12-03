@@ -244,8 +244,10 @@ namespace SE
         if (validComposite)
         {
             context->UpdateCB(m_DataBuffer, &data);
-            validComposite = m_SPComposite->SetConstantBuffer(SE_TEXT("data"), m_DataBuffer) && m_SPComposite->SetTexture(SE_TEXT("Input0"), pInput->View()) && m_SPComposite->SetTexture(SE_TEXT("AutoExposure"), exposure->View()) &&
-                             m_SPComposite->SetTexture(SE_TEXT("ColorGradingLUT"), lutView);
+            m_SPComposite->SetConstantBuffer(SE_TEXT("data"), m_DataBuffer);
+            m_SPComposite->SetTexture(SE_TEXT("Input0"), pInput->View());
+            m_SPComposite->SetTexture(SE_TEXT("AutoExposure"), exposure->View());
+            m_SPComposite->SetTexture(SE_TEXT("ColorGradingLUT"), lutView);
         }
         if (validComposite)
         {
