@@ -744,10 +744,17 @@ namespace SE
 				ShaderVariantRecord variant;
 				const Json::Value* stages = nullptr;
 				Json::Value::ConstMemberIterator layout;
-				if (!ReadString(*it, "variant", variant.Variant, error) || !RequireMember(*it, "layout", layout, error) || !layout->value.IsObject() || !ReadArray(*it, "stages", stages, error) || stages->Empty())
+			    String variantID;
+				if (!ReadString(*it, "variant", variantID, error) ||
+				    !RequireMember(*it, "layout", layout, error) ||
+				    !layout->value.IsObject() ||
+				    !ReadArray(*it, "stages", stages, error) || stages->Empty())
 				{
 					return false;
 				}
+
+			    variant.VariantID = StringID(variantID);
+
 				const Json::Value* types = nullptr;
 				const Json::Value* blocks = nullptr;
 				if (!ReadUint(layout->value, "schema", variant.Layout.Schema, error) || 
@@ -814,7 +821,7 @@ namespace SE
 				}
 				for (int32 existing = 0; existing < output.Variants.Count(); existing++)
 				{
-					if (output.Variants[existing].Variant == variant.Variant)
+					if (output.Variants[existing].VariantID == variant.VariantID)
 					{
 						error = SE_TEXT("ShaderArtifact target has duplicate variants.");
 						return false;
@@ -921,7 +928,7 @@ namespace SE
 			return false;
 		}
         if (!ReadString(document, "format", artifact.Format, error) || !ReadUint(document, "version", artifact.Version, error) || !ReadString(document, "compilerBuildTag", artifact.CompilerBuildTag, error) ||
-            artifact.Format != SE_TEXT("SLC2") || artifact.Version != 5)
+            artifact.Format != SE_TEXT("SLC2") || artifact.Version != 6)
         {
 			if (error.IsEmpty())
 			{
@@ -1023,10 +1030,10 @@ namespace SE
 			}
 			for (auto group = groups->Begin(); group != groups->End(); ++group)
 			{
-				ShaderVariantGroup record;
+				ShaderMacroGroup record;
 				const Json::Value* members = nullptr;
-				if (!ReadArray(*group, "members", members, error) || !ReadString(*group, "default", record.DefaultMember, error) || members->Empty())
-				{
+                if (!ReadString(*group, "name", record.Name, error) || !ReadArray(*group, "members", members, error) || !ReadString(*group, "default", record.DefaultMember, error) || members->Empty())
+                {
 					return false;
 				}
 				for (auto member = members->Begin(); member != members->End(); ++member)
@@ -1040,7 +1047,11 @@ namespace SE
 				}
 				program.VariantGroups.Add(record);
 			}
-			for (auto target = targets->Begin(); target != targets->End(); ++target)
+            if (!ShaderVariantPlanner::ValidateGroups(program.VariantGroups, error))
+            {
+                return false;
+            }
+            for (auto target = targets->Begin(); target != targets->End(); ++target)
 			{
 				ShaderTargetRecord record;
 				if (!ParseTarget(*target, record, error))

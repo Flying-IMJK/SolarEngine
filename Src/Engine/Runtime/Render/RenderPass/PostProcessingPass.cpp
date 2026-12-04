@@ -227,11 +227,11 @@ namespace SE
             return;
         }
 
-        List<String>    macros;
+        ShaderVariants  macros;
         GPUTextureView* lutView = colorGradingLUT->View();
         if (colorGradingLUT->IsVolume())
         {
-            macros.Add(SE_TEXT("USE_3D_LUT"));
+            macros.Add(ShaderVariant(SE_TEXT("LUT_MODE"), SE_TEXT("USE_3D_LUT")));
             lutView = colorGradingLUT->ViewVolume();
         }
         GPUShaderProgram* program        = nullptr;

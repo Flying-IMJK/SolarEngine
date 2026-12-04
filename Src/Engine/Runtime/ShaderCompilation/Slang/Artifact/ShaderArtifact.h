@@ -72,7 +72,7 @@ namespace SE
 
 	struct SE_API_RUNTIME ShaderVariantRecord
 	{
-		StringAnsi Variant;
+		StringID VariantID;
 		ShaderReflectionIR Layout;
 		List<ShaderStageRecord> Stages;
 	};
@@ -86,11 +86,10 @@ namespace SE
 	struct SE_API_RUNTIME ShaderProgramRecord
 	{
 		String ProgramId;
-		List<ShaderVariantGroup> VariantGroups;
+		List<ShaderMacroGroup> VariantGroups;
 		List<ShaderTargetRecord> Targets;
 	};
 
-    // Public source declarations are independent of optimized per-variant binding layouts.
     struct SE_API_RUNTIME ShaderMaterialParameter
     {
         String                Name;
@@ -124,7 +123,7 @@ namespace SE
     struct SE_API_RUNTIME ShaderArtifact
     {
         String                        Format  = SE_TEXT("SLC2");
-        uint32                        Version = 5;
+        uint32                        Version = 6;
         String                        CompilerBuildTag;
         List<ShaderMaterialParameter> MaterialParameters;
         List<ShaderProgramRecord>     Programs;
@@ -138,8 +137,8 @@ namespace SE
 
     struct SE_API_RUNTIME ShaderProgramDeclaration
     {
-        String                            ProgramId;
+        String                              ProgramId;
         List<ShaderProgramStageDeclaration> Stages;
-        List<ShaderVariantGroup>          VariantGroups;
+        List<ShaderMacroGroup>              VariantGroups;
     };
 }

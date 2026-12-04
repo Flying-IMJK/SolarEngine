@@ -52,19 +52,19 @@ namespace SE
         int32          OutputControlPoints = 0;
     };
 
-    class ShaderProgramVulkan final : public GPUShaderProgram
+    class ShaderProgramVulkan final : public GPUResourceVulkan<GPUShaderProgram>
     {
     public:
-        ShaderProgramVulkan(GPUDeviceVulkan* device);
+        ShaderProgramVulkan(GPUDeviceVulkan* device, const StringView& name);
         ~ShaderProgramVulkan() override;
 
-        bool Initialize(const ShaderProgramRecord* program, const ShaderTargetRecord* target, const ShaderVariantRecord* variant) override;
+        bool                     Initialize(const ShaderProgramRecord* program, const ShaderTargetRecord* target, const ShaderVariantRecord* variant) override;
 
-        PipelineLayoutVulkan*                    GetPipelineLayout() const;
-        const DescriptorSetLayoutVulkan*         GetDescriptorSetLayout() const;
+        PipelineLayoutVulkan*                GetPipelineLayout() const;
+        const DescriptorSetLayoutVulkan*     GetDescriptorSetLayout() const;
         const List<VulkanDescriptorBinding>& GetDescriptorBindings() const;
-        VkShaderModule                           GetShaderModule(ShaderStage stage) const;
-        const char*                              GetEntryPoint(ShaderStage stage) const;
+        VkShaderModule                       GetShaderModule(ShaderStage stage) const;
+        const char*                          GetEntryPoint(ShaderStage stage) const;
         // 延迟创建 compute pipeline；entry point 名称直接来自 ShaderArtifact stage 记录。
         ComputePipelineStateVulkan* GetOrCreateComputeState();
         bool PrepareAndBindComputeDescriptors(GPUContextVulkan* context, const ShaderBindingSnapshot& snapshot);
@@ -73,8 +73,7 @@ namespace SE
                                                GraphicsPipelineStateVulkan* state);
 
     private:
-        GPUDeviceVulkan*                       m_Device         = nullptr;
-        PipelineLayoutVulkan*                  m_PipelineLayout = nullptr;
+        PipelineLayoutVulkan*              m_PipelineLayout = nullptr;
         ComputePipelineStateVulkan*        m_ComputeState   = nullptr;
         List<VulkanStageModule>            m_StageModules;
         List<VulkanDescriptorBinding>      m_DescriptorBindings;

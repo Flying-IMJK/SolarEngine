@@ -86,7 +86,7 @@ namespace SE
 			}
 		}
 
-		void SplitMacroGroup(const StringAnsi& raw, ShaderVariantGroup& group)
+		void SplitMacroGroup(const StringAnsi& raw, ShaderMacroGroup& group)
 		{
 			group.Members.Clear();
 			int32 begin = 0;
@@ -107,11 +107,8 @@ namespace SE
 				{
 					right--;
 				}
-				if (right > left)
-				{
-					group.Members.Add(raw.Substring(left, right - left).ToString());
-				}
-				if (end == raw.Length())
+                group.Members.Add(raw.Substring(left, right - left).ToString());
+                if (end == raw.Length())
 				{
 					break;
 				}
@@ -203,8 +200,8 @@ namespace SE
 				}
 
 				slang::TypeReflection* type = child->getType();
-				if (!ShaderArtifactUtil::HasAttribute(type, "SolarShaderProgram"))
-				{
+                if (!ShaderArtifactUtil::HasAttribute(type, "ShaderProgram"))
+                {
 					continue;
 				}
 
@@ -230,12 +227,12 @@ namespace SE
 				for (unsigned int attrIndex = 0; attrIndex < type->getUserAttributeCount(); attrIndex++)
 				{
 					slang::Attribute* attribute = type->getUserAttributeByIndex(attrIndex);
-					if (ShaderArtifactUtil::IsAttribute(attribute, "SolarShaderStage"))
-					{
+                    if (ShaderArtifactUtil::IsAttribute(attribute, "ShaderStage"))
+                    {
 						if (attribute->getArgumentCount() != 2)
 						{
-							error = SE_TEXT("SolarShaderStage attribute must have stage and entry arguments.");
-							return false;
+                            error = SE_TEXT("ShaderStage attribute must have stage and entry arguments.");
+                            return false;
 						}
 						size_t stageSize = 0;
 						size_t entrySize = 0;
@@ -243,8 +240,8 @@ namespace SE
 						const char* entryText = attribute->getArgumentValueString(1, &entrySize);
 						if (stageText == nullptr || entryText == nullptr)
 						{
-							error = SE_TEXT("SolarShaderStage attribute has invalid string argument.");
-							return false;
+                            error = SE_TEXT("ShaderStage attribute has invalid string argument.");
+                            return false;
 						}
 
 						ShaderProgramStageDeclaration stageDecl;
@@ -262,21 +259,24 @@ namespace SE
 						}
 						program.Stages.Add(stageDecl);
 					}
-                    else if (ShaderArtifactUtil::IsAttribute(attribute, "SolarShaderMacroGroup"))
-					{
-						if (attribute->getArgumentCount() != 1)
-						{
-							error = SE_TEXT("SolarShaderMacroGroup attribute must have one string argument.");
-							return false;
+                    else if (ShaderArtifactUtil::IsAttribute(attribute, "ShaderMacroGroup"))
+                    {
+                        if (attribute->getArgumentCount() != 2)
+                        {
+                            error = SE_TEXT("ShaderMacroGroup attribute must have name and members string arguments.");
+                            return false;
 						}
-						size_t macroSize = 0;
-						const char* macroText = attribute->getArgumentValueString(0, &macroSize);
-						if (macroText == nullptr)
-						{
-							error = SE_TEXT("SolarShaderMacroGroup attribute has invalid string argument.");
-							return false;
+                        size_t      nameSize  = 0;
+                        size_t macroSize = 0;
+                        const char* nameText  = attribute->getArgumentValueString(0, &nameSize);
+                        const char* macroText = attribute->getArgumentValueString(1, &macroSize);
+                        if (nameText == nullptr || macroText == nullptr)
+                        {
+                            error = SE_TEXT("ShaderMacroGroup attribute has invalid string argument.");
+                            return false;
 						}
-						ShaderVariantGroup group;
+						ShaderMacroGroup group;
+                        group.Name = StringAnsi(nameText, nameSize).ToString();
                         SplitMacroGroup(StringAnsi(macroText, macroSize), group);
 						if (group.Members.Count() == 0)
 						{
@@ -287,8 +287,8 @@ namespace SE
 					}
 				}
 
-				if (!ValidateStageContract(program, error))
-				{
+                if (!ShaderVariantPlanner::ValidateGroups(program.VariantGroups, error) || !ValidateStageContract(program, error))
+                {
 					error = program.ProgramId + SE_TEXT(": ") + error;
 					return false;
 				}
@@ -320,8 +320,8 @@ namespace SE
 			}
 			for (int32 groupIndex = 0; groupIndex < a.VariantGroups.Count(); groupIndex++)
 			{
-				if (a.VariantGroups[groupIndex].Members.Count() != b.VariantGroups[groupIndex].Members.Count())
-				{
+                if (a.VariantGroups[groupIndex].Name != b.VariantGroups[groupIndex].Name || a.VariantGroups[groupIndex].Members.Count() != b.VariantGroups[groupIndex].Members.Count())
+                {
 					return false;
 				}
 				for (int32 memberIndex = 0; memberIndex < a.VariantGroups[groupIndex].Members.Count(); memberIndex++)
@@ -361,21 +361,24 @@ namespace SE
 
 			for (int32 variantIndex = 0; variantIndex < request.VariantSelections.Count(); variantIndex++)
 			{
-				ShaderVariantPlan plan;
-                if (!ShaderVariantPlanner::Normalize(program.VariantGroups, request.VariantSelections[variantIndex].Defines, plan, error))
-				{
+                const ShaderVariants& group = request.VariantSelections[variantIndex];
+                ShaderVariantPlan plan;
+
+                if (!ShaderVariantPlanner::Normalize(program.VariantGroups, group, plan, error, false))
+                {
 					return false;
 				}
 
 				bool duplicated = false;
 				for (int32 i = 0; i < variants.Count(); i++)
 				{
-					if (variants[i].Variant == plan.Variant)
+					if (variants[i].VariantID == plan.VariantID)
 					{
 						duplicated = true;
 						break;
 					}
 				}
+
 				if (!duplicated)
 				{
 					variants.Add(plan);
@@ -576,17 +579,19 @@ namespace SE
 		}
 
 		ShaderArtifact artifact;
-        artifact.CompilerBuildTag = String::Format(SE_TEXT("SolarSlangCompiler/1;Slang/{0};SLC2/{1}"), StringAnsiView(SLANG_TAG_VERSION), StringUtils::ToString(5));
+        artifact.CompilerBuildTag = String::Format(SE_TEXT("SolarSlangCompiler/1;Slang/{0};SLC2/{1}"), StringAnsiView(SLANG_TAG_VERSION), StringUtils::ToString(6));
 
-        for (int32 program_index = 0; program_index < baselinePrograms.Count(); program_index++)
-		{
-			const ShaderProgramDeclaration& baselineProgram = baselinePrograms[program_index];
-			List<ShaderVariantPlan> variants;
+	    List<ShaderVariantPlan> variants;
+        for (const ShaderProgramDeclaration& baselineProgram : baselinePrograms)
+        {
+            variants.Clear();
+
 			if (!PlanProgramVariants(request, baselineProgram, variants, error))
 			{
 				AddDiagnostic(error);
 				return failedCompilation();
 			}
+
 			if (variants.Count() == 0)
 			{
 				continue;
@@ -601,6 +606,7 @@ namespace SE
 			for (int32 targetIndex = 0; targetIndex < request.Targets.Count(); targetIndex++)
 			{
                 const ShaderProfile& target = request.Targets[targetIndex];
+
 				ShaderTargetRecord targetRecord;
 				targetRecord.Target = target;
 				List<VertexInputSignatureElement> targetVertexSignature;
@@ -622,7 +628,7 @@ namespace SE
 					AddSlangDiagnostics(moduleDiagnostics);
 					if (module == nullptr)
 					{
-						AddDiagnostic(String::Format(SE_TEXT("Failed to load Slang module for variant: {0}"), variant.Variant));
+						AddDiagnostic(String::Format(SE_TEXT("Failed to load Slang module for variant: {0}"), variant.VariantID.ToString()));
 						return failedCompilation();
 					}
 
@@ -701,7 +707,7 @@ namespace SE
                         AddDiagnostic(error);
                         return failedCompilation();
                     }
-                    variantRecord.Variant = variant.Variant;
+                    variantRecord.VariantID = variant.VariantID;
 					List<ShaderStage> reflectionStages;
 					reflectionStages.Resize(baselineProgram.Stages.Count());
 					for (int32 stageIndex = 0; stageIndex < baselineProgram.Stages.Count(); stageIndex++)
@@ -735,7 +741,7 @@ namespace SE
 						stageRecord.Stage = baselineProgram.Stages[stageIndex].Stage;
 						stageRecord.EntryPoint = baselineProgram.Stages[stageIndex].EntryPoint;
 						// 顶点逻辑签名来自当前 linked Program，运行时不需要重新加载 Slang 或反射 SPIR-V。
-						if (stageRecord.Stage == ShaderStage::Vertex && 
+						if (stageRecord.Stage == ShaderStage::Vertex &&
 						    !VertexInputCompiler::ReadVertexInputSignature(layout, stageIndex, stageRecord.VertexInputSignature, error))
 						{
 							AddDiagnostic(baselineProgram.ProgramId + SE_TEXT(": ") + error);
@@ -782,7 +788,8 @@ namespace SE
 			}
 
 			artifact.Programs.Add(programRecord);
-		}
+        }
+
 
         Sorting::QuickSort(artifact.MaterialParameters, [](const ShaderMaterialParameter& a, const ShaderMaterialParameter& b) { return a.ShaderName < b.ShaderName; });
         Sorting::QuickSort(artifact.Programs, [](const ShaderProgramRecord& a, const ShaderProgramRecord& b) {

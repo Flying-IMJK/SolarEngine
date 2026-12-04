@@ -15,6 +15,8 @@ RUNTIME_ADD(
     PointLight.cpp
     Sky.h
     Sky.cpp
+    SkyLight.h
+    SkyLight.cpp
     ExponentialHeightFog.h
     ExponentialHeightFog.cpp
 )

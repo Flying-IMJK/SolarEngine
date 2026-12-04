@@ -10,8 +10,7 @@
 
 namespace SE
 {
-	GPUShader::GPUShader()
-		: GPUResource()
+	GPUShader::GPUShader() : GPUResource(SpawnParams(UID::New(), TypeInitializer))
 	{
 	}
 
@@ -30,19 +29,23 @@ namespace SE
         return false;
     }
 
-    bool GPUShader::IsGraphicsProgram(const String& programName, const List<String>& defines) const
+    bool GPUShader::IsGraphicsProgram(const String& programName, const ShaderVariants& variants) const
     {
         const ShaderProgramRecord* program;
         const ShaderTargetRecord*  target;
         const ShaderVariantRecord* variant;
-        if (!SelectProgram(programName, defines, program, target, variant))
+        if (!SelectProgram(programName, variants, program, target, variant))
+        {
             return false;
+        }
 
         bool hasVertex = false;
         for (const ShaderStageRecord& stage : variant->Stages)
         {
             if (stage.Stage == ShaderStage::Compute)
+            {
                 return false;
+            }
             hasVertex |= stage.Stage == ShaderStage::Vertex;
         }
         return hasVertex;
@@ -54,7 +57,7 @@ namespace SE
         String       error;
         if (!ShaderArtifactReader::Read(data, dataLength, artifact, error))
 		{
-            LOG_ERROR("Graphics", "Failed to read ShaderArtifact artifact: {0}", error);
+            LOG_ERROR("Graphics", "{0} Failed to read ShaderArtifact artifact: {1}", GetName(), error);
 			return false;
 		}
 		ReleasePrograms();
@@ -73,82 +76,73 @@ namespace SE
     }
 
     bool GPUShader::SelectProgram(const String&             programName,
-                                      const List<String>&       defines,
+                                      const ShaderVariants&       defines,
                                       const ShaderProgramRecord*& program,
                                       const ShaderTargetRecord*&  target,
                                       const ShaderVariantRecord*& variant) const
     {
-        return ResolveProgramSelection(m_Artifact, programName, defines, program, target, variant);
+	    program = nullptr;
+	    target = nullptr;
+	    variant = nullptr;
+
+	    for (int32 index = 0; index < m_Artifact.Programs.Count(); index++)
+	    {
+	        if (m_Artifact.Programs[index].ProgramId == programName)
+	        {
+	            program = &m_Artifact.Programs[index];
+	            break;
+	        }
+	    }
+
+	    if (program == nullptr)
+	    {
+	        LOG_ERROR("Graphics", "{0} ProgramId {1} was not found.", GetName(), programName);
+	        return false;
+	    }
+
+	    ShaderProfile targetKey = GPUDevice::instance->GetShaderProfile();
+
+	    for (int32 index = 0; index < program->Targets.Count(); index++)
+	    {
+	        if (program->Targets[index].Target == targetKey)
+	        {
+	            target = &program->Targets[index];
+	            break;
+	        }
+	    }
+
+	    if (target == nullptr)
+	    {
+	        LOG_ERROR("Graphics", "{0} exact target was not found.", GetName());
+	        return false;
+	    }
+
+	    ShaderVariantPlan normalized;
+	    String error;
+        if (!ShaderVariantPlanner::Normalize(program->VariantGroups, defines, normalized, error, true))
+        {
+	        LOG_ERROR("Graphics", "{0} Failed to normalize shader variant: {1}", GetName(), error);
+	        return false;
+	    }
+
+	    // 运行时输入的 Defines 不直接比较字符串，而是先归一化到编译端同一套 Variant key。
+	    for (int32 index = 0; index < target->Variants.Count(); index++)
+	    {
+	        if (target->Variants[index].VariantID == normalized.VariantID)
+	        {
+	            variant = &target->Variants[index];
+	            break;
+	        }
+	    }
+
+	    if (variant == nullptr)
+	    {
+	        LOG_ERROR("Graphics", "{0} ShaderArtifact requested variant was not compiled.", GetName());
+	        return false;
+	    }
+
+	    return true;
 	}
-
-	bool GPUShader::ResolveProgramSelection(const ShaderArtifact& artifact,
-                                                const String&       programName,
-                                                const List<String>& Defines,
-                                                const ShaderProgramRecord*& program,
-                                                const ShaderTargetRecord*&  target,
-                                                const ShaderVariantRecord*& variant)
-	{
-		program = nullptr;
-		target = nullptr;
-		variant = nullptr;
-
-		for (int32 index = 0; index < artifact.Programs.Count(); index++)
-		{
-            if (artifact.Programs[index].ProgramId == programName)
-			{
-				program = &artifact.Programs[index];
-				break;
-			}
-		}
-
-		if (program == nullptr)
-		{
-			LOG_ERROR("Graphics", "ProgramId was not found.");
-			return false;
-		}
-
-        ShaderProfile targetKey = GPUDevice::instance->GetShaderProfile();
-        
-		for (int32 index = 0; index < program->Targets.Count(); index++)
-		{
-			if (program->Targets[index].Target == targetKey)
-			{
-				target = &program->Targets[index];
-				break;
-			}
-		}
-
-		if (target == nullptr)
-		{
-			LOG_ERROR("Graphics", "exact target was not found.");
-			return false;
-		}
-
-		ShaderVariantPlan normalized;
-        String            error;
-		if (!ShaderVariantPlanner::Normalize(program->VariantGroups, Defines, normalized, error))
-		{
-			LOG_ERROR("Graphics", "Failed to normalize shader variant: {0}", error);
-			return false;
-		}
-
-		// 运行时输入的 Defines 不直接比较字符串，而是先归一化到编译端同一套 Variant key。
-		for (int32 index = 0; index < target->Variants.Count(); index++)
-		{
-			if (target->Variants[index].Variant == normalized.Variant)
-			{
-				variant = &target->Variants[index];
-				break;
-			}
-		}
-		if (variant == nullptr)
-		{
-			LOG_ERROR("Graphics", "ShaderArtifact requested variant was not compiled.");
-			return false;
-		}
-		return true;
-	}
-
 
 	bool GPUShader::CreateProgram(const ShaderProgramRecord* program, const ShaderTargetRecord* target, const ShaderVariantRecord* variant, GPUShaderProgram*& shaderProgram)
 	{
@@ -173,12 +167,12 @@ namespace SE
 		return true;
 	}
 
-	bool GPUShader::GetOrCreateProgram(const String& programName, const List<String>& defines, GPUShaderProgram*& program)
+	bool GPUShader::GetOrCreateProgram(const String& programName, const ShaderVariants& variants, GPUShaderProgram*& program)
 	{
 		const ShaderProgramRecord* programRecord;
 		const ShaderTargetRecord* target;
 		const ShaderVariantRecord* variant;
-        if (!SelectProgram(programName, defines, programRecord, target, variant))
+        if (!SelectProgram(programName, variants, programRecord, target, variant))
 		{
 			return false;
 		}
@@ -196,8 +190,7 @@ namespace SE
 
     bool GPUShader::GetOrCreateProgram(const String& programName, GPUShaderProgram*& program)
     {
-        List<String> defines;
-        return GetOrCreateProgram(programName, defines, program);
+        return GetOrCreateProgram(programName, ShaderVariants(), program);
     }
 
     void GPUShader::ReleasePrograms()

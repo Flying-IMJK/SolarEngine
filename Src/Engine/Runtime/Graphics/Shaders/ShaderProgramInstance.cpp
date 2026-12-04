@@ -221,6 +221,7 @@ namespace SE
             LOG_ERROR("Graphics", "Shader program instance is not initialized.");
             return;
         }
+
         ShaderVarLocation location;
         String msg;
         if (!ShaderNameResolver::ResolveUniformBlock(m_Program->GetReflection(), path, location, msg))
@@ -252,6 +253,7 @@ namespace SE
             LOG_ERROR("Graphics", "Shader program instance is not initialized.");
             return;
         }
+
         ShaderVarLocation location;
         String msg;
         if (!ShaderNameResolver::ResolveUniformBlock(m_Program->GetReflection(), path, location, msg))
@@ -437,8 +439,16 @@ namespace SE
             slot->SetBuffer(nullptr);
             return;
         }
+
+        if (slot == nullptr)
+        {
+            LOG_ERROR("Graphics", "Buffer binding does not find ResourceSlot.");
+            return;
+        }
+
         const ShaderIRTypeRecord* type =
             slot != nullptr ? m_Program->GetReflection().GetType(location.TypeId) : nullptr;
+
         if (slot == nullptr || type == nullptr || value == nullptr || !value->IsAllocated() || value->View() == nullptr ||
             value->View()->GetNativePtr() == nullptr ||
             (RequiresWriteAccess(*type) ? !value->IsUnorderedAccess() : !value->IsShaderResource()))
@@ -484,8 +494,10 @@ namespace SE
 
     void ShaderProgramInstance::SetUniform(const ShaderVarLocation& location, const void* data, const uint32 size)
     {
-        if (location.Kind != ShaderParameterAddressKind::UniformValue || location.UniformBlockIndex < 0 ||
-            location.UniformBlockIndex >= m_UniformBlocks.Count() || location.UniformByteOffset < 0 ||
+        if (location.Kind != ShaderParameterAddressKind::UniformValue ||
+            location.UniformBlockIndex < 0 ||
+            location.UniformBlockIndex >= m_UniformBlocks.Count() ||
+            location.UniformByteOffset < 0 ||
             data == nullptr)
         {
             LOG_ERROR("Graphics", "Shader variable does not identify writable ordinary data.");

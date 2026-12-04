@@ -6,8 +6,6 @@
 
 namespace SE
 {
-    class MaterialParams;
-
     SE_CLASS(Reflect, API(NoSpawn))
     class SE_API_RUNTIME Shader final : public BinaryAsset, public IShaderAsset
     {
@@ -18,15 +16,14 @@ namespace SE
         ~Shader() override;
         
         SE_FUNCTION(API())
-        bool SelectProgram(const String& name, const List<String>& selection, SE_PARAM(API(Out)) GPUShaderProgram*& output);
+        bool SelectProgram(const String& name, const ShaderVariants& selection, SE_PARAM(API(Out)) GPUShaderProgram*& output);
 
         SE_FUNCTION(API())
-        bool SelectProgram(const String& name, const List<String>& selection, ShaderProgramInstance* pInstance);
+        bool SelectProgram(const String& name, const ShaderVariants& selection, ShaderProgramInstance* pInstance);
 
         SE_FUNCTION(API())
         GPUShader* GetGPUShader() const { return m_GPUShader; }
 
-        const List<ShaderMaterialParameter>& GetMaterialParameters();
         uint32 GetSerializedVersion() const override;
 
 #if SE_EDITOR

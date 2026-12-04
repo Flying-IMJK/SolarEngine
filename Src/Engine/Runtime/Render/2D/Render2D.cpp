@@ -2264,8 +2264,9 @@ namespace SE
         PS_BlurV = device->CreatePipelineState();
         SP_BlurV = New<ShaderProgramInstance>();
 
-        if (!shader->GetOrCreateProgram(SE_TEXT("Blur"), {SE_TEXT("BLUR_V")}, program) ||
-            !PS_BlurV->Init(desc, program))
+        ShaderVariants blurVariants;
+        blurVariants.Add(ShaderVariant(SE_TEXT("BLUR_DIRECTION"), SE_TEXT("BLUR_V")));
+        if (!shader->GetOrCreateProgram(SE_TEXT("Blur"), blurVariants, program) || !PS_BlurV->Init(desc, program))
         {
             return false;
         }

@@ -117,22 +117,44 @@ namespace SE
                 return false;
             }
 
+            enum class ShadeParamEnum
+            {
+                ShadeParam = 0,
+                ShadeColorParam = 1,
+                MAX
+            };
+
+            auto GetShadeParamEnumName = [](ShadeParamEnum enum_) {
+                switch (enum_) {
+                    case ShadeParamEnum::ShadeParam:
+                        return "ShadeParam";
+                        break;
+                    case ShadeParamEnum::ShadeColorParam:
+                        return "ShadeColorParam";
+                        break;
+                }
+            };
+
+            ShadeParamEnum paramEnumType = ShadeParamEnum::MAX;
             slang::Attribute* marker  = nullptr;
             bool              isColor = false;
             for (uint32 index = 0; index < pVariable->getUserAttributeCount(); index++)
             {
                 slang::Attribute* attribute = pVariable->getUserAttributeByIndex(index);
-                const bool color= ShaderArtifactUtil::IsAttribute(attribute, "ShadeColorParam");
-                if (color || ShaderArtifactUtil::IsAttribute(attribute, "ShadeParam"))
+                for (int i = 0; i < (int)ShadeParamEnum::MAX; ++i)
                 {
-                    if (marker != nullptr)
+                    if (ShaderArtifactUtil::IsAttribute(attribute, GetShadeParamEnumName((ShadeParamEnum)i)))
                     {
-                        error = String::Format(SE_TEXT("Material parameter has multiple parameter attributes: {0}"), path);
-                        return false;
+                        paramEnumType = (ShadeParamEnum)i;
+                        marker  = attribute;
+                        break;
                     }
-                    marker  = attribute;
-                    isColor = color;
                 }
+            }
+
+            if (paramEnumType == ShadeParamEnum::MAX)
+            {
+                return true;
             }
 
             slang::TypeReflection* type = pVariable->getType();
@@ -146,6 +168,7 @@ namespace SE
                     error = String::Format(SE_TEXT("Material parameter requires one display name: {0}"), path);
                     return false;
                 }
+
                 if (pVariable->findModifier(slang::Modifier::Static) || pVariable->findModifier(slang::Modifier::Const))
                 {
                     error = String::Format(SE_TEXT("Material parameter must be a bindable variable: {0}"), path);
@@ -202,7 +225,8 @@ namespace SE
                         parameter.Type = MaterialParameterType::CubeTexture;
                     }
                 }
-                if (isColor)
+
+                if (paramEnumType == ShadeParamEnum::ShadeColorParam)
                 {
                     if (parameter.Type != MaterialParameterType::Vector4)
                     {
@@ -211,6 +235,7 @@ namespace SE
                     }
                     parameter.Type = MaterialParameterType::Color;
                 }
+
                 if (parameter.Type == MaterialParameterType::Invalid)
                 {
                     error = String::Format(SE_TEXT("Unsupported public material parameter type: {0}"), path);

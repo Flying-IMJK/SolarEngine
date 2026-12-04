@@ -74,7 +74,11 @@ namespace SE
     private:
         void ReleasePrograms();
         void OnShaderReloading(Asset* pAsset) { ReleasePrograms(); }
-        bool SetupProgram();
+        bool SetupProgram(bool capture = false);
+        GPUPipelineState* m_CapturePipeline = nullptr;
+        ShaderProgramInstance* m_CaptureProgram = nullptr;
+        uint64 m_CubeRevision = 0;
+        void OnCubeLoaded() { ++m_CubeRevision; }
         // void InitConfig(AtmosphericFogData& config) const;
 
     public:
@@ -88,6 +92,7 @@ namespace SE
 #endif
 
         void RenderDraw(RenderContext& renderContext) override;
+        void RenderDraw(RenderContextBatch& batch) override;
         void Serialize(SerializeContext& context) override;
         void Deserialize(DeserializeContext& context) override;
 
@@ -103,6 +108,7 @@ namespace SE
 
         // [ISkyRenderer]
         bool IsDynamicSky() const override;
+        bool CaptureFace(RenderContext& context, int32 face) override;
         ShaderProgramInstance* ApplySky(GPUContext* context, RenderContext& renderContext, const Matrix& world) override;
 
         // [ISkyAtmosphereRenderer]

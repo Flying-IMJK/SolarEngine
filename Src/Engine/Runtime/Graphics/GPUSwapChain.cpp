@@ -35,7 +35,6 @@ namespace SE
 	};
 
 	GPUSwapChain::GPUSwapChain()
-		: GPUResource()
 	{
 #if GPU_ENABLE_RESOURCE_NAMING
 //		SetName(SE_TEXT("Swap Chain (backbuffers)"));

@@ -67,14 +67,13 @@ float3 F_Schlick(float3 specularColor, float VoH)
     return fc + (1.0 - fc) * specularColor;
 }
 
-#define REFLECTION_CAPTURE_NUM_MIPS 7
 #define REFLECTION_CAPTURE_ROUGHEST_MIP 1
 #define REFLECTION_CAPTURE_ROUGHNESS_MIP_SCALE 1.2
 
-half ProbeMipFromRoughness(half roughness)
+float ProbeMipFromRoughness(float roughness, float lastMip)
 {
-    half mip1px = REFLECTION_CAPTURE_ROUGHEST_MIP - REFLECTION_CAPTURE_ROUGHNESS_MIP_SCALE * log2(roughness);
-    return REFLECTION_CAPTURE_NUM_MIPS - 1 - mip1px;
+    float mip1px = REFLECTION_CAPTURE_ROUGHEST_MIP - REFLECTION_CAPTURE_ROUGHNESS_MIP_SCALE * log2(max(roughness, 0.001));
+    return clamp(lastMip - 1.0 - mip1px, 0.0, lastMip);
 }
 
 half SSRMipFromRoughness(half roughness)
@@ -83,9 +82,9 @@ half SSRMipFromRoughness(half roughness)
     return max(1, 10 - mip1px);
 }
 
-float ProbeRoughnessFromMip(float mip)
+float ProbeRoughnessFromMip(float mip, float lastMip)
 {
-    float mip1px = REFLECTION_CAPTURE_NUM_MIPS - 1 - mip;
+    float mip1px = lastMip - 1.0 - mip;
     return exp2((REFLECTION_CAPTURE_ROUGHEST_MIP - mip1px) / REFLECTION_CAPTURE_ROUGHNESS_MIP_SCALE);
 }
 

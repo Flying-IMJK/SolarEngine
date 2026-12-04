@@ -77,8 +77,9 @@ namespace SE
                     /// </summary>
                     MaterialInfo Info;
 
-                    /// Referenced Shader asset for the ordinary Shader source;
-                    UID ShaderID;
+                    /// Unused bytes preserve the shared header layout for Shader and graph assets.
+                    /// File materials resolve their source through SHADER_FILE_CHUNK_SOURCE.
+                    byte Reserved[sizeof(UID)];
                 } Material;
 
                 struct

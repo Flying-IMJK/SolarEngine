@@ -1,4 +1,3 @@
-// Copyright (c) Wojciech Figat. All rights reserved.
 
 using System;
 
@@ -13,7 +12,7 @@ namespace SE.Editor
         private Asset m_Selected;
         private ContentItem m_SelectedItem;
         private Guid m_SelectedID;
-        private Type _type;
+        private Type m_Type;
         private string m_FileExtension;
 
         internal bool UseAssetID { get; set; }
@@ -87,9 +86,9 @@ namespace SE.Editor
                         return;
                     }
                     Asset loaded = AssetContent.LoadAsync<Asset>(assetItem.Id);
-                    if (loaded == null || _type != null && !_type.IsInstanceOfType(loaded))
+                    if (loaded == null || m_Type != null && !m_Type.IsInstanceOfType(loaded))
                     {
-                        SE.Debug.Log($"Cannot select asset '{assetItem.Path}' as {_type?.FullName}.");
+                        SE.Debug.Log($"Cannot select asset '{assetItem.Path}' as {m_Type?.FullName}.");
                         return;
                     }
                     SelectedAsset = loaded;
@@ -193,7 +192,7 @@ namespace SE.Editor
                 {
                     return;
                 }
-                if (value != null && _type != null && !_type.IsInstanceOfType(value))
+                if (value != null && m_Type != null && !m_Type.IsInstanceOfType(value))
                 {
                     return;
                 }
@@ -220,12 +219,12 @@ namespace SE.Editor
         /// </summary>
         public Type AssetType
         {
-            get => _type;
+            get => m_Type;
             set
             {
-                if (_type != value)
+                if (m_Type != value)
                 {
-                    _type = value;
+                    m_Type = value;
 
                     // Auto deselect if the current value is invalid
                     if (m_SelectedItem != null && !IsValid(m_SelectedItem))
@@ -282,7 +281,7 @@ namespace SE.Editor
             {
                 return false;
             }
-            if (_type == null)
+            if (m_Type == null)
             {
                 return true;
             }
@@ -290,11 +289,11 @@ namespace SE.Editor
             if (item is AssetItem assetItem)
             {
                 // SolarEngine stores the CLR asset type directly on the content item.
-                if (_type.IsAssignableFrom(assetItem.TypeId))
+                if (m_Type.IsAssignableFrom(assetItem.TypeId))
                 {
                     return true;
                 }
-                if (assetItem is JsonAssetItem && (_type == typeof(JsonAsset) || _type == typeof(Asset)))
+                if (assetItem is JsonAssetItem && (m_Type == typeof(JsonAsset) || m_Type == typeof(Asset)))
                 {
                     return true;
                 }
@@ -307,8 +306,7 @@ namespace SE.Editor
         /// <summary>
         /// Initializes a new instance of the <see cref="AssetPickerValidator"/> class.
         /// </summary>
-        public AssetPickerValidator()
-        : this(typeof(Asset))
+        public AssetPickerValidator() : this(typeof(Asset))
         {
         }
 
@@ -318,7 +316,7 @@ namespace SE.Editor
         /// <param name="assetType">The asset types that this picker accepts.</param>
         public AssetPickerValidator(Type assetType)
         {
-            _type = assetType;
+            m_Type = assetType;
         }
 
         /// <summary>

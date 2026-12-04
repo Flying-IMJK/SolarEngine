@@ -55,6 +55,7 @@ namespace SE
     public:
         // [Light]
         void RenderDraw(RenderContext& renderContext) override;
+        void RenderDraw(RenderContextBatch& batch) override;
         void Serialize(SerializeContext& context) override;
         void Deserialize(DeserializeContext& context) override;
 

@@ -565,21 +565,27 @@ namespace SE
         result.m_VersionHash = m_VersionHash;
     }
 
-    void MaterialParams::SyncShaderParameters(const List<ShaderMaterialParameter>& declarations)
+    bool MaterialParams::SyncShaderParameters(const List<ShaderMaterialParameter>& declarations)
     {
         MaterialParams previous;
         Clone(previous);
+        bool changed = previous.Count() != declarations.Count();
         Resize(0);
         Resize(declarations.Count(), false);
         for (int32 index = 0; index < declarations.Count(); index++)
         {
             const ShaderMaterialParameter& declaration = declarations[index];
-            MaterialParameter&             parameter   = At(index);
-            parameter.m_Type                           = declaration.Type;
-            parameter.m_IsPublic                       = true;
-            parameter.m_Override                       = true;
-            parameter.m_Name                           = declaration.Name;
-            parameter.m_ShaderName                     = declaration.ShaderName;
+            if (index >= previous.Count() || previous[index].m_ShaderName != declaration.ShaderName ||
+                previous[index].m_Type != declaration.Type || previous[index].m_Name != declaration.Name || !previous[index].m_IsPublic)
+            {
+                changed = true;
+            }
+            MaterialParameter& parameter = At(index);
+            parameter.m_Type       = declaration.Type;
+            parameter.m_IsPublic   = true;
+            parameter.m_Override   = true;
+            parameter.m_Name       = declaration.Name;
+            parameter.m_ShaderName = declaration.ShaderName;
 
             const uint32 size = declaration.GetValueSize();
             if (declaration.Type == MaterialParameterType::Bool)
@@ -605,6 +611,7 @@ namespace SE
             }
         }
         UpdateHash();
+        return changed;
     }
 
     void MaterialParams::Dispose()

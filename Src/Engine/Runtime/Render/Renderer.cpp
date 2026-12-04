@@ -15,6 +15,7 @@
 #include <Runtime/Render/RenderContext.h>
 #include <Runtime/Render/RenderFeatures/ExponentialHeightFogRender.h>
 #include <Runtime/Render/RenderFeatures/PhysicalSky.h>
+#include <Runtime/Render/RenderFeatures/SkyLightRender.h>
 #include <Runtime/Render/RenderFeatures/SkyAtmospherePreCompute.h>
 #include <Runtime/Render/RenderList.h>
 #include <Runtime/Render/RenderPass/AutoExposurePass.h>
@@ -37,6 +38,7 @@ namespace SE
 		List<RendererPassBase*> PassList = List<RendererPassBase*>(64);
 		SkyAtmospherePreCompute AtmospherePreCompute;
         PhysicalSky Sky;
+        SkyLightRender SkyLight;
         ExponentialHeightFogRender HeightFog;
 
 	} *rendererData;
@@ -104,6 +106,42 @@ namespace SE
 
 	void RenderPath(SceneRenderTask* task, RenderContext& renderContext, RenderContextBatch& renderContextBatch);
 	void RenderAntiAliasingPass(RenderContext& renderContext, GPUTexture* input, GPUTextureView* output, const Viewport& outputViewport);
+
+    bool Renderer::CaptureSky(RenderContext& context, const Float3& position, GPUTexture* target, int32 firstFace, int32 faceCount)
+    {
+        const int32 endFace = firstFace + faceCount;
+        auto buffers = context.buffers;
+        if (!target || firstFace < 0 || faceCount < 1 || endFace > 6 || !context.list->SkyID.IsValid())
+            return false;
+        const bool physical = context.list->SkyAtmosphere != nullptr;
+        if (physical)
+        {
+            if (!buffers->SkyAtmosphereCaptureBaseReady)
+                return false;
+            // If the shared base LUTs changed mid-capture, redraw the prefix with the new atmosphere.
+            if (firstFace && Platform::MemoryCompare(&buffers->CaptureAtmosphere, &buffers->SkyAtmosphereCachedParameters,
+                                                      sizeof(SkyAtmosphereParameters)) != 0)
+                firstFace = 0;
+            if (firstFace == 0 && !rendererData->AtmospherePreCompute.PrepareCapture(context, position))
+                return false;
+        }
+        else if (!context.list->Sky)
+            return false;
+
+        auto gpu = context.gpuContext;
+        gpu->SetViewportAndScissors(target->Width(), target->Height());
+        bool submitted = true;
+        for (int32 face = firstFace; face < endFace; ++face)
+        {
+            gpu->SetRenderTarget(target->View(face, 0));
+            submitted = physical ? rendererData->Sky.CaptureFace(context, face) : context.list->Sky->CaptureFace(context, face);
+            if (!submitted)
+                break;
+        }
+        gpu->ResetRenderTarget();
+        gpu->SetViewportAndScissors(context.task->GetViewport());
+        return submitted;
+    }
 
     void Renderer::Render(SceneRenderTask* task)
 	{
@@ -198,6 +236,8 @@ namespace SE
             rendererData->AtmospherePreCompute.Update(renderContext, renderContext.list->SkyAtmosphere);
 		}
 
+        rendererData->SkyLight.UpdateEnvironment(renderContext);
+
         // Get the light accumulation buffer
         // Scene radiance is unexposed here; sunlight can exceed half-float range.
         auto            outputFormat = PixelFormat::R32G32B32A32_Float;
@@ -217,6 +257,7 @@ namespace SE
 		renderContextBatch.GetMainContext() = renderContext; // Sync render context in batch with the current value
 		LightPass::Instance().RenderLight(renderContextBatch, *lightBuffer);
 
+        rendererData->SkyLight.Render(renderContext, lightBuffer);
         rendererData->HeightFog.Render(renderContext, lightBuffer->View());
 
 		// Run forward pass

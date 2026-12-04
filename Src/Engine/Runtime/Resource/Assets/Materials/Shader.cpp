@@ -1,12 +1,11 @@
 #include <Runtime/Resource/Assets/Materials/Shader.h>
 
 #include <Runtime/Graphics/GPUDevice.h>
-#include <Runtime/Render/Assets/Material/MaterialParams.h>
 #include <Runtime/Resource/Factories/BinaryAssetFactory.h>
 
 namespace SE
 {
-    BINARY_ASSET_FACTORY(Shader, true);
+    BINARY_ASSET_FACTORY(Shader, false);
 
     Shader::Shader(const SpawnParams& params, const AssetInfo* pInfo) : BinaryAsset(params, pInfo)
     {
@@ -24,21 +23,16 @@ namespace SE
         DeleteObjectSafe(m_GPUShader);
     }
 
-    bool Shader::SelectProgram(const String& name, const List<String>& selection, GPUShaderProgram*& output)
+    bool Shader::SelectProgram(const String& name, const ShaderVariants& selection, GPUShaderProgram*& output)
     {
         output = nullptr;
         return IsLoaded() && m_GPUShader && m_GPUShader->GetOrCreateProgram(name, selection, output);
     }
 
-    bool Shader::SelectProgram(const String& name, const List<String>& selection, ShaderProgramInstance* pInstance)
+    bool Shader::SelectProgram(const String& name, const ShaderVariants& selection, ShaderProgramInstance* pInstance)
     {
         GPUShaderProgram* program = nullptr;
         return pInstance && SelectProgram(name, selection, program) && pInstance->Initialize(program);
-    }
-
-    const List<ShaderMaterialParameter>& Shader::GetMaterialParameters()
-    {
-        return GetGPUShader()->GetArtifact().MaterialParameters;
     }
 
     bool Shader::OnInit(AssetInitData& initData)

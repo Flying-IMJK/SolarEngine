@@ -52,6 +52,11 @@ namespace SE
         }
     }
 
+    void DirectionalLight::RenderDraw(RenderContextBatch& batch)
+    {
+        RenderDraw(batch.GetMainContext());
+    }
+
     void DirectionalLight::Serialize(SerializeContext& context)
     {
         // Base

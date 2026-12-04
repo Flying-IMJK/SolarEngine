@@ -7,8 +7,9 @@
 #include <Runtime/Render/Assets/Material/MaterialShader.h>
 #include <Runtime/Resource/Assets/Materials/Generator/MaterialGenerator.h>
 #include <Runtime/Resource/Assets/Materials/Generator/MaterialLayer.h>
+#include <Runtime/Resource/AssetRef.h>
 #include <Runtime/Resource/Assets/Materials/Material.h>
-#include <Runtime/Resource/Assets/Materials/Shader.h>
+#include <Runtime/Resource/Assets/Materials/MaterialInstance.h>
 
 namespace SE
 {
@@ -155,92 +156,93 @@ namespace SE
         Platform::MemoryClear(&shaderHeader, sizeof(shaderHeader));
         shaderHeader.Material.Info   = materialOptions.Info;
 
-        if (materialOptions.ShaderID.IsValid())
+        shaderHeader.Material.GraphVersion = MATERIAL_GRAPH_VERSION;
         {
-            shaderHeader.Material.GraphVersion = -1;
-            shaderHeader.Material.ShaderID     = materialOptions.ShaderID;
+            // Graph source and its initial authoring values are fixed by the creation MaterialOptions.
 
-            Shader* shader = AssetContent::LoadAsync<Shader>(materialOptions.ShaderID);
-            if (!shader || !shader->WaitForLoaded())
-            {
-                LOG_ERROR("Resource", "Cannot load the Shader used to create a material.");
-                return CreateAssetResult::Error;
-            }
-
-            Threading::ScopeLock shaderLock(shader->Locker);
-            if (!IShaderAsset::IsNullRenderer())
-            {
-                MaterialShader* material = MaterialShader::Create(shader->GetGPUShader(), materialOptions.Info);
-                if (!material)
-                {
-                    return CreateAssetResult::Error;
-                }
-                Delete(material);
-            }
-
-            context.Data.CustomData.Copy(&shaderHeader);
-            MaterialParams parameters;
-            parameters.SyncShaderParameters(shader->GetMaterialParameters());
-            MemoryWriteStream parameterStream(256);
-            parameters.Save(&parameterStream);
-            if (!context.AllocateChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS))
+            // Generate Visject Surface with custom material properties setup
+            auto layer = MaterialLayer::CreateDefault(context.Data.Header.ID);
+            if (!context.AllocateChunk(SHADER_FILE_CHUNK_VISJECT_SURFACE))
             {
                 return CreateAssetResult::CannotAllocateChunk;
             }
-            context.Data.Header.Chunks[SHADER_FILE_CHUNK_MATERIAL_PARAMS]->Data.Copy(parameterStream.GetHandle(), parameterStream.GetPosition());
-        }
-        else
-        {
-            shaderHeader.Material.GraphVersion = MATERIAL_GRAPH_VERSION;
+            layer->Graph.Nodes.EnsureCapacity(32);
+            layer->Root = &layer->Graph.Nodes[0];
+            for (auto& box : layer->Root->Boxes)
+                box.Parent = layer->Root;
+            Meta11 meta;
+            meta.Selected = false;
+
+            // Diffuse + Mask
+            ShaderGraphNode<>* diffuseTextureNode;
+            AddInput(layer, meta, MaterialGraphBoxes::Color, materialOptions.Diffuse.Texture, materialOptions.Diffuse.Color, Colors::Black, Float2::Zero, &diffuseTextureNode);
+            if (diffuseTextureNode && materialOptions.Diffuse.HasAlphaMask)
             {
-                // Graph source and its initial authoring values are fixed by the creation MaterialOptions.
-
-                // Generate Visject Surface with custom material properties setup
-                auto layer = MaterialLayer::CreateDefault(context.Data.Header.ID);
-                if (!context.AllocateChunk(SHADER_FILE_CHUNK_VISJECT_SURFACE))
-                {
-                    return CreateAssetResult::CannotAllocateChunk;
-                }
-                layer->Graph.Nodes.EnsureCapacity(32);
-                layer->Root = &layer->Graph.Nodes[0];
-                for (auto& box : layer->Root->Boxes)
-                    box.Parent = layer->Root;
-                Meta11 meta;
-                meta.Selected = false;
-
-                // Diffuse + Mask
-                ShaderGraphNode<>* diffuseTextureNode;
-                AddInput(layer, meta, MaterialGraphBoxes::Color, materialOptions.Diffuse.Texture, materialOptions.Diffuse.Color, Colors::Black, Float2::Zero, &diffuseTextureNode);
-                if (diffuseTextureNode && materialOptions.Diffuse.HasAlphaMask)
-                {
-                    CONNECT(layer->Root->Boxes[static_cast<int32>(MaterialGraphBoxes::Mask)], diffuseTextureNode->Boxes[5]);
-                }
-
-                // Emissive
-                AddInput(layer, meta, MaterialGraphBoxes::Emissive, materialOptions.Emissive.Texture, materialOptions.Emissive.Color, Colors::Black, Float2(0, 200));
-
-                // Opacity
-                AddInput(layer, meta, MaterialGraphBoxes::Opacity, materialOptions.Opacity.Texture, materialOptions.Opacity.Value, 1.0f, Float2(0, 400));
-
-                // Opacity
-                AddInput(layer, meta, MaterialGraphBoxes::Roughness, materialOptions.Roughness.Texture, materialOptions.Roughness.Value, 0.5f, Float2(200, 400));
-
-                // Normal
-                auto normalMap = AddTextureNode(layer, materialOptions.Normals.Texture, true);
-                if (normalMap)
-                {
-                    CONNECT(layer->Root->Boxes[static_cast<int32>(MaterialGraphBoxes::Normal)], normalMap->Boxes[1]);
-                    SET_POS(normalMap, Float2(-893.5272f, -200.926111f));
-                }
-
-                MemoryWriteStream stream(512);
-                layer->Graph.Save(&stream, true);
-                context.Data.Header.Chunks[SHADER_FILE_CHUNK_VISJECT_SURFACE]->Data.Copy(stream.GetHandle(), stream.GetPosition());
-                Delete(layer);
+                CONNECT(layer->Root->Boxes[static_cast<int32>(MaterialGraphBoxes::Mask)], diffuseTextureNode->Boxes[5]);
             }
-            context.Data.CustomData.Copy(&shaderHeader);
+
+            // Emissive
+            AddInput(layer, meta, MaterialGraphBoxes::Emissive, materialOptions.Emissive.Texture, materialOptions.Emissive.Color, Colors::Black, Float2(0, 200));
+
+            // Opacity
+            AddInput(layer, meta, MaterialGraphBoxes::Opacity, materialOptions.Opacity.Texture, materialOptions.Opacity.Value, 1.0f, Float2(0, 400));
+
+            // Opacity
+            AddInput(layer, meta, MaterialGraphBoxes::Roughness, materialOptions.Roughness.Texture, materialOptions.Roughness.Value, 0.5f, Float2(200, 400));
+
+            // Normal
+            auto normalMap = AddTextureNode(layer, materialOptions.Normals.Texture, true);
+            if (normalMap)
+            {
+                CONNECT(layer->Root->Boxes[static_cast<int32>(MaterialGraphBoxes::Normal)], normalMap->Boxes[1]);
+                SET_POS(normalMap, Float2(-893.5272f, -200.926111f));
+            }
+
+            MemoryWriteStream stream(512);
+            layer->Graph.Save(&stream, true);
+            context.Data.Header.Chunks[SHADER_FILE_CHUNK_VISJECT_SURFACE]->Data.Copy(stream.GetHandle(), stream.GetPosition());
+            Delete(layer);
+        }
+        context.Data.CustomData.Copy(&shaderHeader);
+
+        return CreateAssetResult::Ok;
+    }
+
+    CreateAssetResult CreateMaterial::CreateInstance(CreateAssetContext& context)
+    {
+        IMPORT_SETUP(MaterialInstance, MATERIAL_VERSION);
+        context.SkipMetadata = true;
+
+        if (!context.CustomArg || !static_cast<const UID*>(context.CustomArg)->IsValid())
+        {
+            LOG_ERROR("Resource", "Material instance creation requires a parent Material.");
+            return CreateAssetResult::Error;
+        }
+        const UID          parentID = *static_cast<const UID*>(context.CustomArg);
+        AssetRef<Material> parent   = AssetContent::LoadAsync<Material>(parentID);
+        if (!parent || !parent->WaitForLoaded() || !parent->IsReady())
+        {
+            LOG_ERROR("Resource", "Cannot load the parent Material for a new instance.");
+            return CreateAssetResult::Error;
         }
 
+        Threading::ScopeLock lock(parent->Locker);
+        MaterialParams parameters;
+        parent->Params.Clone(parameters);
+        for (MaterialParameter& parameter : parameters)
+        {
+            parameter.SetIsOverride(false);
+        }
+
+        // Keep the existing instance format: parent ID followed by parameters in chunk 0.
+        MemoryWriteStream stream(512);
+        stream.Write(parentID);
+        parameters.Save(&stream);
+        if (!context.AllocateChunk(0))
+        {
+            return CreateAssetResult::CannotAllocateChunk;
+        }
+        context.Data.Header.Chunks[0]->Data.Copy(stream.GetHandle(), stream.GetPosition());
         return CreateAssetResult::Ok;
     }
 } // namespace SE

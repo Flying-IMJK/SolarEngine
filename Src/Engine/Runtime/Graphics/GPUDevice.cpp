@@ -274,14 +274,6 @@ namespace SE
 
     GPUResource::GPUResource(const SpawnParams& params) : ScriptingObject(params) {}
 
-    GPUResource::~GPUResource()
-    {
-#if GPU_ENABLE_RESOURCE_NAMING
-        if (m_NamePtr)
-            Platform::Free(m_NamePtr);
-#endif
-    }
-
     uint64 GPUResource::GetMemoryUsage() const { return m_MemoryUsage; }
 
     void GPUResource::ReleaseGPU()
@@ -299,8 +291,7 @@ namespace SE
     String GPUResource::ToString() const
     {
 #if GPU_ENABLE_RESOURCE_NAMING
-        if (m_NamePtr)
-            return String(m_NamePtr, m_NameSize);
+        return m_Name;
 #endif
         return ScriptingObject::ToString();
     }
@@ -308,7 +299,7 @@ namespace SE
     StringView GPUResource::GetName() const
     {
 #if GPU_ENABLE_RESOURCE_NAMING
-        return StringView(m_NamePtr, m_NameSize);
+        return m_Name;
 #endif
         return StringView::Empty;
     }
@@ -316,19 +307,7 @@ namespace SE
     void GPUResource::SetName(const StringView& name)
     {
 #if GPU_ENABLE_RESOURCE_NAMING
-        if (m_NameCapacity < name.Length() + 1)
-        {
-            if (m_NamePtr)
-                Platform::Free(m_NamePtr);
-            m_NameCapacity = name.Length() + 1;
-            m_NamePtr      = (Char*)Platform::Allocate(m_NameCapacity * sizeof(Char), 16);
-        }
-        m_NameSize = name.Length();
-        if (name.HasChars())
-        {
-            Platform::MemoryCopy(m_NamePtr, name.Get(), m_NameSize * sizeof(Char));
-            m_NamePtr[m_NameSize] = 0;
-        }
+        m_Name = name;
 #endif
     }
 

@@ -143,22 +143,6 @@ namespace SE
         data->RadiusInv    = Radius > 0.0f ? 1.0f / Radius : 0.0f;
     }
 
-    void RendererSkyLightData::SetupLightData(LightData* data, bool useShadow) const
-    {
-        data->SpotAngles.X = AdditiveColor.X;
-        data->SpotAngles.Y = AdditiveColor.Y;
-        data->SourceRadius = AdditiveColor.Z;
-        // data->SourceLength = Image ? Image->StreamingTexture()->TotalMipLevels() - 2.0f : 0.0f;
-        data->Color = Color;
-        data->MinRoughness = MIN_ROUGHNESS;
-        data->Position = Position;
-        data->CastShadows = useShadow ? 1.0f : 0.0f;
-        data->Direction = Float3::Forward;
-        data->Radius = Radius;
-        data->RadiusInv    = Radius > 0.0f ? 1.0f / Radius : 0.0f;
-    }
-
-
     void DrawCallsList::Clear()
     {
         Indices.Clear();
@@ -256,6 +240,9 @@ namespace SE
         // Decals.Clear();
         VolumetricFogParticles.Clear();
         Sky = nullptr;
+        SkyID = SkyImageID = UID::Empty;
+        SkyImageRevision = 0;
+        SkyResidentMips = 0;
         SkyAtmosphere = nullptr;
         AtmosphericFog = nullptr;
         // Fog = nullptr;
@@ -766,75 +753,72 @@ namespace SE
             program->SetUniform(parameter.Path, parameter.Value, parameter.Size);
         }
 
-        if (draw.Material->GetInfo().BlendMode != MaterialBlendMode::Opaque && renderContext.list)
+        const auto& sceneLights = *renderContext.list;
+        LightData   directional = {};
+        if (sceneLights.DirectionalLights.HasItems())
         {
-            const auto& sceneLights = *renderContext.list;
-            LightData   directional = {};
-            if (sceneLights.DirectionalLights.HasItems())
-            {
-                sceneLights.DirectionalLights.First().SetupLightData(&directional, false);
-            }
-            LightData            localLights[4]   = {};
-            uint32               localLightsCount = 0;
-            const BoundingSphere bounds(draw.ObjectPosition, draw.ObjectRadius);
-            for (const auto& light : sceneLights.PointLights)
-            {
-                if (localLightsCount == ARRAY_SIZE(localLights))
-                {
-                    break;
-                }
-                if (CollisionsHelper::SphereIntersectsSphere(bounds, BoundingSphere(light.Position, light.Radius)))
-                {
-                    light.SetupLightData(&localLights[localLightsCount++], false);
-                }
-            }
-            for (const auto& light : sceneLights.SpotLights)
-            {
-                if (localLightsCount == ARRAY_SIZE(localLights))
-                {
-                    break;
-                }
-                if (CollisionsHelper::SphereIntersectsSphere(bounds, BoundingSphere(light.Position, light.Radius)))
-                {
-                    light.SetupLightData(&localLights[localLightsCount++], false);
-                }
-            }
-            for (uint32 lightIndex = 0; lightIndex <= localLightsCount; ++lightIndex)
-            {
-                const LightData& light = lightIndex == 0 ? directional : localLights[lightIndex - 1];
-                const String     path  = lightIndex == 0 ? SE_TEXT("Data.DirectionalLight.") : String::Format(SE_TEXT("Data.LocalLights[{0}]."), lightIndex - 1);
-                const struct
-                {
-                    const Char* Name;
-                    const void* Value;
-                    uint32      Size;
-                } lightParameters[] = {
-                    {SE_TEXT("SpotAngles"), &light.SpotAngles, sizeof(light.SpotAngles)},
-                    {SE_TEXT("SourceRadius"), &light.SourceRadius, sizeof(light.SourceRadius)},
-                    {SE_TEXT("SourceLength"), &light.SourceLength, sizeof(light.SourceLength)},
-                    {SE_TEXT("Color"), &light.Color, sizeof(light.Color)},
-                    {SE_TEXT("MinRoughness"), &light.MinRoughness, sizeof(light.MinRoughness)},
-                    {SE_TEXT("Position"), &light.Position, sizeof(light.Position)},
-                    {SE_TEXT("CastShadows"), &light.CastShadows, sizeof(light.CastShadows)},
-                    {SE_TEXT("Direction"), &light.Direction, sizeof(light.Direction)},
-                    {SE_TEXT("Radius"), &light.Radius, sizeof(light.Radius)},
-                    {SE_TEXT("RadiusInv"), &light.RadiusInv, sizeof(light.RadiusInv)},
-                };
-                for (const auto& parameter : lightParameters)
-                {
-                    ShaderVar variable;
-                    if (program->FindVar(path + parameter.Name, variable))
-                    {
-                        if (variable.GetLocation().UniformByteSize != parameter.Size)
-                        {
-                            return;
-                        }
-                        variable.SetUniform(parameter.Value, parameter.Size);
-                    }
-                }
-            }
-            program->SetUInt(SE_TEXT("Data.LocalLightsCount"), localLightsCount);
+            sceneLights.DirectionalLights.First().SetupLightData(&directional, false);
         }
+        LightData            localLights[4]   = {};
+        uint32               localLightsCount = 0;
+        const BoundingSphere bounds(draw.ObjectPosition, draw.ObjectRadius);
+        for (const auto& light : sceneLights.PointLights)
+        {
+            if (localLightsCount == ARRAY_SIZE(localLights))
+            {
+                break;
+            }
+            if (CollisionsHelper::SphereIntersectsSphere(bounds, BoundingSphere(light.Position, light.Radius)))
+            {
+                light.SetupLightData(&localLights[localLightsCount++], false);
+            }
+        }
+        for (const auto& light : sceneLights.SpotLights)
+        {
+            if (localLightsCount == ARRAY_SIZE(localLights))
+            {
+                break;
+            }
+            if (CollisionsHelper::SphereIntersectsSphere(bounds, BoundingSphere(light.Position, light.Radius)))
+            {
+                light.SetupLightData(&localLights[localLightsCount++], false);
+            }
+        }
+        for (uint32 lightIndex = 0; lightIndex <= localLightsCount; ++lightIndex)
+        {
+            const LightData& light = lightIndex == 0 ? directional : localLights[lightIndex - 1];
+            const String     path  = lightIndex == 0 ? SE_TEXT("Data.DirectionalLight.") : String::Format(SE_TEXT("Data.LocalLights[{0}]."), lightIndex - 1);
+            const struct
+            {
+                const Char* Name;
+                const void* Value;
+                uint32      Size;
+            } lightParameters[] = {
+                {SE_TEXT("SpotAngles"), &light.SpotAngles, sizeof(light.SpotAngles)},
+                {SE_TEXT("SourceRadius"), &light.SourceRadius, sizeof(light.SourceRadius)},
+                {SE_TEXT("SourceLength"), &light.SourceLength, sizeof(light.SourceLength)},
+                {SE_TEXT("Color"), &light.Color, sizeof(light.Color)},
+                {SE_TEXT("MinRoughness"), &light.MinRoughness, sizeof(light.MinRoughness)},
+                {SE_TEXT("Position"), &light.Position, sizeof(light.Position)},
+                {SE_TEXT("CastShadows"), &light.CastShadows, sizeof(light.CastShadows)},
+                {SE_TEXT("Direction"), &light.Direction, sizeof(light.Direction)},
+                {SE_TEXT("Radius"), &light.Radius, sizeof(light.Radius)},
+                {SE_TEXT("RadiusInv"), &light.RadiusInv, sizeof(light.RadiusInv)},
+            };
+            for (const auto& parameter : lightParameters)
+            {
+                ShaderVar variable;
+                if (program->FindVar(path + parameter.Name, variable))
+                {
+                    if (variable.GetLocation().UniformByteSize != parameter.Size)
+                    {
+                        return;
+                    }
+                    variable.SetUniform(parameter.Value, parameter.Size);
+                }
+            }
+        }
+        program->SetUInt(SE_TEXT("Data.LocalLightsCount"), localLightsCount);
 
         if (submitContext.PrepareDraw->IsBinded())
         {

@@ -13,7 +13,7 @@ namespace SE
         SE_DEFINE_CLASS(MaterialInstance, MaterialBase);
         ASSET_HEADER(MaterialInstance);
     private:
-        MaterialBase* _baseMaterial = nullptr;
+        MaterialBase* m_BaseMaterial = nullptr;
 
     public:
         /// <summary>
@@ -23,18 +23,19 @@ namespace SE
         SE_FUNCTION(API())
         FORCE_INLINE MaterialBase* GetBaseMaterial() const
         {
-            return _baseMaterial;
+            return m_BaseMaterial;
         }
 
         /// <summary>
         /// Sets the base material. If value gets changed parameters collection is restored to the default values of the new material.
         /// </summary>
         /// <param name="baseMaterial">The base material.</param>
+        SE_FUNCTION(API())
         void SetBaseMaterial(MaterialBase* baseMaterial);
 
         ShaderProgramInstance* GetProgram() override;
 
-        bool IsGraphShader() const override { return _baseMaterial ? _baseMaterial->IsGraphShader() : false; };
+        bool IsGraphShader() const override { return m_BaseMaterial ? m_BaseMaterial->IsGraphShader() : false; };
 
 #if SE_EDITOR
 
@@ -43,7 +44,8 @@ namespace SE
         /// </summary>
         /// <remarks>If you use saving with the GPU mesh data then the call has to be provided from the thread other than the main game thread.</remarks>
         /// <param name="path">The custom asset path to use for the saving. Use empty value to save this asset to its own storage location. Can be used to duplicate asset. Must be specified when saving virtual asset.</param>
-        /// <returns>True if cannot save data, otherwise false.</returns>
+        /// <returns>False if cannot save data, otherwise true.</returns>
+        SE_FUNCTION(API())
         bool Save(const StringView& path = StringView::Empty);
 
 #endif

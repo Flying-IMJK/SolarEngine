@@ -175,14 +175,14 @@ namespace SE
             Matrix::Multiply(wvp, matrix, world);
             Matrix::Multiply(world, view.ViewProjection(), wvp);
 
-            List<String> macros;
+            ShaderVariants macros;
             if (disableSpecular)
             {
-                macros.Add(SE_TEXT("LIGHTING_NO_SPECULAR"));
+                macros.Add(ShaderVariant(SE_TEXT("SPECULAR_MODE"), SE_TEXT("LIGHTING_NO_SPECULAR")));
             }
             if (renderShadow)
             {
-                macros.Add(SE_TEXT("USE_SHADOW_MASK"));
+                macros.Add(ShaderVariant(SE_TEXT("SHADOW_MASK_MODE"), SE_TEXT("USE_SHADOW_MASK")));
             }
             GPUShaderProgram* program = nullptr;
             if (!m_Shader->SelectProgram(SE_TEXT("PointLight"), macros, program))
@@ -266,14 +266,14 @@ namespace SE
 
             auto&        light        = mainCache->DirectionalLights[lightIndex];
             const bool   renderShadow = useShadows && light.ShadowDataIndex != -1;
-            List<String> macros;
+            ShaderVariants macros;
             if (disableSpecular)
             {
-                macros.Add(SE_TEXT("LIGHTING_NO_SPECULAR"));
+                macros.Add(ShaderVariant(SE_TEXT("SPECULAR_MODE"), SE_TEXT("LIGHTING_NO_SPECULAR")));
             }
             if (renderShadow)
             {
-                macros.Add(SE_TEXT("USE_SHADOW_MASK"));
+                macros.Add(ShaderVariant(SE_TEXT("SHADOW_MASK_MODE"), SE_TEXT("USE_SHADOW_MASK")));
             }
             GPUShaderProgram* program = nullptr;
             if (!m_Shader->SelectProgram(SE_TEXT("DirectionalLight"), macros, program))

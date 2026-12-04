@@ -48,7 +48,7 @@ namespace SE
         static const String CreateMaterialTag;
 
         /// <summary>
-        /// The create material tag.
+        /// The create material instance tag.
         /// </summary>
         SE_FIELD(API(ReadOnly))
         static const String CreateMaterialInstanceTag;
@@ -221,6 +221,11 @@ namespace SE
         /// <returns>True on success, or false if the tag is incompatible or creation fails.</returns>
         SE_FUNCTION(API())
         static bool Create(const String& tag, const String& outputPath, const MaterialOptions& options);
+
+        /// Creates a persistent instance of a Material. Arguments are consumed during this call.
+        /// Returns true on success; a failed parent load does not create an asset.
+        SE_FUNCTION(API())
+        static bool CreateMaterialInstance(const String& outputPath, const UID& parentMaterialID);
 
         /// <summary>
         /// Imports file and creates asset. If asset already exists overwrites it's contents.

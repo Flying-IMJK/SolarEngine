@@ -918,7 +918,7 @@ namespace SE
                     if (insertPos == -1)
                         insertPos = bucketIndex;
                 }
-                    // Occupied bucket by target key
+                // Occupied bucket by target key
                 else if (bucket.Key == key)
                 {
                     // Found key

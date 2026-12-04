@@ -1,6 +1,5 @@
 #pragma once
 
-#include <Runtime/Resource/AssetRef.h>
 #include <Runtime/Resource/Assets/Materials/IShaderAsset.h>
 #include <Runtime/Resource/Assets/Materials/MaterialBase.h>
 
@@ -8,7 +7,6 @@ namespace SE
 {
     class MaterialGenerator;
     class MaterialShader;
-    class Shader;
 
     #define MATERIAL_VERSION 1
 
@@ -24,7 +22,6 @@ namespace SE
         friend class MaterialGenerator;
     private:
         MaterialShader* m_MaterialShader = nullptr;
-        AssetRef<Shader> m_ShaderAsset;
         ShaderStorage::Header m_ShaderHeader;
 
     public:
@@ -32,24 +29,11 @@ namespace SE
 
         bool IsGraphShader() const override { return m_ShaderHeader.Material.GraphVersion != -1; }
 
-        SE_FUNCTION(API())
-        Shader* GetShaderReference() const { return m_ShaderAsset.Get(); }
-        SE_FUNCTION(API())
-        bool   SetShaderReference(Shader* pShader);
-
         uint32 GetSerializedVersion() const override;
 
 #if SE_EDITOR
-        void GetReferences(List<UID>& output) const override;
-
         // [ShaderAssetBase]
         void InitCompilationRequest(ShaderCompileRequest& request, StringAnsi& preamble) override;
-
-        /// <summary>
-        /// Updates a loaded Shader material between draws on the main thread. Keeps the old state if the candidate fails.
-        /// </summary>
-        SE_FUNCTION(API())
-        bool SetInfo(const MaterialInfo& info);
 
         // Internal compilation saves may run before the asset has finished loading.
         SE_FUNCTION(API())
@@ -64,12 +48,6 @@ namespace SE
 
         // [IMaterial]
         const MaterialInfo& GetInfo() const override;
-
-        SE_FUNCTION(API())
-        FORCE_INLINE const MaterialInfo& Info() const
-        {
-            return GetInfo();
-        }
 
         SE_FUNCTION(API())
         GPUShader*      GetShader() const override;
@@ -99,12 +77,5 @@ namespace SE
 #if SE_EDITOR
         void OnDependencyModified(BinaryAsset* asset) override;
 #endif
-
-    private:
-        bool LoadShader(Shader* pShader);
-        void ReleaseShader();
-        void OnShaderLoaded(Asset* pAsset);
-        void OnShaderReloading(Asset* pAsset);
-        void OnShaderUnloaded();
     };
 } // SE

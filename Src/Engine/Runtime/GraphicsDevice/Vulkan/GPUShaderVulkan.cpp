@@ -110,7 +110,7 @@ namespace SE
                                                                        const ShaderTargetRecord*  target,
                                                                        const ShaderVariantRecord* variant)
     {
-        ShaderProgramVulkan* shaderProgram = New<ShaderProgramVulkan>(m_Device);
+        ShaderProgramVulkan* shaderProgram = New<ShaderProgramVulkan>(m_Device, GetName());
         if (!shaderProgram->Initialize(program, target, variant))
         {
             Delete(shaderProgram);
@@ -379,6 +379,7 @@ namespace SE
                 LOG_ERROR("Graphic", "Parameter block resource ranges do not match the Vulkan binding map.");
                 return false;
             }
+
             for (int32 rangeIndex = 0; rangeIndex < block.RangeBindings.Count(); rangeIndex++)
             {
                 const ShaderIRRangeBinding& rangeBinding = block.RangeBindings[rangeIndex];
@@ -396,18 +397,18 @@ namespace SE
                     LOG_ERROR("Graphic", "Range binding is not a simple Vulkan descriptor mapping.");
                     return false;
                 }
+
                 if (rangeBinding.RangeIndex >= static_cast<uint32>(blockType->ResourceRanges.Count()))
                 {
                     LOG_ERROR("Graphic", "Vulkan range binding index is outside the reflected resource ranges.");
                     return false;
                 }
-                for (int32 descriptorIndex = 0; descriptorIndex < rangeBinding.DescriptorRanges.Count();
-                     descriptorIndex++)
+
+                for (int32 descriptorIndex = 0; descriptorIndex < rangeBinding.DescriptorRanges.Count(); descriptorIndex++)
                 {
                     const ShaderIRDescriptorRange& descriptor = rangeBinding.DescriptorRanges[descriptorIndex];
                     if (!AddOrMergeLayoutBinding(descriptor, maxBoundDescriptorSets, output) ||
-                        !AddDescriptorBindingMap(reflection, descriptor, block.Id, rangeBinding.RangeIndex,
-                                                 &blockType->ResourceRanges[rangeBinding.RangeIndex], false, bindings))
+                        !AddDescriptorBindingMap(reflection, descriptor, block.Id, rangeBinding.RangeIndex, &blockType->ResourceRanges[rangeBinding.RangeIndex], false, bindings))
                     {
                         return false;
                     }
@@ -427,8 +428,7 @@ namespace SE
             output.setLayouts.Clear();
             bindings.Clear();
 
-            if (!BuildBlockLayout(reflection, reflection.GetLayout().RootBlockId,
-                                  maxBoundDescriptorSets, output, bindings))
+            if (!BuildBlockLayout(reflection, reflection.GetLayout().RootBlockId, maxBoundDescriptorSets, output, bindings))
             {
                 return false;
             }
@@ -438,8 +438,10 @@ namespace SE
         }
     } // namespace
 
-    ShaderProgramVulkan::ShaderProgramVulkan(GPUDeviceVulkan* device) : m_Device(device)
-    {}
+    ShaderProgramVulkan::ShaderProgramVulkan(GPUDeviceVulkan* device, const StringView& name) : GPUResourceVulkan<GPUShaderProgram>(device, name)
+	{
+
+	}
 
     ShaderProgramVulkan::~ShaderProgramVulkan()
     {
@@ -473,10 +475,11 @@ namespace SE
         {
             return false;
         }
+
         m_PipelineLayout = m_Device->GetOrCreateLayout(descriptorSetLayoutInfo);
         if (m_PipelineLayout == nullptr)
         {
-            LOG_ERROR("Graphic", "Failed to create Vulkan pipeline layout.");
+            LOG_ERROR("Graphic", "{0} Failed to create Vulkan pipeline layout.", GetName());
             return false;
         }
 

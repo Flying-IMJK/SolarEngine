@@ -20,7 +20,7 @@ namespace SE
         Resource,
     };
 
-    // NamePath 在反射树中的临时定位结果。预计算索引用于 Instance 热路径；
+    // NamePath 在反射树中的定位结果。预计算索引用于 Instance 热路径；
     // Uniform offsets and logical slots are valid only for the immutable Reflection that produced them.
     struct SE_API_RUNTIME ShaderVarLocation
     {
@@ -35,8 +35,8 @@ namespace SE
         uint32                     TypeId                   = 0;
     };
 
-    // 面向上层的临时 shader 参数访问对象，不缓存跨 Setter 调用的 NamePath 地址。
-    // 它不拥有数据；资源和 ordinary data 写入都转发到所属 Instance 的 dense state。
+    // 面向上层的shader参数访问对象，不缓存跨 Setter 调用的 NamePath 地址。
+    // 它不持有数据
     class SE_API_RUNTIME ShaderVar
     {
     public:
@@ -44,7 +44,7 @@ namespace SE
         ShaderVar(ShaderProgramInstance*         instance,
                   const ShaderProgramReflection* reflection,
                   const ShaderVarLocation&       location) :
-            m_Instance(instance), _reflection(reflection), _location(location)
+            m_Instance(instance), m_Reflection(reflection), m_Location(location)
         {}
 
         bool      FindMember(const String& name, ShaderVar& result) const;
@@ -55,13 +55,13 @@ namespace SE
         void      SetSampler(GPUSampler* value) const;
         void      SetUniform(const void* data, uint32 size) const;
 
-        const ShaderVarLocation& GetLocation() const { return _location; }
+        const ShaderVarLocation& GetLocation() const { return m_Location; }
 
-        bool IsValid() const { return m_Instance != nullptr && _reflection != nullptr; }
+        bool IsValid() const { return m_Instance != nullptr && m_Reflection != nullptr; }
 
     private:
-        ShaderProgramInstance*         m_Instance       = nullptr;
-        const ShaderProgramReflection* _reflection      = nullptr;
-        ShaderVarLocation              _location;
+        ShaderProgramInstance*         m_Instance = nullptr;
+        const ShaderProgramReflection* m_Reflection = nullptr;
+        ShaderVarLocation              m_Location;
     };
 } // namespace SE

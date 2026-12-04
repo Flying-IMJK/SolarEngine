@@ -50,6 +50,8 @@ namespace SE
         // Requires a non-null parameter provider. Queues LUT writes without waiting for GPU completion.
         // Returns false when resources are not ready, the camera is invalid, or required bindings fail.
         bool Update(RenderContext& renderContext, ISkyAtmosphereRenderer* atmosphereRender);
+        // Prepares one sky-view LUT at the capture position using the task's base LUTs.
+        bool PrepareCapture(RenderContext& context, const Float3& position);
         void Release();
 
     private:

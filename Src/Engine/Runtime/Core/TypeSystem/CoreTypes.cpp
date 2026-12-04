@@ -66,7 +66,7 @@ void TypeRegistry()
 	REGISTER_TYPE_RECORD(SE::TypeIDCore::Transform, SE::Transform);
 	REGISTER_TYPE_RECORD(SE::TypeIDCore::Microseconds, SE::Microseconds);
 	REGISTER_TYPE_RECORD(SE::TypeIDCore::Milliseconds, SE::Milliseconds);
-	REGISTER_TYPE_RECORD(SE::TypeIDCore::Seconds, SE::Seconds);
+	REGISTER_TYPE_RECORD(SE::TypeIDCore::Seconds, SE::Seconds)
 	REGISTER_TYPE_RECORD(SE::TypeIDCore::FloatRange, SE::FloatRange);
 	REGISTER_TYPE_RECORD(SE::TypeIDCore::FloatCurve, SE::FloatCurve);
 

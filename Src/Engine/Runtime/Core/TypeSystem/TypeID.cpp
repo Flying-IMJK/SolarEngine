@@ -6,7 +6,7 @@
 
 namespace SE
 {
-	TypeID TypeID::Invalid = TypeID(String::Empty);
+	TypeID TypeID::Invalid = TypeID(0u);
 
 	StableID StableID::Invalid = StableID::Generate<void>();
 

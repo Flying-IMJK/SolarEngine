@@ -1,16 +1,17 @@
 [__AttributeUsage(_AttributeTargets.Struct)]
-struct SolarShaderProgramAttribute {};
+struct ShaderProgramAttribute {};
 
 [__AttributeUsage(_AttributeTargets.Struct)]
-struct SolarShaderStageAttribute
+struct ShaderStageAttribute
 {
 	string stage;
 	string entry;
 };
 
 [__AttributeUsage(_AttributeTargets.Struct)]
-struct SolarShaderMacroGroupAttribute
+struct ShaderMacroGroupAttribute
 {
+	string name;
 	string members;
 };
 
@@ -50,7 +51,7 @@ enum ShadeTarget
 };
 
 [__AttributeUsage(_AttributeTargets.Struct)]
-struct SolarShadeTargetAttribute
+struct ShadeTargetAttribute
 {
 	ShadeTarget target;
 };
@@ -67,12 +68,12 @@ struct ShadeColorParamAttribute
 	string name;
 };
 
-#define SHADER_VS(entry) SolarShaderStage("vertex", #entry)
-#define SHADER_HS(entry) SolarShaderStage("hull", #entry)
-#define SHADER_DS(entry) SolarShaderStage("domain", #entry)
-#define SHADER_GS(entry) SolarShaderStage("geometry", #entry)
-#define SHADER_PS(entry) SolarShaderStage("fragment", #entry)
-#define SHADER_CS(entry) SolarShaderStage("compute", #entry)
-#define SHADER_TARGET(target) SolarShadeTarget(target)
-#define SHADER_MACRO(...) SolarShaderMacroGroup(#__VA_ARGS__)
-#define SHADER_PROGRAM(name, ...) [SolarShaderProgram, __VA_ARGS__] struct name {};
+#define SHADER_VS(entry) ShaderStage("vertex", #entry)
+#define SHADER_HS(entry) ShaderStage("hull", #entry)
+#define SHADER_DS(entry) ShaderStage("domain", #entry)
+#define SHADER_GS(entry) ShaderStage("geometry", #entry)
+#define SHADER_PS(entry) ShaderStage("fragment", #entry)
+#define SHADER_CS(entry) ShaderStage("compute", #entry)
+#define SHADER_TARGET(target) ShadeTarget(target)
+#define SHADER_MACRO(name, ...) ShaderMacroGroup(#name, #__VA_ARGS__)
+#define SHADER_PROGRAM(name, ...) [ShaderProgram, __VA_ARGS__] struct name {};

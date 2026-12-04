@@ -80,12 +80,16 @@ namespace SE
             GPUShaderProgram* program = nullptr;
             if (!m_Shader->SelectProgram(names[i], {}, program))
             {
+                if (i >= 3) // Aerial perspective and fog are consumed only by the main view.
+                    continue;
                 return false;
             }
             *instances[i] = New<ShaderProgramInstance>();
             if (!(*instances[i])->Initialize(program))
             {
                 DeleteObjectSafe(*instances[i]);
+                if (i >= 3)
+                    continue;
                 return false;
             }
         }
@@ -111,6 +115,84 @@ namespace SE
             LOG_ERROR("Render", "Atmosphere luminance requires sampleable/storage RGBA32F 2D and 3D textures.");
             return false;
         }
+        return true;
+    }
+
+    static SkyAtmosphereViewParameters GetAtmosphereView(const RenderContext& renderContext, const SkyAtmosphereData& atmosphereData)
+    {
+        const auto& view = renderContext.view;
+        SkyAtmosphereViewParameters viewData = {};
+        // Subtract world positions before adding the planet radius; scene units are meters.
+        Float3 cameraPosition = view.Origin + view.Position - atmosphereData.GroundPosition;
+        cameraPosition.X *= 0.001f;
+        cameraPosition.Y *= 0.001f;
+        cameraPosition.Y += atmosphereData.GroundRadius;
+        cameraPosition.Z *= 0.001f;
+
+        const float height = cameraPosition.Length();
+
+        // Keep the atmosphere camera at least five meters above the virtual ground, even underground.
+        const float minimumHeight = atmosphereData.GroundRadius + 0.005f;
+        if (height < minimumHeight)
+        {
+            // The planet center has no radial direction; use world up there.
+            cameraPosition = (height > 0.0f ? cameraPosition / height : Float3::Up) * minimumHeight;
+        }
+        const Float3 up = Float3::Normalize(cameraPosition);
+        const Float3 reference = std::abs(up.Z) < 0.99f ? Float3::Forward : Float3::Right;
+        const Float3 right = Float3::Normalize(Float3::Cross(up, reference));
+        const Float3 forward = Float3::Cross(right, up);
+        viewData.InvProjection = view.IP;
+        viewData.InvView = view.IV;
+        viewData.CameraPositionKm = Float4(cameraPosition, 0.0f);
+        viewData.SkyRight = Float4(right, 0.0f);
+        viewData.SkyForward = Float4(forward, 0.0f);
+        viewData.SkyUp = Float4(up, 0.0f);
+        Float3 direction = Float3::Up;
+        Float3 illuminance = Float3::Zero;
+        if (renderContext.list->DirectionalLights.HasItems())
+        {
+            const auto& light = renderContext.list->DirectionalLights.First();
+            direction = -light.Direction;
+            illuminance = light.Illuminance;
+        }
+        viewData.SunDirection = Float4(Float3::Normalize(direction), 0.5f * 0.545f * Math::DegreesToRadians * atmosphereData.SunDiscScale);
+        viewData.SunIlluminance = Float4(illuminance, Math::Max(atmosphereData.HeightFogContribution, 0.0f));
+        viewData.AerialPerspective = Float4(atmosphereData.AerialPerspectiveStartDepth, atmosphereData.AerialPerspectiveDepth, view.IsOrthographicProjection() ? 1.0f : 0.0f, 0.0f);
+        return viewData;
+    }
+
+    bool SkyAtmospherePreCompute::PrepareCapture(RenderContext& context, const Float3& position)
+    {
+        auto buffers = context.buffers;
+        if (!buffers->SkyAtmosphereCaptureBaseReady)
+            return false;
+        auto& lut = buffers->CaptureSkyViewLut;
+        if (!lut)
+            lut = GPUDevice::instance->CreateTexture(SE_TEXT("SkyLight.SkyView"));
+        if (!lut || (!lut->IsAllocated() && !lut->Init(GPUTextureDescription::New2D(192, 104, PixelFormat::R32G32B32A32_Float,
+                    GPUTextureFlags::ShaderResource | GPUTextureFlags::UnorderedAccess, 1))))
+            return false;
+
+        RenderContext capture = context;
+        capture.view.Origin = position;
+        capture.view.SetUpCube(0.1f, 1000.0f, Float3::Zero);
+        capture.view.SetFace(0);
+        SkyAtmosphereData atmosphereData;
+        context.list->SkyAtmosphere->ApplySkyAtmosphere(atmosphereData);
+        buffers->CaptureAtmosphere = buffers->SkyAtmosphereCachedParameters;
+        buffers->CaptureSkyView = GetAtmosphereView(capture, atmosphereData);
+        struct CaptureData
+        {
+            SkyAtmosphereParameters Atmosphere;
+            SkyAtmosphereViewParameters View;
+        } data = {buffers->CaptureAtmosphere, buffers->CaptureSkyView};
+        m_SkyViewProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+        m_SkyViewProgram->SetTexture(SE_TEXT("TransmittanceLut"), buffers->SkyAtmosphereTransmittanceLut->View());
+        m_SkyViewProgram->SetTexture(SE_TEXT("MultiScatteringLut"), buffers->SkyAtmosphereMultiScatteringLut->View());
+        m_SkyViewProgram->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler);
+        m_SkyViewProgram->SetTexture(SE_TEXT("SkyViewOutput"), lut->View());
+        context.gpuContext->Dispatch(*m_SkyViewProgram, 24, 13, 1);
         return true;
     }
 
@@ -149,47 +231,51 @@ namespace SE
         const int32 widths[] = {256, 32, 192, 32, 2};
         const int32 heights[] = {64, 32, 104, 32, 1};
         const Char* textureNames[] = {SE_TEXT("Atmosphere.Transmittance"), SE_TEXT("Atmosphere.MultiScattering"), SE_TEXT("Atmosphere.SkyView"), SE_TEXT("Atmosphere.AerialPerspective"), SE_TEXT("Atmosphere.DistantSkyLight")};
-        for (int32 i = 0; i < 5; i++)
+        auto prepareTextures = [&](int32 begin, int32 end)
         {
-            if (*textures[i] && (*textures[i])->IsAllocated())
+            for (int32 i = begin; i < end; i++)
             {
-                continue;
-            }
-            if (!*textures[i])
-            {
-                *textures[i] = renderContext.gpuContext->GetDevice()->CreateTexture(textureNames[i]);
-            }
-            if (!*textures[i])
-            {
-                return false;
-            }
+                if (*textures[i] && (*textures[i])->IsAllocated())
+                {
+                    continue;
+                }
+                if (!*textures[i])
+                {
+                    *textures[i] = renderContext.gpuContext->GetDevice()->CreateTexture(textureNames[i]);
+                }
+                if (!*textures[i])
+                {
+                    return false;
+                }
 
-            const GPUTextureFlags flags = GPUTextureFlags::ShaderResource | GPUTextureFlags::UnorderedAccess;
+                const GPUTextureFlags flags = GPUTextureFlags::ShaderResource | GPUTextureFlags::UnorderedAccess;
 
-            GPUTextureDescription description;
-            if (i == 3)
-            {
-                description = GPUTextureDescription::New3D(32, 32, 16, PixelFormat::R32G32B32A32_Float, flags);
-            }
-            else
-            {
-                // Transmittance and unit-illuminance multiple scattering remain half precision.
-                const auto format = i >= 2 ? PixelFormat::R32G32B32A32_Float : PixelFormat::R16G16B16A16_Float;
-                description = GPUTextureDescription::New2D(widths[i], heights[i], format, flags, 1);
-            }
+                GPUTextureDescription description;
+                if (i == 3)
+                {
+                    description = GPUTextureDescription::New3D(32, 32, 16, PixelFormat::R32G32B32A32_Float, flags);
+                }
+                else
+                {
+                    // Transmittance and unit-illuminance multiple scattering remain half precision.
+                    const auto format = i >= 2 ? PixelFormat::R32G32B32A32_Float : PixelFormat::R16G16B16A16_Float;
+                    description = GPUTextureDescription::New2D(widths[i], heights[i], format, flags, 1);
+                }
 
-            if (!(*textures[i])->Init(description))
-            {
-                return false;
+                if (!(*textures[i])->Init(description))
+                {
+                    return false;
+                }
+                if (i < 2)
+                {
+                    changed = true;
+                    buffers->SkyAtmosphereBaseLutsSubmitted = false;
+                }
             }
-            if (i < 2)
-            {
-                changed = true;
-                buffers->SkyAtmosphereBaseLutsSubmitted = false;
-            }
-        }
-
-        const auto& view = renderContext.view;
+            return true;
+        };
+        if (!prepareTextures(0, 2))
+            return false;
 
         struct PreComputeData
         {
@@ -199,43 +285,7 @@ namespace SE
         data.Atmosphere = atmosphere;
         auto& viewData = data.View;
 
-        // Subtract world positions before adding the planet radius; scene units are meters.
-        Float3 cameraPosition = view.Origin + view.Position - atmosphereData.GroundPosition;
-        cameraPosition.X *= 0.001f;
-        cameraPosition.Y *= 0.001f;
-        cameraPosition.Y += atmosphereData.GroundRadius;
-        cameraPosition.Z *= 0.001f;
-
-        const float height = cameraPosition.Length();
-
-        // Keep the atmosphere camera at least five meters above the virtual ground, even underground.
-        const float minimumHeight = atmosphereData.GroundRadius + 0.005f;
-        if (height < minimumHeight)
-        {
-            // The planet center has no radial direction; use world up there.
-            cameraPosition = (height > 0.0f ? cameraPosition / height : Float3::Up) * minimumHeight;
-        }
-        const Float3 up = Float3::Normalize(cameraPosition);
-        const Float3 reference = std::abs(up.Z) < 0.99f ? Float3::Forward : Float3::Right;
-        const Float3 right = Float3::Normalize(Float3::Cross(up, reference));
-        const Float3 forward = Float3::Cross(right, up);
-        viewData.InvProjection = view.IP;
-        viewData.InvView = view.IV;
-        viewData.CameraPositionKm = Float4(cameraPosition, 0.0f);
-        viewData.SkyRight = Float4(right, 0.0f);
-        viewData.SkyForward = Float4(forward, 0.0f);
-        viewData.SkyUp = Float4(up, 0.0f);
-        Float3 direction = Float3::Up;
-        Float3 illuminance = Float3::Zero;
-        if (renderContext.list->DirectionalLights.HasItems())
-        {
-            const auto& light = renderContext.list->DirectionalLights.First();
-            direction = -light.Direction;
-            illuminance = light.Illuminance;
-        }
-        viewData.SunDirection = Float4(Float3::Normalize(direction), 0.5f * 0.545f * Math::DegreesToRadians * atmosphereData.SunDiscScale);
-        viewData.SunIlluminance = Float4(illuminance, Math::Max(atmosphereData.HeightFogContribution, 0.0f));
-        viewData.AerialPerspective = Float4(atmosphereData.AerialPerspectiveStartDepth, atmosphereData.AerialPerspectiveDepth, view.IsOrthographicProjection() ? 1.0f : 0.0f, 0.0f);
+        viewData = GetAtmosphereView(renderContext, atmosphereData);
 
         // Bind only resources consumed by each entry point.
         if (changed)
@@ -252,6 +302,11 @@ namespace SE
             buffers->SkyAtmosphereShaderVersion = m_ShaderVersion;
             buffers->SkyAtmosphereBaseLutsSubmitted = true;
         }
+
+        buffers->SkyAtmosphereCaptureBaseReady = true;
+
+        if (!prepareTextures(2, 5) || !m_DistantSkyLightProgram || !m_AerialPerspectiveProgram)
+            return false;
 
         // Fog lighting has its own submission flag so a failed sky-view update cannot reuse old lighting.
         buffers->SkyAtmosphereView = viewData;

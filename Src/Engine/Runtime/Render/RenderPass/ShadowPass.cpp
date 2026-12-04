@@ -716,11 +716,11 @@ namespace SE
         sperLight.WVP = wvp;
 
         // Render shadow in screen space
-        List<String> macros;
-        macros.Add(String::Format(SE_TEXT("SHADOWS_QUALITY{0}"), shadowQuality));
+        ShaderVariants macros;
+        macros.Add(ShaderVariant(SE_TEXT("SHADOWS_QUALITY"), String::Format(SE_TEXT("SHADOWS_QUALITY{0}"), shadowQuality)));
         if (sperLight.ContactShadowsLength > Math::ZeroTolerance)
         {
-            macros.Add(SE_TEXT("CONTACT_SHADOWS"));
+            macros.Add(ShaderVariant(SE_TEXT("CONTACT_SHADOWS_MODE"), SE_TEXT("CONTACT_SHADOWS")));
         }
         GPUShaderProgram* program = nullptr;
         if (!m_Shader->SelectProgram(SE_TEXT("PointLight"), macros, program))
@@ -828,10 +828,10 @@ namespace SE
         sperLight.WVP = wvp;
 
         // Render shadow in screen space
-        List<String> macros;
-        macros.Add(String::Format(SE_TEXT("SHADOWS_QUALITY{0}"), shadowQuality));
+        ShaderVariants macros;
+        macros.Add(ShaderVariant(SE_TEXT("SHADOWS_QUALITY"), String::Format(SE_TEXT("SHADOWS_QUALITY{0}"), shadowQuality)));
         if (sperLight.ContactShadowsLength > Math::ZeroTolerance)
-            macros.Add(SE_TEXT("CONTACT_SHADOWS"));
+            macros.Add(ShaderVariant(SE_TEXT("CONTACT_SHADOWS_MODE"), SE_TEXT("CONTACT_SHADOWS")));
         GPUShaderProgram* program = nullptr;
         if (!m_Shader->SelectProgram(SE_TEXT("SpotLight"), macros, program))
             return;
@@ -919,15 +919,15 @@ namespace SE
             0; // EnumHasAnyFlags(view.Flags, ViewFlags::ContactShadows) ? light.ContactShadowsLength : 0.0f;
 
         // Render shadow in screen space
-        List<String> macros;
-        macros.Add(String::Format(SE_TEXT("SHADOWS_QUALITY{0}"), maxShadowsQuality));
+        ShaderVariants macros;
+        macros.Add(ShaderVariant(SE_TEXT("SHADOWS_QUALITY"), String::Format(SE_TEXT("SHADOWS_QUALITY{0}"), maxShadowsQuality)));
         if (shadowData.BlendCSM)
         {
-            macros.Add(SE_TEXT("CSM_BLENDING"));
+            macros.Add(ShaderVariant(SE_TEXT("CSM_BLENDING_MODE"), SE_TEXT("CSM_BLENDING")));
         }
         if (sperLight.ContactShadowsLength > Math::ZeroTolerance)
         {
-            macros.Add(SE_TEXT("CONTACT_SHADOWS"));
+            macros.Add(ShaderVariant(SE_TEXT("CONTACT_SHADOWS_MODE"), SE_TEXT("CONTACT_SHADOWS")));
         }
         GPUShaderProgram* program = nullptr;
         if (!m_Shader->SelectProgram(SE_TEXT("DirLight"), macros, program))

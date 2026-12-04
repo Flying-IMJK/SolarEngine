@@ -146,6 +146,7 @@ namespace SE
 				LOG_ERROR("Shader", "Reflected leaf path does not resolve to a bindable parameter: {0}", path);
 				return false;
 			}
+
 			for (int32 index = 0; index < output.Count(); index++)
 			{
 				if (output[index].Path == binding.Path)
@@ -168,7 +169,7 @@ namespace SE
 			return false;
 		}
 		m_Layout = &layout;
-		if (!BuildPrecomputedLayout() || !ResolveResourceSlotTypes())
+		if (!BuildPrecomputedLayout() || !BuildResourceSlotTypes())
 		{
 			Clear();
 			return false;
@@ -425,13 +426,14 @@ namespace SE
 		return true;
 	}
 
-	bool ShaderProgramReflection::ResolveResourceSlotTypes()
+	bool ShaderProgramReflection::BuildResourceSlotTypes()
 	{
 		List<ShaderProgramBinding> bindings;
 		if (!EnumerateBindings(bindings))
 		{
 			return false;
 		}
+
 		List<byte> resolvedSlots;
 		resolvedSlots.Resize(m_LogicalResourceSlots.Count());
 		for (int32 index = 0; index < resolvedSlots.Count(); index++)

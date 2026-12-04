@@ -30,8 +30,8 @@ namespace SE
 		Shader,
 		// GPU pipeline state object (PSO)
 		PipelineState,
-		// GPU binding descriptor
-		Descriptor,
+	    // GPU Shader Program
+	    ShaderProgram,
 		// GPU timer query
 		Query,
 		// GPU texture sampler
@@ -53,7 +53,6 @@ namespace SE
 		explicit GPUResourceView(const SpawnParams& params);
 
 	public:
-		virtual ~GPUResourceView() = default;
 		// Points to the cache used by the resource for the resource visibility/usage detection. Written during rendering when resource view is used.
 		double* LastRenderTime;
 
@@ -70,14 +69,12 @@ namespace SE
 	protected:
 		uint64 m_MemoryUsage = 0;
 #if GPU_ENABLE_RESOURCE_NAMING
-		Char* m_NamePtr = nullptr;
-		int32 m_NameSize = 0, m_NameCapacity = 0;
+	    String m_Name;
 #endif
 
 	public:
-		GPUResource();
+	    GPUResource();
 		explicit GPUResource(const SpawnParams& params);
-		~GPUResource() override;
 
 		// Points to the cache used by the resource for the resource visibility/usage detection. Written during rendering when resource is used.
 		double lastRenderTime = -1;
@@ -125,7 +122,7 @@ namespace SE
 	/// DeviceType为GPU设备的类型，BaseType必须为要继承的GPUResource类型。
 	/// </remarks>
 	template<class DeviceType, class BaseType>
-	class SE_API_RUNTIME GPUResourceBase : public BaseType
+	class SE_API_RUNTIME GPUResourceBackend : public BaseType
 	{
 	protected:
 		DeviceType* m_Device;
@@ -136,7 +133,7 @@ namespace SE
 		/// </summary>
 		/// <param name="device">The graphics device.</param>
 		/// <param name="name">The resource name.</param>
-		GPUResourceBase(DeviceType* device, const StringView& name) noexcept
+		GPUResourceBackend(DeviceType* device, const StringView& name) noexcept
 			: BaseType()
 			, m_Device(device)
 		{
@@ -150,7 +147,7 @@ namespace SE
 		/// <summary>
 		/// Finalizes an instance of the <see cref="GPUResourceBase"/> class.
 		/// </summary>
-		virtual ~GPUResourceBase()
+		virtual ~GPUResourceBackend()
 		{
 			if (m_Device)
 				m_Device->RemoveResource(this);

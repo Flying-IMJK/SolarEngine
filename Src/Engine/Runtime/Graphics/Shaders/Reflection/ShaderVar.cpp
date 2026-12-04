@@ -10,15 +10,17 @@ namespace SE
         if (!IsValid())
         {
             LOG_ERROR("Graphics", "Shader variable is not valid.");
+            result = ShaderVar();
             return false;
         }
         ShaderVarLocation location;
         String msg;
-        if (!ShaderNameResolver::ResolveMember(*_reflection, _location, name, location, msg))
+        if (!ShaderNameResolver::ResolveMember(*m_Reflection, m_Location, name, location, msg))
         {
+            LOG_ERROR("Graphics", "Shader variable resolve failed {0}.", msg);
             return false;
         }
-        result = ShaderVar(m_Instance, _reflection, location);
+        result = ShaderVar(m_Instance, m_Reflection, location);
         return true;
     }
 
@@ -27,15 +29,17 @@ namespace SE
         if (!IsValid())
         {
             LOG_ERROR("Graphics", "Shader variable is not valid.");
+            result = ShaderVar();
             return false;
         }
         ShaderVarLocation location;
         String msg;
-        if (!ShaderNameResolver::ResolveIndex(*_reflection, _location, index, location, msg))
+        if (!ShaderNameResolver::ResolveIndex(*m_Reflection, m_Location, index, location, msg))
         {
+            LOG_ERROR("Graphics", "Shader variable resolve failed {0}.", msg);
             return false;
         }
-        result = ShaderVar(m_Instance, _reflection, location);
+        result = ShaderVar(m_Instance, m_Reflection, location);
         return true;
     }
 
@@ -53,7 +57,7 @@ namespace SE
             LOG_ERROR("Graphics", "Shader variable is not valid.");
             return;
         }
-        m_Instance->SetTexture(_location, value);
+        m_Instance->SetTexture(m_Location, value);
     }
 
     void ShaderVar::SetBuffer(GPUBuffer* value) const
@@ -63,7 +67,7 @@ namespace SE
             LOG_ERROR("Graphics", "Shader variable is not valid.");
             return;
         }
-        m_Instance->SetBuffer(_location, value);
+        m_Instance->SetBuffer(m_Location, value);
     }
 
     void ShaderVar::SetSampler(GPUSampler* value) const
@@ -73,7 +77,7 @@ namespace SE
             LOG_ERROR("Graphics", "Shader variable is not valid.");
             return;
         }
-        m_Instance->SetSampler(_location, value);
+        m_Instance->SetSampler(m_Location, value);
     }
 
     void ShaderVar::SetUniform(const void* data, const uint32 size) const
@@ -83,6 +87,6 @@ namespace SE
             LOG_ERROR("Graphics", "Shader variable is not valid.");
             return;
         }
-        m_Instance->SetUniform(_location, data, size);
+        m_Instance->SetUniform(m_Location, data, size);
     }
 } // namespace SE

@@ -107,10 +107,12 @@ namespace SE
 
     int32 ProfilerGPU::BeginEvent(const Char* name)
     {
-        if (!Enabled || CurrentBuffer < 0)
-            return -1;
-
         EventBeginCall(name);
+
+        if (!Enabled || CurrentBuffer < 0)
+        {
+            return -1;
+        }
 
         Event e;
         e.Name  = name;
@@ -126,8 +128,13 @@ namespace SE
 
     void ProfilerGPU::EndEvent(int32 index)
     {
+        EventEndCall();
+
         if (index == -1)
+        {
             return;
+        }
+
         if (CurrentBuffer < 0)
         {
             LOG_WARNING("Profiler", "GPU event ended outside its recording frame");
@@ -143,8 +150,6 @@ namespace SE
             e->State = EventState::Completed;
             e->Timer->End();
         }
-
-        EventEndCall();
     }
 
     void ProfilerGPU::BeginFrame()

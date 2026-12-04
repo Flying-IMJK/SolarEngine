@@ -21,6 +21,11 @@ namespace SE.Editor
         public virtual bool CanExport => false;
 
         /// <summary>
+        /// Whether Create handles a custom creation workflow, including naming and the content refresh.
+        /// </summary>
+        public virtual bool HasCustomCreate => false;
+
+        /// <summary>
         /// Gets the unique accent color for that asset type.
         /// </summary>
         public abstract Color AccentColor { get; }

@@ -134,7 +134,7 @@ namespace SE.Interop
 
             internal static IntPtr MarshalReturnValueManagedHandle(ref ManagedHandle returnValue)
             {
-                return returnValue != null ? ManagedHandle.ToIntPtr(returnValue) : IntPtr.Zero;
+                return returnValue.IsAllocated ? ManagedHandle.ToIntPtr(returnValue) : IntPtr.Zero;
             }
 
             internal static IntPtr MarshalReturnValueType(ref Type returnValue)

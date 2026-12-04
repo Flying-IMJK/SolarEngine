@@ -13,9 +13,6 @@ namespace SE
 	{
         SCRIPTING_TYPE_MIN(MaterialOptions)
 
-        /// <summary>The Shader reference. Other creation settings retain their native defaults when marshalled.</summary>
-        SE_FIELD(API())
-        UID ShaderID = UID::Empty;
 		SE_FIELD(API())
         MaterialInfo Info;
 
@@ -84,7 +81,7 @@ namespace SE
         MaterialNormals Normals;
 
         /// <summary>
-        /// Selects the immutable asset source and initializes authoring defaults.
+        /// Initializes graph material authoring defaults.
         /// </summary>
         explicit MaterialOptions();
     };
@@ -100,7 +97,10 @@ namespace SE
 		/// </summary>
 		/// <param name="context">The importing context.</param>
 		/// <returns>Result.</returns>
-		static CreateAssetResult Create(CreateAssetContext& context);
+        static CreateAssetResult Create(CreateAssetContext& context);
+
+        /// Creates an instance of the Material identified by the UID in context.CustomArg.
+        static CreateAssetResult CreateInstance(CreateAssetContext& context);
 	};
 
 } // SE

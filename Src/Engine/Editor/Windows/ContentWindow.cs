@@ -854,11 +854,13 @@ namespace SE.Editor
             {
                 Navigate(Editor.AssetDatabase.ProjectNode?.Content);
             }
+
             ContentFolder parent = CurrentViewFolder;
             if (parent == null || !proxy.CanCreate(parent))
             {
                 return;
             }
+
             string name = string.IsNullOrEmpty(initialName) || !proxy.IsFileNameValid(initialName)
                 ? proxy.NewItemName : initialName;
             string extension = "." + proxy.FileExtension.TrimStart('.');
@@ -867,6 +869,13 @@ namespace SE.Editor
             {
                 path = FileSystem.NormalizePath(Path.Combine(parent.Path, $"{name} {index}{extension}"));
             }
+
+            if (proxy.HasCustomCreate)
+            {
+                proxy.Create(path, argument);
+                return;
+            }
+
             if (withRenaming)
             {
                 m_NewItemCreated = created;
@@ -878,6 +887,7 @@ namespace SE.Editor
                 Rename(m_NewElement);
                 return;
             }
+
             proxy.Create(path, argument);
             Editor.AssetDatabase.RefreshFolder(parent, false);
             RefreshView();
@@ -980,6 +990,17 @@ namespace SE.Editor
             else if (isValidElement)
             {
                 menu.AddButton("Open", () => Open(item)).Enabled = proxy != null || isFolder;
+                if (item is AssetItem materialItem && materialItem.TypeId == typeof(Material) && folder.CanHaveAssets)
+                {
+                    menu.AddButton("Create Material Instance", () =>
+                    {
+                        if (CurrentViewFolder != folder)
+                        {
+                            Navigate(folder.Node);
+                        }
+                        CreateItem(proxy, initialName: materialItem.ShortName + "_Instance", argument: materialItem.Id);
+                    });
+                }
                 if (m_ContentView.SelectedCount > 1)
                 {
                     menu.AddButton("Open (all selected)", () =>
@@ -1075,6 +1096,17 @@ namespace SE.Editor
                             }
                             CreateItem(operate, withRenaming: true);
                         });
+                        if (operate is MaterialOperate)
+                        {
+                            createMenu.ContextMenu.AddButton("Material Instance", () =>
+                            {
+                                if (CurrentViewFolder != folder)
+                                {
+                                    Navigate(folder.Node);
+                                }
+                                CreateItem(operate, initialName: "Material Instance", argument: Guid.Empty);
+                            });
+                        }
                     }
                 }
             }

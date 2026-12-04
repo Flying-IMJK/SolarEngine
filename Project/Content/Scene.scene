@@ -1,11 +1,11 @@
 {
-	"ID": "08df4f940eeb699de847833b0e7bce33",
-	"TypeID": 2323157183,
+	"ID": "08df5221339f68d1ae76ca50b4088a5b",
+	"TypeID": 2155423824,
 	"Data": [
 		{
-			"ID": "08df4f940eeb699de847833b0e7bce33",
+			"ID": "08df5221339f68d1ae76ca50b4088a5b",
 			"TypeName": "SE.Scene",
-			"TypeID": 1648787039,
+			"TypeID": 2807480033,
 			"IsActive": true,
 			"Name": "Scene",
 			"Transform": {
@@ -24,18 +24,18 @@
 			"StaticFlags": 15
 		},
 		{
-			"ID": "08df4f940eec5d55e84788da0e7bd3dd",
+			"ID": "08df522133a07c2aae76cff3b4089007",
 			"TypeName": "SE.DirectionalLight",
-			"TypeID": 3629024119,
-			"ParentID": "08df4f940eeb699de847833b0e7bce33",
+			"TypeID": 2908765324,
+			"ParentID": "08df5221339f68d1ae76ca50b4088a5b",
 			"IsActive": true,
 			"Name": "DirectionalLight",
 			"Transform": {
 				"Orientation": {
-					"X": 0.3535534143447876,
-					"Y": 0.3535534143447876,
-					"Z": -0.14644663035869598,
-					"W": 0.8535533547401428
+					"X": 0.46947160363197327,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 0.882947564125061
 				},
 				"Scale": {
 					"X": 1.0,
@@ -43,15 +43,13 @@
 					"Z": 1.0
 				}
 			},
-			"StaticFlags": 15,
-			"Illuminance": 5.0,
-			"Cascade1Spacing": 0.009999999776482582
+			"StaticFlags": 15
 		},
 		{
-			"ID": "08df4f940eed5866e847cc230e7c1722",
+			"ID": "08df522133a105f8ae77040bb408c41b",
 			"TypeName": "SE.Sky",
-			"TypeID": 2651852264,
-			"ParentID": "08df4f940eeb699de847833b0e7bce33",
+			"TypeID": 3465779948,
+			"ParentID": "08df5221339f68d1ae76ca50b4088a5b",
 			"IsActive": true,
 			"Name": "Sky",
 			"Transform": {
@@ -71,10 +69,46 @@
 			"AtmosphereData": {}
 		},
 		{
-			"ID": "08df4f940eef32c1e847e4f50e7c2ff8",
+			"ID": "08df522133a20a31ae770674b408c68b",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5221339f68d1ae76ca50b4088a5b",
+			"IsActive": true,
+			"Name": "Sphere",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df4f93012f7014d5094af3fb3d95f6",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "00000000000000000000000000000000",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df522133a3110bae77112bb408d140",
 			"TypeName": "SE.Camera",
-			"TypeID": 2242104826,
-			"ParentID": "08df4f940eeb699de847833b0e7bce33",
+			"TypeID": 680084019,
+			"ParentID": "08df5221339f68d1ae76ca50b4088a5b",
 			"IsActive": true,
 			"Name": "Camera",
 			"Transform": {
@@ -103,10 +137,10 @@
 			"OrthoScale": 1.0
 		},
 		{
-			"ID": "08df4f940ef0706ee847e9220e7c3428",
+			"ID": "08df522133a4189cae7715a6b408d5bc",
 			"TypeName": "SE.ExponentialHeightFog",
-			"TypeID": 1829616077,
-			"ParentID": "08df4f940eeb699de847833b0e7bce33",
+			"TypeID": 680133003,
+			"ParentID": "08df5221339f68d1ae76ca50b4088a5b",
 			"IsActive": true,
 			"Name": "Fog",
 			"Transform": {
@@ -126,23 +160,18 @@
 			"FogData": {}
 		},
 		{
-			"ID": "08df4f941ed11bd19047cd0fb67c17fb",
+			"ID": "08df522134fc2451b5832f5fbb14ef59",
 			"TypeName": "SE.StaticModel",
-			"TypeID": 1449001738,
-			"ParentID": "08df4f940eeb699de847833b0e7bce33",
+			"TypeID": 2838394889,
+			"ParentID": "08df5221339f68d1ae76ca50b4088a5b",
 			"IsActive": true,
-			"Name": "DamagedHelmet",
+			"Name": "SE.StaticModel",
 			"Transform": {
-				"Translation": {
-					"X": 0.17177200317382813,
-					"Y": 0.0,
-					"Z": 0.0
-				},
 				"Orientation": {
-					"X": -2.1136948191724514e-7,
+					"X": -7.451122030488477e-8,
 					"Y": -0.9238795042037964,
 					"Z": -0.3826834559440613,
-					"W": 5.102910449750198e-7
+					"W": 1.7988597278417728e-7
 				},
 				"Scale": {
 					"X": 1.0,
@@ -158,84 +187,7 @@
 			"Buffer": {
 				"Entries": [
 					{
-						"Material": "08df4f94178009835d3df0f883723bfb",
-						"ShadowsMode": 3,
-						"Visible": true,
-						"ReceiveDecals": true
-					},
-					{
-						"Material": "08df4f94178009835d3df0f883723bfb",
-						"ShadowsMode": 3,
-						"Visible": true,
-						"ReceiveDecals": true
-					}
-				]
-			}
-		},
-		{
-			"ID": "08df4f99451f5feba53fbf35cb741d14",
-			"TypeName": "SE.StaticModel",
-			"TypeID": 1449001738,
-			"ParentID": "08df4f940eeb699de847833b0e7bce33",
-			"IsActive": true,
-			"Name": "FlightHelmet",
-			"Transform": {
-				"Translation": {
-					"X": -2.541602611541748,
-					"Y": -0.7020300030708313,
-					"Z": -0.3029845952987671
-				},
-				"Orientation": {
-					"X": 0.0,
-					"Y": 0.0,
-					"Z": 0.0,
-					"W": 1.0
-				},
-				"Scale": {
-					"X": 4.0,
-					"Y": 4.0,
-					"Z": 4.0
-				}
-			},
-			"StaticFlags": 15,
-			"ScaleInLightmap": 1.0,
-			"BoundsScale": 1.0,
-			"Model": "08df4f98149c00299115d5cdb74a33c9",
-			"ForcedLOD": -1,
-			"Buffer": {
-				"Entries": [
-					{
-						"Material": "08df4f98201c0f2dd7f9e6dafe2e44d4",
-						"ShadowsMode": 3,
-						"Visible": true,
-						"ReceiveDecals": true
-					},
-					{
-						"Material": "08df4f9923963211e50770fe0b3bcee7",
-						"ShadowsMode": 3,
-						"Visible": true,
-						"ReceiveDecals": true
-					},
-					{
-						"Material": "08df4f9927fa0686f6a3f8711cd8566d",
-						"ShadowsMode": 3,
-						"Visible": true,
-						"ReceiveDecals": true
-					},
-					{
-						"Material": "08df4f992ab454d1fee3258225178371",
-						"ShadowsMode": 3,
-						"Visible": true,
-						"ReceiveDecals": true
-					},
-					{
-						"Material": "08df4f992d7a3af60cb6ccfc32eb2af8",
-						"ShadowsMode": 3,
-						"Visible": true,
-						"ReceiveDecals": true
-					},
-					{
-						"Material": "08df4f9a4c1d6d73ee23dcd314583acb",
+						"Material": "00000000000000000000000000000000",
 						"ShadowsMode": 3,
 						"Visible": true,
 						"ReceiveDecals": true
@@ -250,18 +202,13 @@
 			}
 		},
 		{
-			"ID": "08df4f9a5109502d0e9a8a1e34cee804",
-			"TypeName": "SE.StaticModel",
-			"TypeID": 1449001738,
-			"ParentID": "08df4f940eeb699de847833b0e7bce33",
+			"ID": "08df5221356f4b5bc03abdffc5cc7dfd",
+			"TypeName": "SE.SkyLight",
+			"TypeID": 1411715148,
+			"ParentID": "08df5221339f68d1ae76ca50b4088a5b",
 			"IsActive": true,
-			"Name": "Plane",
+			"Name": "SE.SkyLight",
 			"Transform": {
-				"Translation": {
-					"X": 0.0,
-					"Y": -0.8860197067260742,
-					"Z": 0.0
-				},
 				"Orientation": {
 					"X": 0.0,
 					"Y": 0.0,
@@ -275,20 +222,7 @@
 				}
 			},
 			"StaticFlags": 15,
-			"ScaleInLightmap": 1.0,
-			"BoundsScale": 1.0,
-			"Model": "08df4f93012d7a61d5087881fb3cc382",
-			"ForcedLOD": -1,
-			"Buffer": {
-				"Entries": [
-					{
-						"Material": "08df4f9301972120d5c80538fbfc5036",
-						"ShadowsMode": 3,
-						"Visible": true,
-						"ReceiveDecals": true
-					}
-				]
-			}
+			"Source": 1
 		}
 	]
 }

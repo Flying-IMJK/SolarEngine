@@ -45,6 +45,7 @@ namespace SE
         /// <summary>
         /// Gets the material info, structure which describes material surface.
         /// </summary>
+        SE_FUNCTION(API())
         FORCE_INLINE const MaterialInfo& Info() const
         {
             return GetInfo();
@@ -77,8 +78,6 @@ namespace SE
         /// <summary>Gets a borrowed parameter by parameter ID (not object ID), or null if missing or unloaded. Same lifetime as the indexed query.</summary>
         SE_FUNCTION(API())
         MaterialParameter* GetParameter(const UID& parameterId);
-
-
 
         /// <summary>
         /// Gets a borrowed parameter by display name, or null if missing or unloaded.

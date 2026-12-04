@@ -1,10 +1,13 @@
-#pragma
+#pragma once
 
-#include "Runtime/API.h"
+#include <Runtime/Core/Math/Vector3.h>
+#include <Runtime/API.h>
 
 namespace SE
 {
     class SceneRenderTask;
+    struct RenderContext;
+    class GPUTexture;
 
     // <summary>
     /// High-level rendering service.
@@ -17,6 +20,10 @@ namespace SE
         /// </summary>
         /// <param name="task">The scene rendering task.</param>
         static void Render(SceneRenderTask* task);
+
+        // Captures a consecutive range of sky faces on the render thread, before GBuffer.
+        // Returns false if no complete range could be submitted.
+        static bool CaptureSky(RenderContext& context, const Float3& position, GPUTexture* target, int32 firstFace, int32 faceCount);
 
 //        /// <summary>
 //        /// Draws scene objects depth (to the output Z buffer). The output must be depth texture to write hardware depth to it.

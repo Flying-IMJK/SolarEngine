@@ -90,8 +90,10 @@ namespace SE
                 break;
         }
 
+        ShaderVariants macros;
+        macros.Add(ShaderVariant(SE_TEXT("FXAA_QUALITY"), macro));
         GPUShaderProgram* program = nullptr;
-        bool              validAA = m_Shader->SelectProgram(SE_TEXT("FXAA"), {macro}, program);
+        bool              validAA = m_Shader->SelectProgram(SE_TEXT("FXAA"), macros, program);
         if (validAA && (m_ProgramInstance->GetProgram() != program || !m_PipelineState->IsValid()))
         {
             m_PipelineState->ReleaseGPU();

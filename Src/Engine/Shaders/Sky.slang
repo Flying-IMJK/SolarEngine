@@ -1,6 +1,8 @@
 #include "Shaders/Common.hlsl"
 #include "Shaders/MaterialCommon.hlsl"
 #include "Shaders/GBuffer.hlsl"
+#include "Shaders/QuadCommon.hlsl"
+#include "Shaders/EnvironmentCube.hlsl"
 
 struct SkyData
 {
@@ -12,6 +14,17 @@ struct SkyData
 
 ConstantBuffer<SkyData> data;
 TextureCube SkyBoxTex;
+
+
+SHADER_PROGRAM(CaptureSkyBox,
+    SHADER_VS(VS_Quad),
+    SHADER_PS(PS_CaptureSkyBox)
+)
+
+float4 PS_CaptureSkyBox(Quad_VS2PS input) : SV_Target0
+{
+    return SkyBoxTex.SampleLevel(SamplerLinearClamp, CubeFaceDirection(captureFace.Face.x, input.TexCoord), 0);
+}
 
 struct SkyInput
 {

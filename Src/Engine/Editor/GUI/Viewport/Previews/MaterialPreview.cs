@@ -5,9 +5,9 @@ namespace SE.Editor.GUI
     /// <summary>Uses the existing model viewport for Surface materials and Render2D for GUI materials.</summary>
     public sealed class MaterialPreview : ModelPreview
     {
-        private Material m_Material;
+        private MaterialBase m_Material;
 
-        public Material Material
+        public MaterialBase Material
         {
             get => m_Material;
             set
@@ -36,7 +36,7 @@ namespace SE.Editor.GUI
             PreviewModel.IsActive = false;
         }
 
-        public bool CanPreview(Material material)
+        public bool CanPreview(MaterialBase material)
         {
             if (material == null || !material.IsLoaded() || !material.IsReady())
             {
@@ -45,6 +45,12 @@ namespace SE.Editor.GUI
             for (int i = 0; i < material.GetParametersCount(); i++)
             {
                 MaterialParameter parameter = material.GetParameter(i);
+                MaterialBase owner = material;
+                while (owner is MaterialInstance instance && parameter != null && !parameter.IsOverride)
+                {
+                    owner = instance.GetBaseMaterial();
+                    parameter = owner != null && owner.IsLoaded() ? owner.GetParameter(parameter.ParameterID) : null;
+                }
                 if (parameter != null && parameter.AssetValue is TextureBase texture && (!texture.IsLoaded() || texture.GetResidentMipLevels() == 0))
                 {
                     return false;

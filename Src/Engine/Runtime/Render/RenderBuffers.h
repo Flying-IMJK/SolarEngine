@@ -98,6 +98,33 @@ namespace SE
         List<CustomBuffer*, HeapAllocation> CustomBuffers;
 
         // Per-render-task atmosphere LUTs and base cache; not redirected by LinkedCustomBuffers.
+        struct SkyLightEnvironment
+        {
+            UID LightID = UID::Empty;
+            UID SkyID = UID::Empty;
+            UID ImageID = UID::Empty;
+            uint64 EnableOrder = 0;
+            uint64 ImageRevision = 0;
+            uint64 ShaderVersion = 0;
+            int32 ResidentMips = 0;
+            bool Realtime = false;
+            Float3 Color = Float3::Zero;
+            Float3 CapturePosition = Float3::Zero;
+            bool LowerHemisphereIsSolidColor = true;
+            Float3 LowerHemisphereColor = Float3::Zero;
+            GPUTexture* Capture = nullptr;
+            GPUTexture* Source = nullptr;
+            GPUTexture* Diffuse[2] = {};
+            GPUTexture* Specular[2] = {};
+            int32 Published = -1;
+            int32 NextFace = 0;
+            int32 NextMip = 0;
+        } SkyLight;
+
+        GPUTexture* CaptureSkyViewLut = nullptr;
+        SkyAtmosphereParameters CaptureAtmosphere;
+        SkyAtmosphereViewParameters CaptureSkyView;
+
         GPUTexture* SkyAtmosphereTransmittanceLut = nullptr;
         GPUTexture* SkyAtmosphereMultiScatteringLut = nullptr;
         SkyAtmosphereParameters SkyAtmosphereCachedParameters = {};
@@ -109,6 +136,7 @@ namespace SE
         // Two RGBA32F texels: distant sky luminance and ground-transmitted sun illuminance.
         GPUTexture* SkyAtmosphereDistantSkyLightLut = nullptr;
         // Reset per rendering; means queued GPU writes, not GPU completion.
+        bool SkyAtmosphereCaptureBaseReady = false;
         bool SkyAtmosphereHeightFogSubmitted = false;
         SkyAtmosphereViewParameters SkyAtmosphereView = {};
         bool SkyAtmosphereLutsSubmitted = false;

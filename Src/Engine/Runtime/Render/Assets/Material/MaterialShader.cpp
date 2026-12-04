@@ -51,10 +51,7 @@ namespace SE
     MaterialShader::~MaterialShader()
     {
         Unload();
-        if (m_NativeShader)
-        {
-            DeleteObjectSafe(m_Shader);
-        }
+        DeleteObjectSafe(m_Shader);
     }
 
     MaterialShader* MaterialShader::Create(const StringView& name, MemoryReadStream& shaderCacheStream, const MaterialInfo& info)
@@ -86,39 +83,8 @@ namespace SE
         }
 
         material->m_IsLoaded = true;
-        material->m_Shader       = shader;
-        material->m_Info         = info;
-        material->m_NativeShader = true;
-
-        return material;
-    }
-
-    MaterialShader* MaterialShader::Create(GPUShader* pShader, const MaterialInfo& info)
-    {
-        if (!pShader)
-        {
-            return nullptr;
-        }
-
-        MaterialShader* material = Create(info);
-
-        if (material == nullptr)
-        {
-            return nullptr;
-        }
-
-        const String required = info.Domain == MaterialDomain::GUI ? SE_TEXT("GUI") : info.BlendMode == MaterialBlendMode::Opaque ? SE_TEXT("GBuffer") : SE_TEXT("Forward");
-        if (!pShader->HasProgram(required) || (info.Domain == MaterialDomain::Surface && (!pShader->HasProgram(required + SE_TEXT("Instanced")) || !pShader->HasProgram(SE_TEXT("Depth")) || !pShader->HasProgram(SE_TEXT("DepthInstanced")))))
-        {
-            Delete(material);
-            LOG_ERROR("Render", "ShaderArtifact material is missing required Programs.");
-            return nullptr;
-        }
-
-        material->m_IsLoaded     = true;
-        material->m_Shader       = pShader;
-        material->m_Info         = info;
-        material->m_NativeShader = false;
+        material->m_Shader   = shader;
+        material->m_Info     = info;
 
         return material;
     }
@@ -162,7 +128,7 @@ namespace SE
         }
         m_Programs.Clear();
 
-        if (m_NativeShader && m_Shader)
+        if (m_Shader)
         {
             m_Shader->ReleaseGPU();
         }
@@ -233,10 +199,10 @@ namespace SE
 
         if (!selected)
         {
-            List<String> defines;
+            ShaderVariants defines;
             if (params.UseInstancing)
             {
-                defines.Add(SE_TEXT("USE_INSTANCING"));
+                defines.Add(ShaderVariant(SE_TEXT("INSTANCING"), SE_TEXT("USE_INSTANCING")));
             }
 
             ProgramState state;

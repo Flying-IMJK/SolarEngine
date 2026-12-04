@@ -3,6 +3,7 @@
 
 #include <Runtime/Resource/Importers/CreateMaterial.h>
 #include <Runtime/Resource/Importers/ImportFont.h>
+#include <Runtime/Resource/Importers/ImportMaterial.h>
 #include <Runtime/Resource/Importers/ImportModel.h>
 #include <Runtime/Resource/Importers/ImportShader.h>
 #include <Runtime/Resource/Importers/ImportTexture.h>
@@ -98,6 +99,8 @@ namespace SE
                 // Shaders
                 {SE_TEXT("shader"), ASSET_FILES_EXTENSION, ImportShader::Import},
                 {SE_TEXT("slang"), ASSET_FILES_EXTENSION, ImportShader::Import},
+                // Materials
+                {SE_TEXT("material"), ASSET_FILES_EXTENSION, ImportMaterial::Import},
                 /*
                 // Audio
                 { SE_TEXT("wav"), ASSET_FILES_EXTENSION, ImportAudio::ImportWav },
@@ -154,7 +157,7 @@ namespace SE
 
                     // Materials
                     { AssetsImporting::CreateMaterialTag, CreateMaterial::Create },
-                    // { AssetsImporting::CreateMaterialInstanceTag, CreateMaterialInstance::Create },
+                    { AssetsImporting::CreateMaterialInstanceTag, CreateMaterial::CreateInstance },
                 /*
                     // Models
                     { AssetsImportingSystem::CreateModelTag, ImportModel::Create },
@@ -407,6 +410,11 @@ namespace SE
             return false;
         }
         return Create(tag, outputPath, (void*)&options);
+    }
+
+    bool AssetsImporting::CreateMaterialInstance(const String& outputPath, const UID& parentMaterialID)
+    {
+        return Create(CreateMaterialInstanceTag, outputPath, (void*)&parentMaterialID);
     }
 
     bool AssetsImporting::Import(const StringView& inputPath, const StringView& outputPath, UID& assetId, void* arg)

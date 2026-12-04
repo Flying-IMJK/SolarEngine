@@ -23,6 +23,7 @@ namespace SE
 
     Sky::Sky(const SpawnParams& params) : RenderActor(params)
     {
+        CubeTexture.Loaded.Bind<Sky, &Sky::OnCubeLoaded>(this);
         m_DrawNoCulling = 1;
         m_DrawCategory = SceneRendering::PreRender;
     }
@@ -36,14 +37,16 @@ namespace SE
         ReleasePrograms();
     }
 
-    bool Sky::SetupProgram()
+    bool Sky::SetupProgram(bool capture)
     {
-        if (m_PsoSkyBox && m_SkyBoxProgram)
+        auto& pipeline = capture ? m_CapturePipeline : m_PsoSkyBox;
+        auto& instance = capture ? m_CaptureProgram : m_SkyBoxProgram;
+        if (pipeline && instance)
         {
             return true;
         }
         GPUShaderProgram* program = nullptr;
-        if (!m_Shader || !m_Shader->SelectProgram(SE_TEXT("SkyBox"), {}, program))
+        if (!m_Shader || !m_Shader->SelectProgram(capture ? SE_TEXT("CaptureSkyBox") : SE_TEXT("SkyBox"), {}, program))
         {
             return false;
         }
@@ -52,17 +55,21 @@ namespace SE
         description.DepthWriteEnable = false;
         description.DepthClipEnable  = false;
         description.DepthFunc        = ComparisonFunc::LessEqual;
-        m_PsoSkyBox                     = GPUDevice::instance->CreatePipelineState();
-        if (!m_PsoSkyBox || !m_PsoSkyBox->Init(description, program))
+        if (capture)
         {
-            DeleteObjectSafe(m_PsoSkyBox);
+            description = GPUPipelineState::Description::DefaultFullscreenTriangle;
+        }
+        pipeline = GPUDevice::instance->CreatePipelineState();
+        if (!pipeline || !pipeline->Init(description, program))
+        {
+            DeleteObjectSafe(pipeline);
             return false;
         }
-        m_SkyBoxProgram = New<ShaderProgramInstance>();
-        if (!m_SkyBoxProgram->Initialize(program))
+        instance = New<ShaderProgramInstance>();
+        if (!instance->Initialize(program))
         {
-            DeleteObjectSafe(m_SkyBoxProgram);
-            DeleteObjectSafe(m_PsoSkyBox);
+            DeleteObjectSafe(instance);
+            DeleteObjectSafe(pipeline);
             return false;
         }
         return true;
@@ -72,22 +79,41 @@ namespace SE
     {
         DeleteObjectSafe(m_PsoSkyBox);
         DeleteObjectSafe(m_SkyBoxProgram);
+        DeleteObjectSafe(m_CapturePipeline);
+        DeleteObjectSafe(m_CaptureProgram);
     }
 
     void Sky::RenderDraw(RenderContext& renderContext)
     {
         // A Sky actor selects exactly one rendering path for this view.
+        renderContext.list->SkyID = UID::Empty;
+        renderContext.list->SkyImageID = UID::Empty;
+        renderContext.list->SkyImageRevision = 0;
+        renderContext.list->SkyResidentMips = 0;
         renderContext.list->Sky = nullptr;
         renderContext.list->SkyAtmosphere = nullptr;
         if (RenderSkyType == SkyType::Physical)
         {
             renderContext.list->SkyAtmosphere = this;
+            renderContext.list->SkyID = GetID();
             return;
         }
         if (HasContentLoaded() && SetupProgram())
         {
             renderContext.list->Sky = this;
+            if (CubeTexture->GetResidentMipLevels() > 0)
+            {
+                renderContext.list->SkyID = GetID();
+                renderContext.list->SkyImageID = CubeTexture.GetID();
+                renderContext.list->SkyImageRevision = m_CubeRevision;
+                renderContext.list->SkyResidentMips = CubeTexture->GetResidentMipLevels();
+            }
         }
+    }
+
+    void Sky::RenderDraw(RenderContextBatch& batch)
+    {
+        RenderDraw(batch.GetMainContext());
     }
 
     void Sky::Serialize(SerializeContext& context)
@@ -217,6 +243,18 @@ namespace SE
         instance->SetTexture(SE_TEXT("SkyBoxTex"), texture->View());
         context->SetState(pipeline);
         return instance;
+    }
+
+    bool Sky::CaptureFace(RenderContext& context, int32 face)
+    {
+        if (!CubeTexture || CubeTexture->GetResidentMipLevels() == 0 || !SetupProgram(true))
+            return false;
+        const uint32 faceData[4] = {static_cast<uint32>(face), 0, 0, 0};
+        m_CaptureProgram->SetConstantBuffer(SE_TEXT("captureFace"), faceData, sizeof(faceData));
+        m_CaptureProgram->SetTexture(SE_TEXT("SkyBoxTex"), CubeTexture->GetTexture()->View());
+        context.gpuContext->SetState(m_CapturePipeline);
+        context.gpuContext->DrawFullscreenTriangle(m_CaptureProgram);
+        return true;
     }
 
     void Sky::ApplySkyAtmosphere(SkyAtmosphereData& data)

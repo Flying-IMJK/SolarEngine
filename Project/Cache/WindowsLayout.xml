@@ -1,13 +1,13 @@
 <DockPanelLayout Version="4">
     <MainWindow>
-        <Bounds X="1920" Y="-160" Width="2560" Height="1400" IsMaximized="True" IsMinimized="False" />
+        <Bounds X="2132" Y="188" Width="1400" Height="963" IsMaximized="False" IsMinimized="False" />
     </MainWindow>
     <MasterPanel SelectedTab="0">
         <Window Typename="::EditSceneWindow" />
         <Panel DockState="10" SplitterValue="0.24000001" SelectedTab="0">
             <Window Typename="::PropertiesWindow" />
         </Panel>
-        <Panel DockState="9" SplitterValue="0.34568834" SelectedTab="0">
+        <Panel DockState="9" SplitterValue="0.38079095" SelectedTab="0">
             <Window Typename="::ContentWindow" />
             <Window Typename="::LogWindow" />
         </Panel>

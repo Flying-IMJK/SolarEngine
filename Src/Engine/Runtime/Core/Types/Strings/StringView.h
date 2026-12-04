@@ -695,7 +695,7 @@ namespace SE
 
 	inline uint32 GetHash(const StringView& key)
 	{
-		return StringUtils::GetHashCode(key.Get(), key.Length());
+		return ::SE::GetHash(key.Get(), key.Length());
 	}
 
 	bool SE_API_RUNTIME operator==(const String& a, const StringView& b);
@@ -704,7 +704,7 @@ namespace SE
 
 	inline uint32 GetHash(const StringAnsiView& key)
 	{
-		return StringUtils::GetHashCode(key.Get(), key.Length());
+		return ::SE::GetHash(key.Get(), key.Length());
 	}
 
 	bool SE_API_RUNTIME operator==(const StringAnsi& a, const StringAnsiView& b);

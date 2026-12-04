@@ -6,72 +6,14 @@ using SE.GUI;
 namespace SE.Editor
 {
     /// <summary>
-    /// Edits a Shader-referenced material through the native resource API.
+    /// Edits material and instance parameters through the native resource API.
     /// </summary>
-    public sealed class MaterialWindow : AssetEditorWindowBase<Material>
+    public sealed class MaterialWindow : AssetEditorWindowBase<MaterialBase>
     {
         private sealed class PropertiesProxy
         {
             [HideInEditor]
             public MaterialWindow Window;
-
-            public MaterialBlendMode BlendMode
-            {
-                get => Window.Asset.Info().BlendMode;
-                set
-                {
-                    MaterialInfo info = Window.Asset.Info();
-                    info.BlendMode = value;
-                    Window.ApplyInfo(info);
-                }
-            }
-
-            public MaterialShadingModel ShadingModel
-            {
-                get => Window.Asset.Info().ShadingModel;
-                set
-                {
-                    MaterialInfo info = Window.Asset.Info();
-                    info.ShadingModel = value;
-                    Window.ApplyInfo(info);
-                }
-            }
-
-            public CullMode CullMode
-            {
-                get => Window.Asset.Info().CullMode;
-                set
-                {
-                    MaterialInfo info = Window.Asset.Info();
-                    info.CullMode = value;
-                    Window.ApplyInfo(info);
-                }
-            }
-
-            public bool Wireframe
-            {
-                get => (Window.Asset.Info().FeaturesFlags & MaterialFeatures.Wireframe) != 0;
-                set => SetFeature(MaterialFeatures.Wireframe, value);
-            }
-
-            public bool DisableDepthTest
-            {
-                get => (Window.Asset.Info().FeaturesFlags & MaterialFeatures.DisableDepthTest) != 0;
-                set => SetFeature(MaterialFeatures.DisableDepthTest, value);
-            }
-
-            public bool DisableDepthWrite
-            {
-                get => (Window.Asset.Info().FeaturesFlags & MaterialFeatures.DisableDepthWrite) != 0;
-                set => SetFeature(MaterialFeatures.DisableDepthWrite, value);
-            }
-
-            private void SetFeature(MaterialFeatures flag, bool value)
-            {
-                MaterialInfo info = Window.Asset.Info();
-                info.FeaturesFlags = value ? info.FeaturesFlags | flag : info.FeaturesFlags & ~flag;
-                Window.ApplyInfo(info);
-            }
         }
 
         /// <summary>
@@ -86,15 +28,22 @@ namespace SE.Editor
             {
                 m_Window = window;
                 m_Id = id;
-                MaterialParameter parameter = window.Asset.GetParameter(id);
-                Add(parameter != null ? parameter.Value : null);
+                Add(null);
+                Refresh(null);
             }
 
             public override void Refresh(ValueContainer instanceValues)
             {
                 if (m_Window.CanEditMaterial)
                 {
-                    MaterialParameter parameter = m_Window.Asset.GetParameter(m_Id);
+                    MaterialBase material = m_Window.Asset;
+                    MaterialParameter parameter = material.GetParameter(m_Id);
+                    // The instance stores a snapshot; display the effective parent value while inheritance is enabled.
+                    while (material is MaterialInstance instance && parameter != null && !parameter.IsOverride)
+                    {
+                        material = instance.GetBaseMaterial();
+                        parameter = material != null && material.IsLoaded() ? material.GetParameter(m_Id) : null;
+                    }
                     this[0] = parameter != null ? parameter.Value : null;
                 }
             }
@@ -111,9 +60,29 @@ namespace SE.Editor
                 }
                 else
                 {
-                    m_Window.m_Error = "Cannot edit this parameter. Its type or Shader declaration may have changed.";
+                    m_Window.m_Error = "Cannot edit this parameter. Its type or material declaration may have changed.";
                     Refresh(instanceValues);
                 }
+            }
+
+            public bool SetOverride(bool enabled)
+            {
+                MaterialParameter parameter = m_Window.CanEditMaterial ? m_Window.Asset.GetParameter(m_Id) : null;
+                if (parameter == null)
+                {
+                    return false;
+                }
+                Refresh(null);
+                if (enabled && !parameter.IsOverride && parameter.TrySetValue(this[0]) != MaterialParameterSetResult.Success)
+                {
+                    m_Window.m_Error = "Cannot copy the inherited parameter value.";
+                    return false;
+                }
+                parameter.IsOverride = enabled;
+                m_Window.m_Error = null;
+                m_Window.MarkAsEdited();
+                Refresh(null);
+                return true;
             }
 
             public override void Set(ValueContainer instanceValues, ValueContainer values) => Set(instanceValues, values[0]);
@@ -122,10 +91,9 @@ namespace SE.Editor
 
         private sealed class PropertiesEditor : GenericEditor
         {
-            private AssetPicker m_Shader;
-            private ComboBox m_Domain;
-            private bool m_Refreshing;
             private MaterialWindow m_Window;
+            private readonly Dictionary<Guid, CheckablePropertyNameLabel> m_Overrides = new();
+            private bool m_Refreshing;
 
             public override void Initialize(LayoutElementsContainer layout)
             {
@@ -134,32 +102,15 @@ namespace SE.Editor
                 {
                     return;
                 }
-                layout.Label("Shader");
-                m_Shader = layout.Custom<AssetPicker>().CustomControl;
-                m_Shader.Validator.AssetType = typeof(Shader);
-                m_Shader.SelectedItemChanged += OnShaderChanged;
-
-                layout.Header("Render Settings");
-                layout.Label("Domain");
-                m_Domain = layout.Custom<ComboBox>().CustomControl;
-                m_Domain.Height = ComboBox.DefaultHeight;
-                foreach (string enumName in typeof(MaterialDomain).GetEnumNames())
+                m_Overrides.Clear();
+                if (m_Window.Asset is MaterialInstance instance)
                 {
-                    if (enumName == "MAX")
-                    {
-                        continue;
-                    }
-                    m_Domain.Items.Add(enumName);
+                    AssetPicker parent = layout.AddPropertyItem("Parent Material").Custom<AssetPicker>().CustomControl;
+                    parent.CanEdit = false;
+                    parent.Validator.AssetType = typeof(MaterialBase);
+                    parent.Validator.UseAssetID = true;
+                    parent.Validator.SelectedID = instance.GetBaseMaterial()?.ID ?? Guid.Empty;
                 }
-                m_Domain.SelectedIndexChanged += OnDomainChanged;
-
-                layout.Property("Blend Mode", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.BlendMode)), Values));
-                layout.Property("Shading Model", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.ShadingModel)), Values));
-                layout.Property("Cull Mode", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.CullMode)), Values));
-                layout.Property("Disable Depth Test", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.DisableDepthTest)), Values));
-                layout.Property("Disable Depth Write", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.DisableDepthWrite)), Values));
-                layout.Property("Wireframe", new ValueContainer(typeof(PropertiesProxy).GetProperty(nameof(PropertiesProxy.Wireframe)), Values));
-
                 layout.Header("Parameters");
                 foreach ((Guid id, string name, MaterialParameterType type, bool isPublic) in m_Window.m_Parameters)
                 {
@@ -185,7 +136,38 @@ namespace SE.Editor
                     };
                     if (valueType != null)
                     {
-                        layout.Property(name, new ParameterValues(m_Window, id, valueType));
+                        ParameterValues values = new ParameterValues(m_Window, id, valueType);
+                        if (m_Window.Asset is MaterialInstance)
+                        {
+                            CheckablePropertyNameLabel label = new CheckablePropertyNameLabel(name);
+                            label.CheckBox.Checked = m_Window.Asset.GetParameter(id).IsOverride;
+                            layout.AddPropertyItem(label).Property(name, values);
+                            label.CheckChanged += changed =>
+                            {
+                                if (m_Refreshing)
+                                {
+                                    return;
+                                }
+                                if (!values.SetOverride(changed.CheckBox.Checked))
+                                {
+                                    m_Refreshing = true;
+                                    try
+                                    {
+                                        changed.CheckBox.Checked = m_Window.Asset.GetParameter(id)?.IsOverride ?? false;
+                                    }
+                                    finally
+                                    {
+                                        m_Refreshing = false;
+                                    }
+                                }
+                            };
+                            m_Overrides.Add(id, label);
+                            label.UpdateStyle();
+                        }
+                        else
+                        {
+                            layout.Property(name, values);
+                        }
                     }
                     else
                     {
@@ -194,32 +176,26 @@ namespace SE.Editor
                 }
             }
 
-            private void OnShaderChanged()
+            public override void Refresh()
             {
-                if (m_Refreshing || !m_Window.CanEditMaterial)
+                base.Refresh();
+                if (m_Window == null || !m_Window.CanEditMaterial)
                 {
                     return;
                 }
-                Shader shader = m_Shader.Validator.SelectedAsset as Shader;
-                if (shader == null || !m_Window.Asset.SetShaderReference(shader))
+                m_Refreshing = true;
+                try
                 {
-                    m_Window.m_Error = "Cannot use this Shader. See the output log for its required Programs.";
-                    return;
+                    foreach (KeyValuePair<Guid, CheckablePropertyNameLabel> entry in m_Overrides)
+                    {
+                        entry.Value.CheckBox.Checked = m_Window.Asset.GetParameter(entry.Key)?.IsOverride ?? false;
+                        entry.Value.UpdateStyle();
+                    }
                 }
-                m_Window.m_Error = null;
-                m_Window.m_RefreshProperties = true;
-                m_Window.MarkAsEdited();
-            }
-
-            private void OnDomainChanged(ComboBox combo)
-            {
-                if (m_Refreshing || !m_Window.CanEditMaterial || combo.SelectedIndex < 0)
+                finally
                 {
-                    return;
+                    m_Refreshing = false;
                 }
-                MaterialInfo info = m_Window.Asset.Info();
-                info.Domain = Enum.Parse<MaterialDomain>(combo.SelectedIndex.ToString());
-                m_Window.ApplyInfo(info);
             }
 
             internal override void RefreshInternal()
@@ -230,25 +206,6 @@ namespace SE.Editor
                     base.RefreshInternal();
                 }
             }
-
-            public override void Refresh()
-            {
-                base.Refresh();
-                if (m_Shader == null || !m_Window.CanEditMaterial)
-                {
-                    return;
-                }
-                m_Refreshing = true;
-                try
-                {
-                    m_Shader.Validator.SelectedAsset = m_Window.Asset.GetShaderReference();
-                    m_Domain.SelectedIndex = (int)m_Window.Asset.Info().Domain;
-                }
-                finally
-                {
-                    m_Refreshing = false;
-                }
-            }
         }
 
         private readonly List<(Guid Id, string Name, MaterialParameterType Type, bool IsPublic)> m_Parameters = new();
@@ -256,17 +213,34 @@ namespace SE.Editor
         private readonly PropertiesProxy m_Properties;
         private readonly MaterialPreview m_Preview;
         private readonly Label m_Status;
+        private readonly Label m_Source;
         private readonly ToolStripButton m_Save;
+        private readonly ToolStripButton m_Reimport;
         private bool m_WasReady;
-        private bool m_RefreshProperties;
         private string m_Error;
 
-        private bool CanEditMaterial => m_Asset != null && m_Asset.IsLoaded() && m_Asset.IsReady() && !m_Asset.IsGraphShader() && !m_IsImporting && !m_IsWaitingForLoaded;
+        private bool CanEditMaterial => m_Asset != null && m_Asset.IsLoaded() && m_Asset.IsReady() &&
+            (m_Asset is MaterialInstance || !m_Asset.IsGraphShader()) && !m_IsImporting && !m_IsWaitingForLoaded;
 
         public MaterialWindow(Editor editor, AssetItem item) : base(editor, item)
         {
             m_Save = m_Toolstrip.AddButton("Save", Save);
             m_Save.Enabled = false;
+            m_Reimport = m_Toolstrip.AddButton("Reimport", () =>
+            {
+                if (IsEdited)
+                {
+                    Save();
+                    if (IsEdited)
+                    {
+                        return;
+                    }
+                }
+                if (m_Asset is Material && m_Item is BinaryAssetItem binary)
+                {
+                    Editor.Importing.Reimport(binary, skipSettingsDialog: false);
+                }
+            });
             SplitPanel split = new SplitPanel(Orientation.Horizontal, ScrollBars.None, ScrollBars.None)
             {
                 AnchorPreset = AnchorPresets.StretchAll,
@@ -288,27 +262,23 @@ namespace SE.Editor
                 HorizontalAlignment = TextAlignment.Near,
                 Parent = split.Panel2,
             };
+            m_Source = new Label
+            {
+                AnchorPreset = AnchorPresets.HorizontalStretchTop,
+                Offsets = new Margin(4, 4, 56, 48),
+                Wrapping = TextWrapping.WrapWords,
+                HorizontalAlignment = TextAlignment.Near,
+                Parent = split.Panel2,
+            };
             Panel properties = new Panel(ScrollBars.Vertical)
             {
                 AnchorPreset = AnchorPresets.StretchAll,
-                Offsets = new Margin(0, 0, 60, 0),
+                Offsets = new Margin(0, 0, 108, 0),
                 Parent = split.Panel2,
             };
             m_Properties = new PropertiesProxy { Window = this };
             m_Presenter = new CustomEditorPresenter { OverrideEditor = new PropertiesEditor() };
             m_Presenter.Panel.Parent = properties;
-        }
-
-        private void ApplyInfo(MaterialInfo info)
-        {
-            if (!CanEditMaterial || !m_Asset.SetInfo(info))
-            {
-                m_Error = "Cannot apply these settings. The Shader must provide the Programs required by this material.";
-                return;
-            }
-            m_Error = null;
-            m_RefreshProperties = true;
-            MarkAsEdited();
         }
 
         public override void OnUpdate()
@@ -331,9 +301,8 @@ namespace SE.Editor
                         }
                     }
                 }
-                if (!m_WasReady || changed || m_RefreshProperties)
+                if (!m_WasReady || changed)
                 {
-                    m_RefreshProperties = false;
                     m_Parameters.Clear();
                     for (int i = 0; i < m_Asset.GetParametersCount(); i++)
                     {
@@ -353,8 +322,17 @@ namespace SE.Editor
             }
             m_Preview.Material = ready ? m_Asset : null;
             m_WasReady = ready;
+            bool isInstance = m_Asset is MaterialInstance;
+            string sourcePath = isInstance ? null : m_Asset?.GetImportPath();
+            m_Source.Text = isInstance ? "Unchecked parameters inherit from the parent Material." :
+                "Source: " + (string.IsNullOrEmpty(sourcePath) ? "Unavailable" : sourcePath);
+            m_Source.TooltipText = sourcePath ?? string.Empty;
+            m_Reimport.Visible = !isInstance;
+            m_Reimport.Enabled = !isInstance && !m_IsImporting && !string.IsNullOrEmpty(sourcePath);
             m_Status.Text = m_Error ?? (m_Asset == null ? "Loading material..." : m_Asset.LastLoadFailed() ? "Material load failed. See the output log." :
-                m_Asset.IsLoaded() && m_Asset.IsGraphShader() ? "Only Shader-referenced materials can be edited here." : ready ? "Shader-referenced material" : "Loading material or its Shader...");
+                m_Asset is MaterialInstance orphan && orphan.IsLoaded() && orphan.GetBaseMaterial() == null ? "The parent Material is unavailable." :
+                m_Asset is Material && m_Asset.IsLoaded() && m_Asset.IsGraphShader() ? "Only file materials can be edited here." :
+                ready ? isInstance ? "Material Instance" : "Material" : "Loading material...");
         }
 
         public override void Save()
@@ -363,7 +341,13 @@ namespace SE.Editor
             {
                 return;
             }
-            if (m_Asset.Save())
+            bool saved = m_Asset switch
+            {
+                Material material => material.Save(),
+                MaterialInstance instance => instance.Save(string.Empty),
+                _ => false,
+            };
+            if (saved)
             {
                 ClearEditedFlag();
                 m_Error = null;

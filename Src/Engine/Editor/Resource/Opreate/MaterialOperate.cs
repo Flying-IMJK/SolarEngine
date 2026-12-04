@@ -10,7 +10,9 @@ namespace SE.Editor
 
         public override string Name => "Material";
         public override string FileExtension => "sge";
+        public override bool HasCustomCreate => true;
         public override Type AssetTypeId => typeof(Material);
+        public override bool IsProxyFor(Type typeId) => typeId == typeof(Material) || typeId == typeof(MaterialInstance);
         public override Color AccentColor => Color.FromRGB(0xDDAA33);
         public override bool CanCreate(ContentFolder targetLocation) => targetLocation.CanHaveAssets;
 
@@ -21,7 +23,14 @@ namespace SE.Editor
 
         public override void Create(string outputPath, object argument = null)
         {
-            new MaterialCreateDialog(outputPath).Show(Editor.Instance.MainWindow);
+            if (argument is Guid parentMaterialID)
+            {
+                new MaterialInstanceCreateDialog(outputPath, parentMaterialID).Show(Editor.Instance.MainWindow);
+            }
+            else
+            {
+                new MaterialCreateDialog(outputPath).Show(Editor.Instance.MainWindow);
+            }
         }
 
         public override void Open(ContentItem item)
@@ -60,11 +69,11 @@ namespace SE.Editor
             }
         }
 
-        public override bool CanDrawThumbnail(ThumbnailRequest request) => m_Preview.CanPreview((Material)request.asset);
+        public override bool CanDrawThumbnail(ThumbnailRequest request) => m_Preview.CanPreview((MaterialBase)request.asset);
 
         public override void OnThumbnailDrawBegin(ThumbnailRequest request, ContainerControl guiRoot, GPUContext context)
         {
-            m_Preview.Material = (Material)request.asset;
+            m_Preview.Material = (MaterialBase)request.asset;
             m_Preview.Parent = guiRoot;
             if (m_Preview.Material.Info().Domain == MaterialDomain.Surface)
             {

@@ -130,7 +130,7 @@ namespace SE
         Description debugDesc;
         // #endif
         // #if USE_EDITOR
-        int32 complexity;
+        int32 complexity = 0;
         // #endif
 
     public:

@@ -2104,7 +2104,7 @@ namespace SE
 
     inline uint32 GetHash(const String& key)
     {
-        return StringUtils::GetHashCode(key.Get());
+        return ::SE::GetHash(key.Get(), key.Length());
     }
 
 
@@ -2519,7 +2519,7 @@ namespace SE
 
     inline uint32 GetHash(const StringAnsi& key)
     {
-        return StringUtils::GetHashCode(key.Get());
+        return ::SE::GetHash(key.Get(), key.Length());
     }
 
 
@@ -2794,7 +2794,7 @@ namespace SE
 
     inline uint32 GetHash(const StringBuilder &key)
     {
-        return StringUtils::GetHashCode(key.GetCharArray().Get(), key.Length());
+        return ::SE::GetHash(key.GetCharArray().Get(), key.Length());
     }
 }
 

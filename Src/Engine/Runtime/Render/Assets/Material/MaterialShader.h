@@ -12,8 +12,7 @@ namespace SE
     class GPUShader;
     class GPUShaderProgram;
 
-    /// Owns render-thread Program instances and pipelines, and either owns or borrows the GPUShader.
-    /// A borrowed shader's owner must release this material before unloading its immutable Programs.
+    /// Owns its GPUShader, render-thread Program instances, and pipelines.
     class MaterialShader : public IMaterial
     {
     protected:
@@ -35,7 +34,6 @@ namespace SE
         virtual void Unload();
 
         static MaterialShader* Create(const StringView& name, MemoryReadStream& shaderCacheStream, const MaterialInfo& info);
-        static MaterialShader* Create(GPUShader* pShader, const MaterialInfo& info);
         static MaterialShader* CreateDummy(MemoryReadStream& shaderCacheStream, const MaterialInfo& info);
 
     private:
@@ -53,7 +51,6 @@ namespace SE
         static MaterialShader* Create(const MaterialInfo& info);
 
         bool                m_IsLoaded = false;
-        bool                m_NativeShader = false;
         GPUShader*          m_Shader   = nullptr;
         List<ProgramState>  m_Programs;
     };

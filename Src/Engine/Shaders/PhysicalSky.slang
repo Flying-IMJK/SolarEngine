@@ -41,30 +41,8 @@ float3 PhysicalSkySunDisk(float3 origin, float3 direction)
     return luminance * transmittance * coverage;
 }
 
-GBufferOutput PS_PhysicalSky(Quad_VS2PS input)
+float3 PhysicalSkyRadiance(float3 origin, float3 direction, bool orthographic, bool renderSunDisk)
 {
-    GBufferOutput output = (GBufferOutput)0;
-    output.Light = float4(0.0, 0.0, 0.0, 1.0);
-    output.RT1 = float4(1.0, 0.0, 0.0, SHADING_MODEL_UNLIT);
-
-    float4 viewPosition = mul(float4(input.TexCoord * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.5, 1.0), data.View.InvProjection);
-    if (abs(viewPosition.w) < 1.e-9)
-    {
-        return output;
-    }
-    viewPosition.xyz /= viewPosition.w;
-    float3 origin = data.View.CameraPositionKm.xyz;
-    float3 direction;
-    bool orthographic = data.View.AerialPerspective.z > 0.0;
-    if (orthographic)
-    {
-        origin += mul(float4(viewPosition.xy, 0.0, 0.0), data.View.InvView).xyz * 0.001;
-        direction = normalize(mul(float4(0.0, 0.0, 1.0, 0.0), data.View.InvView).xyz);
-    }
-    else
-    {
-        direction = normalize(mul(float4(viewPosition.xyz, 0.0), data.View.InvView).xyz);
-    }
     float height = length(origin);
     // Orthographic pixel offsets can move the origin below the minimum camera height.
     float minimumHeight = data.Atmosphere.RadiiDensity.x + AtmosphereCameraHeightOffset;
@@ -92,6 +70,45 @@ GBufferOutput PS_PhysicalSky(Quad_VS2PS input)
             luminance = result.Luminance;
         }
     }
-    output.Light.rgb = luminance + PhysicalSkySunDisk(origin, direction);
+    return renderSunDisk ? luminance + PhysicalSkySunDisk(origin, direction) : luminance;
+}
+
+#include "Shaders/EnvironmentCube.hlsl"
+SHADER_PROGRAM(CapturePhysicalSky,
+    SHADER_VS(VS_Quad),
+    SHADER_PS(PS_CapturePhysicalSky)
+)
+
+float4 PS_CapturePhysicalSky(Quad_VS2PS input) : SV_Target0
+{
+    float3 direction = CubeFaceDirection(captureFace.Face.x, input.TexCoord);
+    return float4(PhysicalSkyRadiance(data.View.CameraPositionKm.xyz, direction, false, false), 1);
+}
+
+GBufferOutput PS_PhysicalSky(Quad_VS2PS input)
+{
+    GBufferOutput output = (GBufferOutput)0;
+    output.Light = float4(0.0, 0.0, 0.0, 1.0);
+    output.RT1 = float4(1.0, 0.0, 0.0, SHADING_MODEL_UNLIT);
+
+    float4 viewPosition = mul(float4(input.TexCoord * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.5, 1.0), data.View.InvProjection);
+    if (abs(viewPosition.w) < 1.e-9)
+    {
+        return output;
+    }
+    viewPosition.xyz /= viewPosition.w;
+    float3 origin = data.View.CameraPositionKm.xyz;
+    float3 direction;
+    bool orthographic = data.View.AerialPerspective.z > 0.0;
+    if (orthographic)
+    {
+        origin += mul(float4(viewPosition.xy, 0.0, 0.0), data.View.InvView).xyz * 0.001;
+        direction = normalize(mul(float4(0.0, 0.0, 1.0, 0.0), data.View.InvView).xyz);
+    }
+    else
+    {
+        direction = normalize(mul(float4(viewPosition.xyz, 0.0), data.View.InvView).xyz);
+    }
+    output.Light.rgb = PhysicalSkyRadiance(origin, direction, orthographic, true);
     return output;
 }

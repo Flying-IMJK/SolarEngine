@@ -7,8 +7,8 @@
 #include <Runtime/Core/Thread/Threading.h>
 #include <Runtime/Graphics/Base/GPUUtils.h>
 #include <Runtime/Graphics/GPUDevice.h>
+#include <Runtime/Graphics/Shaders/GPUShader.h>
 #include <Runtime/Render/Assets/Material/MaterialShader.h>
-#include <Runtime/Resource/Assets/Materials/Shader.h>
 #include <Runtime/Resource/Assets/Materials/ShaderCacheManager.h>
 #include <Runtime/Resource/Factories/BinaryAssetFactory.h>
 #include <Runtime/ShaderCompilation/ShaderCompileTypes.h>
@@ -25,161 +25,13 @@ namespace SE
     Material::Material(const SpawnParams& params, const AssetInfo* info) : MaterialBase(params, info)
     {
         Platform::MemoryClear(&m_ShaderHeader, sizeof(m_ShaderHeader));
-        m_ShaderAsset.Unload.Bind<Material, &Material::OnShaderUnloaded>(this);
     }
 
     Material::~Material() { Unload(false); }
 
     uint32 Material::GetSerializedVersion() const { return ShaderStorage::Header::Version; }
 
-    bool Material::SetShaderReference(Shader* pShader)
-    {
-        if (IsGraphShader() || !IsLoaded() || !Threading::IsMainThread())
-        {
-            LOG_ERROR("Resource", "Shader references can only be changed on a loaded Shader material between draws on the main thread.");
-            return false;
-        }
-
-        const bool sameShader = m_ShaderAsset.Get() == pShader;
-
-        if (!LoadShader(pShader))
-        {
-            return false;
-        }
-
-        Threading::ScopeLock lock(Locker);
-        if (!sameShader)
-        {
-            Params.Dispose();
-            // Remove old Shader overrides from instances before publishing the new declarations.
-            ParamsChanged();
-        }
-        Params.SyncShaderParameters(pShader->GetMaterialParameters());
-        ParamsChanged();
-        return true;
-    }
-
-    bool Material::LoadShader(Shader* pShader)
-    {
-        if (!pShader || (!pShader->IsLoaded() && !pShader->WaitForLoaded()))
-        {
-            LOG_ERROR("Resource", "Cannot load the Shader referenced by material {0}.", ToString());
-            return false;
-        }
-
-        Threading::ScopeLock lock(Locker);
-        Threading::ScopeLock shaderLock(pShader->Locker);
-        if (!pShader->IsLoaded())
-        {
-            return false;
-        }
-
-        MemoryReadStream emptyStream(nullptr, 0);
-        MaterialShader*  material;
-        if (IsNullRenderer())
-        {
-            material = MaterialShader::CreateDummy(emptyStream, m_ShaderHeader.Material.Info);
-        }
-        else
-        {
-            material = MaterialShader::Create(pShader->GetGPUShader(), m_ShaderHeader.Material.Info);
-        }
-
-        if (!material)
-        {
-            LOG_ERROR("Resource", "Shader {0} does not satisfy the material Program contract.", pShader->ToString());
-            return false;
-        }
-
-        // Publish only after the candidate is valid. A resource reload uses the same reference.
-        if (m_ShaderAsset.Get() != pShader)
-        {
-            ReleaseShader();
-            m_ShaderAsset = pShader;
-            pShader->OnReloadingEvent.Bind<Material, &Material::OnShaderReloading>(this);
-            pShader->OnLoadedEvent.Bind<Material, &Material::OnShaderLoaded>(this);
-        }
-        else
-        {
-            Delete(m_MaterialShader);
-        }
-
-        m_MaterialShader                = material;
-        m_ShaderHeader.Material.ShaderID = pShader->GetID();
-        return true;
-    }
-
-    void Material::ReleaseShader()
-    {
-        if (Shader* shader = m_ShaderAsset.Get())
-        {
-            shader->OnReloadingEvent.Unbind<Material, &Material::OnShaderReloading>(this);
-            shader->OnLoadedEvent.Unbind<Material, &Material::OnShaderLoaded>(this);
-        }
-        Delete(m_MaterialShader);
-        m_MaterialShader = nullptr;
-    }
-
-    void Material::OnShaderReloading(Asset* pAsset)
-    {
-        Threading::ScopeLock lock(Locker);
-        if (pAsset == m_ShaderAsset.Get())
-        {
-            // Programs are owned by the resource, so release their users before Shader::Unload.
-            Delete(m_MaterialShader);
-            m_MaterialShader = nullptr;
-        }
-    }
-
-    void Material::OnShaderLoaded(Asset* pAsset)
-    {
-        Threading::ScopeLock lock(Locker);
-        if (pAsset == m_ShaderAsset.Get() && !m_MaterialShader)
-        {
-            if (LoadShader(m_ShaderAsset.Get()))
-            {
-                Params.SyncShaderParameters(m_ShaderAsset->GetMaterialParameters());
-                ParamsChanged();
-            }
-        }
-    }
-
-    void Material::OnShaderUnloaded()
-    {
-        Threading::ScopeLock lock(Locker);
-        ReleaseShader();
-    }
-
     bool Material::IsMaterialInstance() const { return false; }
-
-#if SE_EDITOR
-    bool Material::SetInfo(const MaterialInfo& info)
-    {
-        if (IsGraphShader() || !IsLoaded() || !Threading::IsMainThread() || !m_ShaderAsset || !m_ShaderAsset->IsLoaded())
-        {
-            return false;
-        }
-        if ((info.Domain != MaterialDomain::Surface && info.Domain != MaterialDomain::GUI) ||
-            info.BlendMode < MaterialBlendMode::Opaque || info.BlendMode > MaterialBlendMode::Multiply ||
-            info.CullMode < CullMode::Normal || info.CullMode > CullMode::TwoSided)
-        {
-            return false;
-        }
-
-        Threading::ScopeLock lock(Locker);
-        Threading::ScopeLock shaderLock(m_ShaderAsset->Locker);
-        MemoryReadStream emptyStream(nullptr, 0);
-        MaterialShader* candidate = IsNullRenderer() ? MaterialShader::CreateDummy(emptyStream, info) : MaterialShader::Create(m_ShaderAsset->GetGPUShader(), info);
-        if (!candidate)
-        {
-            return false;
-        }
-        Delete(m_MaterialShader);
-        m_MaterialShader = candidate;
-        m_ShaderHeader.Material.Info = info;
-        return true;
-    }
-#endif
 
     const MaterialInfo& Material::GetInfo() const
     {
@@ -290,8 +142,13 @@ namespace SE
         }
 #undef IS_GPU_NOT_READY
 
+#if SE_EDITOR
+        // A failed load may be retried without Unload().
+        UnregisterForShaderReloads(this);
+#endif
+
         // Special case for Null renderer
-        if (IsGraphShader() && IsNullRenderer())
+        if (IsNullRenderer())
         {
             // Hack loading
             MemoryReadStream shaderCacheStream(nullptr, 0);
@@ -322,7 +179,6 @@ namespace SE
 
         // Generate the current ShaderArtifact source from the authored graph when needed.
 #if SE_EDITOR
-
         const bool generateSource = IsGraphShader() && (!HasChunk(SHADER_FILE_CHUNK_SOURCE) || HasDependenciesModified());
         if (generateSource)
         {
@@ -483,49 +339,46 @@ namespace SE
         }
 #endif
 
-        // Load shader cache (it may call compilation or gather cached data)
+        // Both graph and file materials own their compiled GPUShader and use the material asset's cache.
         ShaderCacheResult shaderCache;
-        if (IsGraphShader())
+        const bool hasShader = LoadShaderCache(shaderCache);
+        RegisterForShaderReloads(this, shaderCache);
+        if (!hasShader)
         {
-            if (!LoadShaderCache(shaderCache))
-            {
-                LOG_ERROR("Resource", "Cannot load \'{0}\' shader cache.", ToString());
-                return LoadResult::Failed;
-            }
-            else
-            {
-                // Load material (load shader from cache, load params, setup pipeline stuff)
-                MemoryReadStream shaderCacheStream(shaderCache.Data.Get(), shaderCache.Data.Length());
+            LOG_ERROR("Resource", "Cannot load '{0}' shader cache.", ToString());
+            return LoadResult::Failed;
+        }
+
+        MemoryReadStream shaderCacheStream(shaderCache.Data.Get(), shaderCache.Data.Length());
 #if GPU_ENABLE_RESOURCE_NAMING
-                const StringView name(GetPath());
+        const StringView name(GetPath());
 #else
-                const StringView name;
+        const StringView name;
 #endif
-                m_MaterialShader = MaterialShader::Create(name, shaderCacheStream, m_ShaderHeader.Material.Info);
-                if (m_MaterialShader == nullptr)
-                {
-                    LOG_WARNING("Resource", "Cannot load material.");
-                    return LoadResult::Failed;
-                }
-            }
-        }
-        else
+        m_MaterialShader = MaterialShader::Create(name, shaderCacheStream, m_ShaderHeader.Material.Info);
+        if (!m_MaterialShader)
         {
-            Shader* shader = AssetContent::LoadAsync<Shader>(m_ShaderHeader.Material.ShaderID);
-            if (!LoadShader(shader))
+            LOG_WARNING("Resource", "Cannot load material.");
+            return LoadResult::Failed;
+        }
+
+        if (!IsGraphShader())
+        {
+#if SE_EDITOR
+            const bool parametersChanged = Params.SyncShaderParameters(m_MaterialShader->GetShader()->GetArtifact().MaterialParameters);
+            // Persist newly reflected parameter IDs before instances can reference them.
+            if (parametersChanged && !Save())
             {
+                LOG_ERROR("Resource", "Cannot save material parameter declarations for '{0}'.", ToString());
+                Delete(m_MaterialShader);
+                m_MaterialShader = nullptr;
                 return LoadResult::Failed;
             }
-
-            Params.SyncShaderParameters(shader->GetMaterialParameters());
+#else
+            Params.SyncShaderParameters(m_MaterialShader->GetShader()->GetArtifact().MaterialParameters);
+#endif
         }
-
         ParamsChanged();
-
-        if (IsGraphShader())
-        {
-            RegisterForShaderReloads(this, shaderCache);
-        }
 
         return LoadResult::Ok;
     }
@@ -533,17 +386,13 @@ namespace SE
     void Material::Unload(bool isReloading)
     {
         UnregisterForShaderReloads(this);
-        ReleaseShader();
-        m_ShaderAsset = nullptr;
+        Delete(m_MaterialShader);
+        m_MaterialShader = nullptr;
         Params.Dispose();
     }
 
     AssetChunksFlag Material::GetChunksToPreload() const
     {
-        if (!IsGraphShader())
-        {
-            return 0;
-        }
         AssetChunksFlag result = 0;
         const auto cachingMode = ShaderStorage::GetCachingMode();
         if (cachingMode == ShaderStorage::CachingMode::AssetInternal && !IsNullRenderer())
@@ -571,6 +420,11 @@ namespace SE
     {
         // Base
         IShaderAsset::InitCompilationRequest(request, preamble);
+        if (!IsGraphShader())
+        {
+            // File materials declare complete Programs and their own compilation definitions.
+            return;
+        }
 
         // Ensure that this call is valid (material features switches may depend on target compilation platform)
         ENGINE_ASSERT(request.Targets[0] != ShaderProfile::Unknown);
@@ -697,15 +551,6 @@ namespace SE
 
 #if SE_EDITOR
 
-    void Material::GetReferences(List<UID>& output) const
-    {
-        MaterialBase::GetReferences(output);
-        if (!IsGraphShader() && m_ShaderHeader.Material.ShaderID.IsValid())
-        {
-            output.Add(m_ShaderHeader.Material.ShaderID);
-        }
-    }
-
     bool Material::Save()
     {
         Threading::ScopeLock lock(Locker);
@@ -719,7 +564,6 @@ namespace SE
         Params.Save(&parameters);
         SetChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS, ToSpan(parameters.GetHandle(), parameters.GetPosition()));
 
-        parent->metadata.Release();
         return parent->SaveAsset(data);
     }
 

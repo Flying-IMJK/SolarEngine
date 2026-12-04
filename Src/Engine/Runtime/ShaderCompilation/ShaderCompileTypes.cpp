@@ -1,6 +1,58 @@
 #include "ShaderCompileTypes.h"
 
+#include "Runtime/Core/Types/Collections/Sorting.h"
+
 namespace SE
 {
+    void ShaderVariants::Add(const ShaderVariant& variant)
+    {
+        m_VariantList.Add(variant);
+    }
 
+    void ShaderVariants::Add(String& name, String& value)
+    {
+        m_VariantList.Add(ShaderVariant(name, value));
+    }
+
+    void ShaderVariants::Push(const ShaderVariant& variant)
+    {
+        m_VariantList.Push(variant);
+    }
+
+    void ShaderVariants::Push(String& name, String& value)
+    {
+        m_VariantList.Push(ShaderVariant(name, value));
+    }
+
+    void ShaderVariants::Pop()
+    {
+        m_VariantList.Pop();
+    }
+
+    int ShaderVariants::Count() const
+    {
+        return m_VariantList.Count();
+    }
+
+    void ShaderVariants::Clear()
+    {
+        m_VariantList.Clear();
+    }
+
+    StringID ShaderVariants::ToStringID()
+    {
+        Sorting::QuickSort(m_VariantList, [](const ShaderVariant& variant1, const ShaderVariant& variant2) {
+            return variant1.name < variant2.name;
+        });
+
+        StringBuilder builder;
+        for (ShaderVariant& v : m_VariantList)
+        {
+            builder.Append(v.name);
+            builder.Append(SE_TEXT("="));
+            builder.Append(v.value);
+        }
+
+        return StringID(builder.ToString());
+    }
 }

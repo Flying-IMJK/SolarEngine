@@ -17,15 +17,15 @@ namespace SE
 
     void MaterialInstance::OnBaseSet()
     {
-        Threading::ScopeLock lock(_baseMaterial->Locker);
-        ENGINE_ASSERT(_baseMaterial->IsLoaded());
+        Threading::ScopeLock lock(m_BaseMaterial->Locker);
+        ENGINE_ASSERT(m_BaseMaterial->IsLoaded());
 
-        _baseMaterial->AddReference();
-        _baseMaterial->OnUnloadedEvent.Bind<MaterialInstance, &MaterialInstance::OnBaseUnloaded>(this);
-        _baseMaterial->ParamsChanged.Bind<MaterialInstance, &MaterialInstance::OnBaseParamsChanged>(this);
+        m_BaseMaterial->AddReference();
+        m_BaseMaterial->OnUnloadedEvent.Bind<MaterialInstance, &MaterialInstance::OnBaseUnloaded>(this);
+        m_BaseMaterial->ParamsChanged.Bind<MaterialInstance, &MaterialInstance::OnBaseParamsChanged>(this);
 
         // Sync parameters with the base parameters to ensure all data is valid for rendering (constants offset and resource register)
-        MaterialParams& baseParams = _baseMaterial->Params;
+        MaterialParams& baseParams = m_BaseMaterial->Params;
         Params.m_VersionHash = 0;
         if (Params.Count() != baseParams.Count())
         {
@@ -57,9 +57,9 @@ namespace SE
 
     void MaterialInstance::OnBaseUnset()
     {
-        _baseMaterial->RemoveReference();
-        _baseMaterial->OnUnloadedEvent.Unbind<MaterialInstance, &MaterialInstance::OnBaseUnloaded>(this);
-        _baseMaterial->ParamsChanged.Unbind<MaterialInstance, &MaterialInstance::OnBaseParamsChanged>(this);
+        m_BaseMaterial->RemoveReference();
+        m_BaseMaterial->OnUnloadedEvent.Unbind<MaterialInstance, &MaterialInstance::OnBaseUnloaded>(this);
+        m_BaseMaterial->ParamsChanged.Unbind<MaterialInstance, &MaterialInstance::OnBaseParamsChanged>(this);
     }
 
     void MaterialInstance::OnBaseUnloaded(Asset* p)
@@ -72,7 +72,7 @@ namespace SE
         Threading::ScopeLock lock(Locker);
 
         // Skip if version has not been changed and the hash is the same
-        auto baseParams = &_baseMaterial->Params;
+        auto baseParams = &m_BaseMaterial->Params;
         if (Params.GetVersionHash() == baseParams->GetVersionHash())
             return;
 
@@ -128,9 +128,9 @@ namespace SE
         // Base
         MaterialBase::GetReferences(output);
 
-        if (_baseMaterial)
+        if (m_BaseMaterial)
         {
-            output.Add(_baseMaterial->GetID());
+            output.Add(m_BaseMaterial->GetID());
         }
     }
 
@@ -138,35 +138,35 @@ namespace SE
 
     const MaterialInfo& MaterialInstance::GetInfo() const
     {
-        if (_baseMaterial)
-            return _baseMaterial->GetInfo();
+        if (m_BaseMaterial)
+            return m_BaseMaterial->GetInfo();
 
         static MaterialInfo EmptyInfo;
         return EmptyInfo;
     }
 
-    GPUShader* MaterialInstance::GetShader() const { return _baseMaterial ? _baseMaterial->GetShader() : nullptr; }
+    GPUShader* MaterialInstance::GetShader() const { return m_BaseMaterial ? m_BaseMaterial->GetShader() : nullptr; }
 
     bool MaterialInstance::IsReady() const
     {
-        return IsLoaded() && _baseMaterial && _baseMaterial->IsReady();
+        return IsLoaded() && m_BaseMaterial && m_BaseMaterial->IsReady();
     }
 
     DrawPass MaterialInstance::GetDrawModes() const
     {
-        if (_baseMaterial)
-            return _baseMaterial->GetDrawModes();
+        if (m_BaseMaterial)
+            return m_BaseMaterial->GetDrawModes();
         return DrawPass::None;
     }
 
     bool MaterialInstance::CanUseLightmap() const
     {
-        return _baseMaterial && _baseMaterial->CanUseLightmap();
+        return m_BaseMaterial && m_BaseMaterial->CanUseLightmap();
     }
 
     bool MaterialInstance::CanUseInstancing(InstancingHandler& handler) const
     {
-        return _baseMaterial && _baseMaterial->CanUseInstancing(handler);
+        return m_BaseMaterial && m_BaseMaterial->CanUseInstancing(handler);
     }
 
     void MaterialInstance::Bind(BindParameters& params)
@@ -192,7 +192,7 @@ namespace SE
         link.Up = lastLink;
         link.Down = nullptr;
 
-        _baseMaterial->Bind(params);
+        m_BaseMaterial->Bind(params);
 
         if (lastLink)
         {
@@ -223,13 +223,13 @@ namespace SE
 
         if (baseMaterial && baseMaterial->WaitForLoaded())
         {
-            _baseMaterial = baseMaterial;
+            m_BaseMaterial = baseMaterial;
             OnBaseSet();
         }
         else
         {
             // Clear parameters if has no material loaded
-            _baseMaterial = nullptr;
+            m_BaseMaterial = nullptr;
             Params.Dispose();
             ParamsChanged();
         }
@@ -239,10 +239,10 @@ namespace SE
 
     void MaterialInstance::Unload(bool isReloading)
     {
-        if (_baseMaterial)
+        if (m_BaseMaterial)
         {
             OnBaseUnset();
-            _baseMaterial = nullptr;
+            m_BaseMaterial = nullptr;
         }
         Params.Dispose();
     }
@@ -262,7 +262,7 @@ namespace SE
 
         Threading::ScopeLock lock(Locker);
 
-        if (baseMaterial == _baseMaterial)
+        if (baseMaterial == m_BaseMaterial)
             return;
 
         // Prevent recursion
@@ -281,19 +281,19 @@ namespace SE
         Params.Dispose();
 
         // Set new value
-        if (_baseMaterial)
+        if (m_BaseMaterial)
         {
             OnBaseUnset();
         }
-        _baseMaterial = baseMaterial;
+        m_BaseMaterial = baseMaterial;
         if (baseMaterial)
         {
-            _baseMaterial = baseMaterial;
+            m_BaseMaterial = baseMaterial;
             OnBaseSet();
         }
     }
 
-    ShaderProgramInstance* MaterialInstance::GetProgram() { return IsReady() ? _baseMaterial->GetProgram() : nullptr; }
+    ShaderProgramInstance* MaterialInstance::GetProgram() { return IsReady() ? m_BaseMaterial->GetProgram() : nullptr; }
 
 #if SE_EDITOR
 
@@ -303,12 +303,12 @@ namespace SE
         if (!IsVirtual() && !WaitForLoaded())
         {
             LOG_ERROR("Render","Asset loading failed. Cannot save it.");
-            return true;
+            return false;
         }
         if (IsVirtual() && path.IsEmpty())
         {
             LOG_ERROR("Render","To save virtual asset asset you need to specify the target asset path location.");
-            return true;
+            return false;
         }
 
         Threading::ScopeLock lock(Locker);
@@ -317,7 +317,7 @@ namespace SE
         MemoryWriteStream stream(512);
         {
             // Save base material ID
-            const UID baseMaterialId = _baseMaterial ? _baseMaterial->GetID() : UID::Empty;
+            const UID baseMaterialId = m_BaseMaterial ? m_BaseMaterial->GetID() : UID::Empty;
             stream.Write(baseMaterialId);
 
             // Save parameters
@@ -334,10 +334,10 @@ namespace SE
         if (!saveResult)
         {
             LOG_ERROR("Render","Cannot save \'{0}\'", ToString());
-            return true;
+            return false;
         }
 
-        return false;
+        return true;
     }
     
 #endif

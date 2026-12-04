@@ -123,8 +123,13 @@ namespace SE
 
 	void SceneRendering::AddRender(RenderActor* render, int32& key)
 	{
+	    ENGINE_ASSERT(render != nullptr)
+
 		if (key != -1)
-			return;
+		{
+		    return;
+		}
+
 		const int32 category = render->RenderGetDrawCategory();
 		Threading::ScopeLock lock(Locker);
         auto& list = Actors[category];
@@ -143,7 +148,7 @@ namespace SE
 		e.render = render;
 		e.LayerMask = render->RenderGetLayerMask();
 		e.Bounds = render->RenderGetSphere();
-		// e.NoCulling = a->_drawNoCulling;
+		e.NoCulling = render->m_DrawNoCulling;
 		for (auto* listener : m_Listeners)
 		{
 		    listener->OnSceneRenderingAddActor(render);
@@ -152,6 +157,8 @@ namespace SE
 
 	void SceneRendering::UpdateRender(RenderActor* render, int32& key)
 	{
+	    ENGINE_ASSERT(render != nullptr)
+
 		const int32 category = render->RenderGetDrawCategory();
 		Threading::ScopeLock lock(Locker);
 		auto& list = Actors[category];
@@ -171,6 +178,8 @@ namespace SE
 
 	void SceneRendering::RemoveRender(RenderActor* render, int32& key)
 	{
+	    ENGINE_ASSERT(render != nullptr)
+
 		const int32 category = render->RenderGetDrawCategory();
 		Threading::ScopeLock lock(Locker);
 		auto& list = Actors[category];

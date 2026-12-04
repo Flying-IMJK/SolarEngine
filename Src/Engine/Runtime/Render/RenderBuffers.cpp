@@ -43,6 +43,7 @@ namespace SE
     void RenderBuffers::Prepare()
     {
         SkyAtmosphereLutsSubmitted = false;
+        SkyAtmosphereCaptureBaseReady = false;
         SkyAtmosphereHeightFogSubmitted = false;
         // Auto release temporal buffer if not used for some time
         const uint64 frameIndex = Engine::FrameCount;
@@ -226,11 +227,21 @@ LastFrame##name = 0; \
 
     void RenderBuffers::Release()
     {
+        DeleteObjectSafe(CaptureSkyViewLut);
+        DeleteObjectSafe(SkyLight.Capture);
+        DeleteObjectSafe(SkyLight.Source);
+        for (int32 i = 0; i < 2; ++i)
+        {
+            DeleteObjectSafe(SkyLight.Diffuse[i]);
+            DeleteObjectSafe(SkyLight.Specular[i]);
+        }
+        SkyLight = {};
         DeleteObjectSafe(AutoExposureHistogram);
         DeleteObjectSafe(AutoExposureHistory[0]);
         DeleteObjectSafe(AutoExposureHistory[1]);
         AutoExposureHistoryIndex        = 0;
         SkyAtmosphereLutsSubmitted = false;
+        SkyAtmosphereCaptureBaseReady = false;
         SkyAtmosphereHeightFogSubmitted = false;
         SkyAtmosphereBaseLutsSubmitted = false;
         SkyAtmosphereShaderVersion = 0;

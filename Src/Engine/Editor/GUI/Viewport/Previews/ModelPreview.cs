@@ -11,6 +11,7 @@ namespace SE.Editor.GUI
         private StaticModel m_PreviewModel;
         private DirectionalLight m_PreviewLight;
         private Sky m_PreviewSky;
+        private SkyLight m_PreviewSkyLight;
         private ExponentialHeightFog m_PreviewFog;
         private ContextMenuButton m_ScaleToFitButton;
         private bool m_ScaleToFit = true;
@@ -82,6 +83,8 @@ namespace SE.Editor.GUI
 
             m_PreviewSky = Object.New<Sky>();
             m_PreviewSky.RenderSkyType = SkyType.Physical;
+            m_PreviewSkyLight = Object.New<SkyLight>();
+            m_PreviewSkyLight.Source = SkyLightSource.RealtimeSky;
 
             m_PreviewFog = Object.New<ExponentialHeightFog>();
 
@@ -89,6 +92,7 @@ namespace SE.Editor.GUI
             m_Task.AddCustomActor(m_PreviewModel);
             m_Task.AddCustomActor(m_PreviewLight);
             m_Task.AddCustomActor(m_PreviewSky);
+            m_Task.AddCustomActor(m_PreviewSkyLight);
             m_Task.AddCustomActor(m_PreviewFog);
             m_Task.Begin += OnPreviewRenderBegin;
 
@@ -285,10 +289,12 @@ namespace SE.Editor.GUI
             Object.DestroyNow(m_PreviewModel);
             Object.DestroyNow(m_PreviewLight);
             Object.DestroyNow(m_PreviewSky);
+            Object.DestroyNow(m_PreviewSkyLight);
             Object.DestroyNow(m_PreviewFog);
             m_PreviewModel = null;
             m_PreviewLight = null;
             m_PreviewSky = null;
+            m_PreviewSkyLight = null;
             m_PreviewFog = null;
         }
     }

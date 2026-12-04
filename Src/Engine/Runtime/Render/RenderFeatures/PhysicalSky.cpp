@@ -27,9 +27,11 @@ namespace SE
         // Release objects that reference immutable programs before the asset replaces them.
         DeleteObjectSafe(m_Pipeline);
         DeleteObjectSafe(m_Program);
+        DeleteObjectSafe(m_CapturePipeline);
+        DeleteObjectSafe(m_CaptureProgram);
     }
 
-    bool PhysicalSky::SetupResources()
+    bool PhysicalSky::SetupResources(bool capture)
     {
         auto device = GPUDevice::instance;
         if (!m_Shader)
@@ -55,28 +57,30 @@ namespace SE
                 return false;
             }
         }
-        if (m_Pipeline && m_Program)
+        auto& pipeline = capture ? m_CapturePipeline : m_Pipeline;
+        auto& instance = capture ? m_CaptureProgram : m_Program;
+        if (pipeline && instance)
         {
             return true;
         }
 
         GPUShaderProgram* program = nullptr;
-        if (!m_Shader->SelectProgram(SE_TEXT("PhysicalSky"), {}, program))
+        if (!m_Shader->SelectProgram(capture ? SE_TEXT("CapturePhysicalSky") : SE_TEXT("PhysicalSky"), {}, program))
         {
             return false;
         }
         auto description = GPUPipelineState::Description::DefaultFullscreenTriangle;
-        description.DepthEnable = true;
+        description.DepthEnable = !capture;
         description.DepthWriteEnable = false;
         description.DepthFunc = ComparisonFunc::Equal;
-        m_Pipeline = device->CreatePipelineState();
-        if (!m_Pipeline || !m_Pipeline->Init(description, program))
+        pipeline = device->CreatePipelineState();
+        if (!pipeline || !pipeline->Init(description, program))
         {
-            DeleteObjectSafe(m_Pipeline);
+            DeleteObjectSafe(pipeline);
             return false;
         }
-        m_Program = New<ShaderProgramInstance>();
-        if (!m_Program->Initialize(program))
+        instance = New<ShaderProgramInstance>();
+        if (!instance->Initialize(program))
         {
             OnShaderReloading(nullptr);
             return false;
@@ -86,7 +90,7 @@ namespace SE
 
     void PhysicalSky::Render(RenderContext& renderContext)
     {
-        if (!SetupResources())
+        if (!SetupResources(false))
         {
             return;
         }
@@ -120,5 +124,26 @@ namespace SE
         m_Program->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler);
         renderContext.gpuContext->SetState(m_Pipeline);
         renderContext.gpuContext->DrawFullscreenTriangle(m_Program);
+    }
+    bool PhysicalSky::CaptureFace(RenderContext& context, int32 face)
+    {
+        if (!SetupResources(true))
+            return false;
+        auto buffers = context.buffers;
+        struct SkyData
+        {
+            SkyAtmosphereParameters Atmosphere;
+            SkyAtmosphereViewParameters View;
+        } data = {buffers->CaptureAtmosphere, buffers->CaptureSkyView};
+        const uint32 faceData[4] = {static_cast<uint32>(face), 0, 0, 0};
+        m_CaptureProgram->SetConstantBuffer(SE_TEXT("data"), &data, sizeof(data));
+        m_CaptureProgram->SetConstantBuffer(SE_TEXT("captureFace"), faceData, sizeof(faceData));
+        m_CaptureProgram->SetTexture(SE_TEXT("TransmittanceLut"), buffers->SkyAtmosphereTransmittanceLut->View());
+        m_CaptureProgram->SetTexture(SE_TEXT("MultiScatteringLut"), buffers->SkyAtmosphereMultiScatteringLut->View());
+        m_CaptureProgram->SetTexture(SE_TEXT("SkyViewLut"), buffers->CaptureSkyViewLut->View());
+        m_CaptureProgram->SetSampler(SE_TEXT("AtmosphereSampler"), m_Sampler);
+        context.gpuContext->SetState(m_CapturePipeline);
+        context.gpuContext->DrawFullscreenTriangle(m_CaptureProgram);
+        return true;
     }
 } // namespace SE

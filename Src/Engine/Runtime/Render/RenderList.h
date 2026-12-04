@@ -12,6 +12,9 @@
 
 #include "Assets/Material/IMaterial.h"
 
+#include <Runtime/Render/Assets/Texture/CubeTexture.h>
+#include <Runtime/Resource/AssetRef.h>
+
 namespace SE
 {
     class SceneRendering;
@@ -171,23 +174,15 @@ namespace SE
 
     struct RendererSkyLightData
     {
-        Float3 Position;
-        float VolumetricScatteringIntensity;
-
-        Float3 Color;
-        float Radius;
-
-        Float3 AdditiveColor;
-        float IndirectLightingIntensity;
-
-        StaticMask StaticFlags;
-        uint8 CastVolumetricShadow : 1;
-        uint8 RenderedVolumetricFog : 1;
-
-        // CubeTexture* Image;
         UID ID;
-
-        void SetupLightData(LightData* data, bool useShadow) const;
+        uint64 EnableOrder;
+        Float3 Position;
+        Float3 Color;
+        bool Realtime;
+        bool LowerHemisphereIsSolidColor;
+        Float3 LowerHemisphereColor;
+        AssetRef<CubeTexture> Image;
+        uint64 ImageRevision;
     };
 
 
@@ -388,6 +383,10 @@ namespace SE
         /// Sky/skybox renderer proxy to use (only one per frame)
         /// </summary>
         ISkyRenderer* Sky;
+        UID SkyID = UID::Empty;
+        UID SkyImageID = UID::Empty;
+        uint64 SkyImageRevision = 0;
+        int32 SkyResidentMips = 0;
 
         /// <summary>
         /// SkyAtmosphere renderer proxy to use (only one per frame)

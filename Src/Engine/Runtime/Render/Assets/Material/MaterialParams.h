@@ -401,7 +401,8 @@ namespace SE
 
         // Reconcile declarations from a validated ShaderArtifact, retaining values and IDs by path/type.
         // Defaults use Slang's packed encoding; the caller must exclusively own edits to this collection.
-        void SyncShaderParameters(const List<ShaderMaterialParameter>& declarations);
+        /// Returns true when the serialized declarations changed, including new parameter identities.
+        bool SyncShaderParameters(const List<ShaderMaterialParameter>& declarations);
 
         /// <summary>
         /// Releases the whole data.

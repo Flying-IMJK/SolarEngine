@@ -33,6 +33,8 @@ namespace SE
         /// Returns true if sky is realtime, otherwise it's static.
         /// </summary>
         virtual bool IsDynamicSky() const = 0;
+        // Draws one HDR cube face into the color target bound by the renderer.
+        virtual bool CaptureFace(RenderContext& context, int32 face) = 0;
 
         /// <summary>
         /// Apply sky material/shader state to the GPU pipeline with custom parameters set (render to GBuffer).

@@ -16,14 +16,16 @@ namespace SE
 			writer.EndArray(values.Count());
 		}
 
-		void WriteVariantGroups(JsonWriter& writer, const List<ShaderVariantGroup>& groups)
+		void WriteVariantGroups(JsonWriter& writer, const List<ShaderMacroGroup>& groups)
 		{
 			writer.StartArray();
 			for (int32 groupIndex = 0; groupIndex < groups.Count(); groupIndex++)
 			{
-				const ShaderVariantGroup& group = groups[groupIndex];
+				const ShaderMacroGroup& group = groups[groupIndex];
 				writer.StartObject();
-				writer.Key(SE_TEXT("members"));
+                writer.Key(SE_TEXT("name"));
+                writer.String(group.Name);
+                writer.Key(SE_TEXT("members"));
 				WriteStringArray(writer, group.Members);
 				writer.Key(SE_TEXT("default"));
 				if (group.DefaultMember.IsEmpty())
@@ -285,13 +287,20 @@ namespace SE
 	{
 		output.Clear();
 
-        if (artifact.Format != SE_TEXT("SLC2") || artifact.Version != 5)
+        if (artifact.Format != SE_TEXT("SLC2") || artifact.Version != 6)
         {
 			error = SE_TEXT("Invalid ShaderArtifact artifact header.");
 			return false;
 		}
 
-		Json::StringBuffer buffer;
+        for (const ShaderProgramRecord& program : artifact.Programs)
+        {
+            if (!ShaderVariantPlanner::ValidateGroups(program.VariantGroups, error))
+            {
+                return false;
+            }
+        }
+        Json::StringBuffer buffer;
         JsonWriter& writer = PrettyJsonWriter(buffer);
 
 		writer.StartObject();
@@ -355,7 +364,7 @@ namespace SE
 					const ShaderVariantRecord& variant = target.Variants[variantIndex];
 					writer.StartObject();
 					writer.Key(SE_TEXT("variant"));
-					writer.String(variant.Variant);
+					writer.String(variant.VariantID.ToString());
 					writer.Key(SE_TEXT("layout"));
 					WriteLayout(writer, variant.Layout);
 

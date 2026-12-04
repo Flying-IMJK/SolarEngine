@@ -28,11 +28,11 @@ namespace SE
 	/// Vulkan后端的GPU资源
 	/// </summary>
 	template<class BaseType>
-	class GPUResourceVulkan : public GPUResourceBase<GPUDeviceVulkan, BaseType>
+	class GPUResourceVulkan : public GPUResourceBackend<GPUDeviceVulkan, BaseType>
 	{
 	public:
 		GPUResourceVulkan(GPUDeviceVulkan* device, const StringView& name)
-			: GPUResourceBase<GPUDeviceVulkan, BaseType>(device, name)
+			: GPUResourceBackend<GPUDeviceVulkan, BaseType>(device, name)
 		{
 		}
 	};

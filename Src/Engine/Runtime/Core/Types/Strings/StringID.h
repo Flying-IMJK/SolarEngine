@@ -45,16 +45,6 @@ namespace SE
 }
 
 //-------------------------------------------------------------------------
-
-namespace std
-{
-    /*template <>
-    struct hash<::SE::StringID>
-    {
-        uint64 operator()(::SE::StringID const &ID) const { return (uint32)ID; }
-    };*/
-}
-
 namespace fmt
 {
 	template<>

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Runtime/Core/Types/Hash.h"
+
 #include "Runtime/API.h"
 #include "Runtime/Core/Types/Variable.h"
 
@@ -26,44 +28,6 @@ namespace SE
     /// </summary>
     class SE_API_RUNTIME StringUtils
     {
-    public:
-        /// <summary>
-        /// Calculates the hash code for input string.
-        /// </summary>
-        /// <param name="str">The pointer to the input characters sequence.</param>
-        /// <returns>The unique hash value.</returns>
-        template<typename CharType>
-        static uint32 GetHashCode(const CharType *str)
-        {
-            uint32 hash = 5381;
-            CharType c;
-            if (str)
-            {
-                while ((c = *str++) != 0)
-                    hash = ((hash << 5) + hash) + (uint32) c;
-            }
-            return hash;
-        }
-
-        /// <summary>
-        /// Calculates the hash code for input string.
-        /// </summary>
-        /// <param name="str">The pointer to the input characters sequence.</param>
-        /// <param name="length">The input sequence length (amount of characters).</param>
-        /// <returns>The unique hash value.</returns>
-        template<typename CharType>
-        static uint32 GetHashCode(const CharType *str, int32 length)
-        {
-            uint32 hash = 5381;
-            CharType c;
-            if (str)
-            {
-                while ((c = *str++) != 0 && length-- > 0)
-                    hash = ((hash << 5) + hash) + (uint32) c;
-            }
-            return hash;
-        }
-
     public:
         // Returns true if character is uppercase
         static bool IsUpper(char c);
@@ -371,21 +335,21 @@ namespace SE
 
     inline uint32 GetHash(const char *key)
     {
-        return StringUtils::GetHashCode(key);
+        return Hash::XXHash::GetHash32(key, StringUtils::Length(key));
     }
 
     inline uint32 GetHash(const Char *key)
     {
-        return StringUtils::GetHashCode(key);
+        return Hash::XXHash::GetHash32(key, StringUtils::Length(key) * sizeof(Char));
     }
 
     inline uint32 GetHash(const char *key, int32 length)
     {
-        return StringUtils::GetHashCode(key, length);
+        return Hash::XXHash::GetHash32(key, length);
     }
 
     inline uint32 GetHash(const Char *key, int32 length)
     {
-        return StringUtils::GetHashCode(key, length);
+        return Hash::XXHash::GetHash32(key, length * sizeof(Char));
     }
 }

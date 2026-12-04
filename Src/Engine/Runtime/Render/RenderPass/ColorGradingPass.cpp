@@ -250,13 +250,13 @@ namespace SE
 
     bool ColorGradingPass::UpdateProgram(ToneMappingMode mappingMode, bool useLdrLut)
     {
-        String       programName;
-        List<String> macros;
+        String         programName;
+        ShaderVariants macros;
 #if GPU_ALLOW_GEOMETRY_SHADERS
         if (m_UseVolumeTexture)
         {
             programName = SE_TEXT("Lut3D");
-            macros.Add(SE_TEXT("USE_VOLUME_LUT"));
+            macros.Add(ShaderVariant(SE_TEXT("VOLUME_LUT_MODE"), SE_TEXT("USE_VOLUME_LUT")));
         }
         else
 #endif
@@ -281,10 +281,10 @@ namespace SE
                 return false;
         }
 
-        macros.Add(toneMappingMacro);
+        macros.Add(ShaderVariant(SE_TEXT("TONE_MAPPING_MODE"), toneMappingMacro));
         if (useLdrLut)
         {
-            macros.Add(SE_TEXT("USE_LDR_LUT"));
+            macros.Add(ShaderVariant(SE_TEXT("LDR_LUT_MODE"), SE_TEXT("USE_LDR_LUT")));
         }
         GPUShaderProgram* program = nullptr;
         if (!m_Shader->SelectProgram(programName, macros, program))

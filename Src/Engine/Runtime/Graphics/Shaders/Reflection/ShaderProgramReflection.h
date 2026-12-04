@@ -89,7 +89,7 @@ namespace SE
 		void Clear();
 		bool BuildPrecomputedLayout();
 		bool BuildBlockLayout(uint32 blockId, List<byte>& visitState);
-		bool ResolveResourceSlotTypes();
+		bool BuildResourceSlotTypes();
 
 		const ShaderReflectionIR* m_Layout = nullptr;
 		List<ShaderUniformBlockLayout> m_UniformBlocks;

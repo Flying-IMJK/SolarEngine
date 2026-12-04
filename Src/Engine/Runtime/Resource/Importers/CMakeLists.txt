@@ -7,6 +7,8 @@ RUNTIME_ADD(
         ImportTexture.cpp
         ImportShader.h
         ImportShader.cpp
+        ImportMaterial.h
+        ImportMaterial.cpp
         ImportModel.h
         ImportModel.cpp
 

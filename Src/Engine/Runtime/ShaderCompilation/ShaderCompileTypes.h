@@ -1,16 +1,69 @@
 #pragma once
 
-#include "Runtime/API.h"
-#include "Runtime/Core/Types/Collections/List.h"
-#include "Runtime/Core/Types/Strings/String.h"
-#include "Runtime/Graphics/Base/GPUEnums.h"
+#include <Runtime/API.h>
+#include <Runtime/Core/Types/Collections/List.h>
+#include <Runtime/Core/Types/Strings/String.h>
+#include <Runtime/Core/Types/Strings/StringID.h>
+#include <Runtime/Graphics/Base/GPUEnums.h>
 
 namespace SE
 {
-	struct SE_API_RUNTIME ShaderVariantRequest
+    SE_STRUCT(API())
+	struct SE_API_RUNTIME ShaderVariant
 	{
-		List<String> Defines;
+        SCRIPTING_TYPE_MIN(ShaderVariant)
+        SE_FIELD(API())
+        String name;
+        SE_FIELD(API())
+	    String value;
+
+	    ShaderVariant() = default;
+	    ShaderVariant(const String& name, const String& value) : name(name), value(value) {}
 	};
+
+    SE_STRUCT(API())
+    struct SE_API_RUNTIME ShaderVariants
+    {
+        SCRIPTING_TYPE_MIN(ShaderVariants)
+    private:
+        List<ShaderVariant> m_VariantList;
+    public:
+        void Add(const ShaderVariant& variant);
+
+        void Add(String& name, String& value);
+
+        void Push(const ShaderVariant& variant);
+
+        void Push(String& name, String& value);
+
+        void Pop();
+
+        int Count() const;
+
+        void Clear();
+
+        ShaderVariant& At(int32 index)
+        {
+            return m_VariantList.Get()[index];
+        }
+
+        const ShaderVariant& At(int32 index) const
+        {
+            return m_VariantList.Get()[index];
+        }
+
+        ShaderVariant& operator[](int32 index)
+        {
+            return m_VariantList.Get()[index];
+        }
+
+        const ShaderVariant& operator[](int32 index) const
+        {
+            return m_VariantList.Get()[index];
+        }
+
+        StringID ToStringID();
+    };
 
 	struct SE_API_RUNTIME ShaderCompileRequest
 	{
@@ -19,10 +72,8 @@ namespace SE
 		char* SourceCode;
         int SourceCodeLength;
 		List<ShaderProfile> Targets;
-        List<ShaderVariantRequest> VariantSelections;
+        List<ShaderVariants> VariantSelections;
 	};
-
-
 
 	struct SE_API_RUNTIME ShaderCompileResult
 	{

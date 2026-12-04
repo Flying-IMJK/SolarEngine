@@ -47,8 +47,8 @@ SHADER_PROGRAM(
 	DirectionalLight,
 	SHADER_VS(VS_Quad),
 	SHADER_PS(PS_Directional),
-	SHADER_MACRO(_, LIGHTING_NO_SPECULAR),
-	SHADER_MACRO(_, USE_SHADOW_MASK)
+	SHADER_MACRO(SPECULAR_MODE, _, LIGHTING_NO_SPECULAR),
+	SHADER_MACRO(SHADOW_MASK_MODE, _, USE_SHADOW_MASK)
 )
 
 void PS_Directional(Quad_VS2PS input, out float4 output : SV_Target0)
@@ -88,8 +88,8 @@ SHADER_PROGRAM(
 	PointLight,
 	SHADER_VS(VS_Model),
 	SHADER_PS(PS_Point),
-	SHADER_MACRO(_, LIGHTING_NO_SPECULAR),
-	SHADER_MACRO(_, USE_SHADOW_MASK)
+	SHADER_MACRO(SPECULAR_MODE, _, LIGHTING_NO_SPECULAR),
+	SHADER_MACRO(SHADOW_MASK_MODE, _, USE_SHADOW_MASK)
 )
 
 void PS_Point(Model_VS2PS input, out float4 output : SV_Target0)
@@ -132,7 +132,8 @@ void PS_Point(Model_VS2PS input, out float4 output : SV_Target0)
 }
 
 // Pixel shader for spot light rendering
-/* META_PS(true, FEATURE_LEVEL_ES2)
+/*
+META_PS(true, FEATURE_LEVEL_ES2)
 META_PERMUTATION_2(LIGHTING_NO_SPECULAR=0, USE_IES_PROFILE=0)
 META_PERMUTATION_2(LIGHTING_NO_SPECULAR=1, USE_IES_PROFILE=0)
 META_PERMUTATION_2(LIGHTING_NO_SPECULAR=0, USE_IES_PROFILE=1)
@@ -171,7 +172,8 @@ void PS_Spot(Model_VS2PS input, out float4 output : SV_Target0)
 	#if USE_IES_PROFILE
 		output *= ComputeLightProfileMultiplier(IESTexture, gBuffer.WorldPos, Light.Position, -Light.Direction);
 	#endif
-} */
+}
+*/
 
 // Pixel shader for sky light rendering
 /* META_PS(true, FEATURE_LEVEL_ES2)
