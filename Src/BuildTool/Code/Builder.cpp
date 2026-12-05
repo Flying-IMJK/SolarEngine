@@ -178,9 +178,7 @@ namespace SE::BuildTool
             }
 
             m_solution.path = slnRootPath;
-			std::string currentProcessDirectory = FileSystem::GetCurrentProcessDirectory();
-            m_reflectionDataPath = currentProcessDirectory + Settings::g_temporaryDirectoryPath;
-            FileSystem::NormalizePath(m_reflectionDataPath);
+            m_reflectionDataPath = FileSystem::GetParentDirectory(std::filesystem::absolute(slnPath).generic_string());
             FileSystem::CreateDirectory(m_reflectionDataPath);
 
             auto documentArray = jsonReader.GetArray();
