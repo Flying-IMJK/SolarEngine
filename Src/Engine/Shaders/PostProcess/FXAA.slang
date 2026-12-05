@@ -16,8 +16,8 @@
 // Please direct any bugs or questions to SDKFeedback@nvidia.com
 // Enhanced and ported to the Flax Engine by Wojciech Figat 
 
-#include "Shaders/Common.hlsl"
-#include "Shaders/QuadCommon.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/QuadCommon.slangh"
 
 #define FXAA_ALPHA_PASSTHROUGH 1
 

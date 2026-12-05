@@ -1,5 +1,5 @@
-#include "Shaders/ProgramCommon.hlsl"
-#include "Shaders/QuadCommon.hlsl"
+#include "Shaders/ProgramCommon.slangh"
+#include "Shaders/QuadCommon.slangh"
 
 SHADER_PROGRAM(HeightFog, SHADER_VS(VS_Quad), SHADER_PS(PS_HeightFog))
 SHADER_PROGRAM(HeightFogAtmosphere, SHADER_VS(VS_Quad), SHADER_PS(PS_HeightFogAtmosphere))

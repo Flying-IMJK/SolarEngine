@@ -1,9 +1,9 @@
-#include "./Shaders/Discard/Common.hlsl"
-#include "./Shaders/Discard/MaterialCommon.hlsl"
-#include "./Shaders/Discard/GBuffer.hlsl"
-#include "./Shaders/Discard/Common.hlsl"
+#include "./Shaders/Discard/Common.slangh"
+#include "./Shaders/Discard/MaterialCommon.slangh"
+#include "./Shaders/Discard/GBuffer.slangh"
+#include "./Shaders/Discard/Common.slangh"
 //#include "./Shaders/AtmosphereFog.hlsl"
-#include "./Shaders/Discard/QuadCommon.hlsl"
+#include "./Shaders/Discard/QuadCommon.slangh"
 
 META_CB_BEGIN(0, Data)
 float4x4 WVP;

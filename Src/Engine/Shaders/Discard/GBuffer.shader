@@ -1,9 +1,9 @@
 
 #define USE_GBUFFER_CUSTOM_DATA
 
-#include "./Shaders/Discard/Common.hlsl"
-#include "./Shaders/Discard/GBuffer.hlsl"
-#include "./Shaders/Discard/BRDF.hlsl"
+#include "./Shaders/Discard/Common.slangh"
+#include "./Shaders/Discard/GBuffer.slangh"
+#include "./Shaders/Discard/BRDF.slangh"
 
 META_CB_BEGIN(0, Data)
 GBufferData GBuffer;

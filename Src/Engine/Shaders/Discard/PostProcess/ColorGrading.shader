@@ -1,8 +1,8 @@
 
-#include "./Shaders/Discard/Common.hlsl"
-#include "./Shaders/Discard/PostProcess/GammaCorrectionCommon.hlsl"
-#include "./Shaders/Discard/PostProcess/ACES.hlsl"
-#include "./Shaders/Discard/QuadCommon.hlsl"
+#include "./Shaders/Discard/Common.slangh"
+#include "./Shaders/Discard/PostProcess/GammaCorrectionCommon.slangh"
+#include "./Shaders/Discard/PostProcess/ACES.slangh"
+#include "./Shaders/Discard/QuadCommon.slangh"
 
 #ifdef _PS_Lut3D
 #define USE_VOLUME_LUT 1

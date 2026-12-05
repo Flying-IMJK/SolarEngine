@@ -1,13 +1,13 @@
 
 #define USE_GBUFFER_CUSTOM_DATA
 
-#include "Shaders/Common.hlsl"
-#include "Shaders/MaterialCommon.hlsl"
-#include "Shaders/LightingCommon.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/MaterialCommon.slangh"
+#include "Shaders/LightingCommon.slangh"
 //#include "./Shaders/IESProfile.hlsl"
-#include "Shaders/GBuffer.hlsl"
-#include "Shaders/Lighting.hlsl"
-#include "Shaders/QuadCommon.hlsl"
+#include "Shaders/GBuffer.slangh"
+#include "Shaders/Lighting.slangh"
+#include "Shaders/QuadCommon.slangh"
 
 // Per light data
 struct PerLight

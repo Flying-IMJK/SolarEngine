@@ -1,13 +1,13 @@
 
 #define USE_GBUFFER_CUSTOM_DATA
 
-#include "./Shaders/Discard/Common.hlsl"
-#include "./Shaders/Discard/MaterialCommon.hlsl"
-#include "./Shaders/Discard/LightingCommon.hlsl"
+#include "./Shaders/Discard/Common.slangh"
+#include "./Shaders/Discard/MaterialCommon.slangh"
+#include "./Shaders/Discard/LightingCommon.slangh"
 //#include "./Shaders/IESProfile.hlsl"
-#include "./Shaders/Discard/GBuffer.hlsl"
-#include "./Shaders/Discard/Lighting.hlsl"
-#include "./Shaders/Discard/QuadCommon.hlsl"
+#include "./Shaders/Discard/GBuffer.slangh"
+#include "./Shaders/Discard/Lighting.slangh"
+#include "./Shaders/Discard/QuadCommon.slangh"
 
 // Per light data
 META_CB_BEGIN(0, PerLight)

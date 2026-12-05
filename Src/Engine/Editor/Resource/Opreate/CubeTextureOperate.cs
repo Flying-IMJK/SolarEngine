@@ -48,8 +48,20 @@ namespace SE.Editor
 
         public override bool CanDrawThumbnail(ThumbnailRequest request)
         {
-            // Wait for GPU residency before storing the rendered thumbnail in the atlas.
-            return ((CubeTexture)request.asset).GetResidentMipLevels() > 0;
+            CubeTexture texture = (CubeTexture)request.asset;
+            int mipLevels = texture.GetMipLevels();
+            int mipSize = Mathf.Max(texture.Width(), texture.Height());
+            int mipIndex = 0;
+
+            // Select the coarsest mip that still covers the thumbnail's longest side.
+            while (mipIndex + 1 < mipLevels && (mipSize >> 1) >= PreviewsCache.AssetIconSize)
+            {
+                mipSize >>= 1;
+                mipIndex++;
+            }
+
+            // Resident mips form a contiguous range from the smallest mip upwards.
+            return mipLevels > 0 && texture.GetResidentMipLevels() >= mipLevels - mipIndex;
         }
 
         public override void Dispose()

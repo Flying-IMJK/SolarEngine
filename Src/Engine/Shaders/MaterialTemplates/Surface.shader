@@ -4,10 +4,10 @@
 #define MATERIAL 1
 #define USE_PER_VIEW_CONSTANTS 1
 @3
-#include "Shaders/Common.hlsl"
-#include "Shaders/Math.hlsl"
-#include "Shaders/MaterialCommon.hlsl"
-#include "Shaders/GBufferCommon.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/Math.slangh"
+#include "Shaders/MaterialCommon.slangh"
+#include "Shaders/GBufferCommon.slangh"
 @7
 // Primary constant buffer (with additional material parameters)
 cbuffer ObjectData

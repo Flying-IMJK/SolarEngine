@@ -866,19 +866,14 @@ namespace SE.Editor
             {
                 return false;
             }
-            if (sortType == SortType.AlphabeticReverse)
+            // Keep folders first regardless of the alphabetic sort direction.
+            if (control is ContentItem item && other is ContentItem otherItem && item.IsFolder != otherItem.IsFolder)
             {
-                if (control.CompareTo(other) > 0)
-                {
-                    return false;
-                }
-                if (control.CompareTo(other) == 0)
-                {
-                    return false;
-                }
-                return true;
+                return item.IsFolder;
             }
-            return control.CompareTo(other) > 0;
+
+            int comparison = control.CompareTo(other);
+            return sortType == SortType.AlphabeticReverse ? comparison > 0 : comparison < 0;
         }
     }
 }

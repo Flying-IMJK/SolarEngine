@@ -1,6 +1,6 @@
 
-#include "Shaders/Common.hlsl"
-#include "Shaders/QuadCommon.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/QuadCommon.slangh"
 
 // Interpolants passed from the vertex shader to the PostFx material pixel shader
 struct MaterialVertexOutput

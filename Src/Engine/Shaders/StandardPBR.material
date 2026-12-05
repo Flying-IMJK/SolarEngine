@@ -1,9 +1,9 @@
 #define MATERIAL 0
 #define USE_PER_VIEW_CONSTANTS 1
 
-#include "Shaders/Common.hlsl"
-#include "Shaders/MaterialCommon.hlsl"
-#include "Shaders/GBufferCommon.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/MaterialCommon.slangh"
+#include "Shaders/GBufferCommon.slangh"
 
 ParameterBlock<PreObjectData> ObjectData;
 

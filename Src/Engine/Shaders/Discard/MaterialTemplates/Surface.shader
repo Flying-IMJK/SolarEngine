@@ -4,10 +4,10 @@
 #define MATERIAL 1
 #define USE_PER_VIEW_CONSTANTS 1
 @3
-#include "./Shaders/Discard/Common.hlsl"
-#include "./Shaders/Discard/Math.hlsl"
-#include "./Shaders/Discard/MaterialCommon.hlsl"
-#include "./Shaders/Discard/GBufferCommon.hlsl"
+#include "./Shaders/Discard/Common.slangh"
+#include "./Shaders/Discard/Math.slangh"
+#include "./Shaders/Discard/MaterialCommon.slangh"
+#include "./Shaders/Discard/GBufferCommon.slangh"
 @7
 // Primary constant buffer (with additional material parameters)
 META_CB_BEGIN(0, Data)

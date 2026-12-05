@@ -1,6 +1,6 @@
 <DockPanelLayout Version="4">
     <MainWindow>
-        <Bounds X="2132" Y="188" Width="1400" Height="963" IsMaximized="False" IsMinimized="False" />
+        <Bounds X="661" Y="257" Width="1400" Height="963" IsMaximized="False" IsMinimized="False" />
     </MainWindow>
     <MasterPanel SelectedTab="0">
         <Window Typename="::EditSceneWindow" />

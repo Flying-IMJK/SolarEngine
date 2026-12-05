@@ -1,4 +1,4 @@
-#include "Shaders/Common.hlsl"
+#include "Shaders/Common.slangh"
 
 struct PerGizmo
 {

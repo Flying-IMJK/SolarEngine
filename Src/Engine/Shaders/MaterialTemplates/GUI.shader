@@ -3,10 +3,10 @@
 
 #define MATERIAL 1
 @3
-#include "Shaders/Common.hlsl"
-#include "Shaders/MaterialCommon.hlsl"
-#include "Shaders/GBufferCommon.hlsl"
-#include "Shaders/GUICommon.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/MaterialCommon.slangh"
+#include "Shaders/GBufferCommon.slangh"
+#include "Shaders/GUICommon.slangh"
 @7
 // Primary constant buffer (with additional material parameters)
 cbuffer Data

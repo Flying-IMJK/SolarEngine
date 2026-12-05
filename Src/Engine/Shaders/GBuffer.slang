@@ -1,9 +1,9 @@
 
 #define USE_GBUFFER_CUSTOM_DATA
 
-#include "Shaders/Common.hlsl"
-#include "Shaders/GBuffer.hlsl"
-#include "Shaders/BRDF.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/GBuffer.slangh"
+#include "Shaders/BRDF.slangh"
 
 struct Data
 {

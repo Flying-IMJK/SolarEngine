@@ -1,8 +1,8 @@
-#include "Shaders/Common.hlsl"
-#include "Shaders/MaterialCommon.hlsl"
-#include "Shaders/GBuffer.hlsl"
-#include "Shaders/QuadCommon.hlsl"
-#include "Shaders/EnvironmentCube.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/MaterialCommon.slangh"
+#include "Shaders/GBuffer.slangh"
+#include "Shaders/QuadCommon.slangh"
+#include "Shaders/EnvironmentCube.slangh"
 
 struct SkyData
 {

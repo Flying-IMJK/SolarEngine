@@ -1,8 +1,8 @@
-#include "Shaders/Common.hlsl"
-#include "Shaders/GBuffer.hlsl"
-#include "Shaders/BRDF.hlsl"
-#include "Shaders/QuadCommon.hlsl"
-#include "Shaders/EnvironmentCube.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/GBuffer.slangh"
+#include "Shaders/BRDF.slangh"
+#include "Shaders/QuadCommon.slangh"
+#include "Shaders/EnvironmentCube.slangh"
 
 SHADER_PROGRAM(PrepareSource, SHADER_VS(VS_Quad), SHADER_PS(PS_PrepareSource))
 SHADER_PROGRAM(DownsampleFace, SHADER_VS(VS_Quad), SHADER_PS(PS_DownsampleFace))

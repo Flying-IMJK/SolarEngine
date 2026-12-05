@@ -1,9 +1,10 @@
 ############### 引擎 Shader 目标 ###############
 
 file(GLOB_RECURSE SE_SHADER_FILES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.hlsl"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.slangh"
     "${CMAKE_CURRENT_SOURCE_DIR}/*.shader"
     "${CMAKE_CURRENT_SOURCE_DIR}/*.slang"
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.material"
 )
 
 # SEShader 仅用于 IDE 文件组织和资源复制，Shader 文件不参与构建系统编译。
@@ -11,7 +12,7 @@ set_source_files_properties(${SE_SHADER_FILES}
     PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
-# Visual Studio 会按扩展名把 .hlsl 映射为 FXCompile，需要显式改为展示项。
+# Visual Studio 中将 Shader 文件显式设为展示项。
 if(CMAKE_GENERATOR MATCHES "^Visual Studio")
     set_source_files_properties(${SE_SHADER_FILES}
         PROPERTIES

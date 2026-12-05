@@ -579,14 +579,15 @@ namespace SE.Editor
             // Create content folders nodes
             ProjectInfo project = Editor.GetProjectInfo();
             ProjectNode = new ProjectTreeNode(project);
-            ProjectNode.Content = new MainContentTreeNode(ProjectNode, ContentFolderType.Content, EngineContext
-                .ProjectContentFolder);
+            ProjectNode.Content = new MainContentTreeNode(ProjectNode, ContentFolderType.Content, EngineContext.ProjectContentFolder);
             ProjectNode.Content.GetFolder().ParentFolder = ProjectNode.GetFolder();
-            ProjectNode.Engine = new MainContentTreeNode(ProjectNode, ContentFolderType.Other, EngineContext.ProjectCacheFolder);
+            ProjectNode.Engine = new MainContentTreeNode(ProjectNode, ContentFolderType.Engine, EngineContext.ProjectCacheFolder);
+            
             ContentFolder engineFolder = ProjectNode.Engine.GetFolder();
             engineFolder.FileName = "Engine";
             engineFolder.ShortName = "Engine";
             ProjectNode.Engine.Text = "Engine";
+            
             Projects.Add(ProjectNode);
 
             RebuildInternal();
@@ -684,7 +685,7 @@ namespace SE.Editor
             {
                 RebuildInternal();
             }
-        }
+        } 
 
         public override void OnDispose()
         {

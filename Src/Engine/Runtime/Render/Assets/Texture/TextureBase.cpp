@@ -35,7 +35,7 @@ namespace SE
 
 	int32 TextureBase::GetMipLevels() const
 	{
-		return m_Texture->MipLevels();
+		return m_Texture.TotalMipLevels();
 	}
 
 	int32 TextureBase::GetResidentMipLevels() const
@@ -43,7 +43,12 @@ namespace SE
 		return m_Texture->ResidentMipLevels();
 	}
 
-	uint64 TextureBase::GetCurrentMemoryUsage() const
+    int32 TextureBase::GetHighestResidentMipIndex() const
+    {
+	    return m_Texture->HighestResidentMipIndex();
+    }
+
+    uint64 TextureBase::GetCurrentMemoryUsage() const
 	{
 		return m_Texture->GetMemoryUsage();
 	}

@@ -1,6 +1,6 @@
 
-#include "./Shaders/Discard/Common.hlsl"
-#include "./Shaders/Discard/Math.hlsl"
+#include "./Shaders/Discard/Common.slangh"
+#include "./Shaders/Discard/Math.slangh"
 
 #define kAntialiasing 2.0
 

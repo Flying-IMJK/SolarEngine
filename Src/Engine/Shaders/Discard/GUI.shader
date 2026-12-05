@@ -1,6 +1,6 @@
 
-#include "./Shaders/Discard/GUICommon.hlsl"
-#include "./Shaders/Discard/QuadCommon.hlsl"
+#include "./Shaders/Discard/GUICommon.slangh"
+#include "./Shaders/Discard/QuadCommon.slangh"
 
 /* struct VertexInput
 {

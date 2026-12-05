@@ -1,6 +1,6 @@
 
-#include "./Shaders/Discard/Common.hlsl"
-#include "./Shaders/Discard/QuadCommon.hlsl"
+#include "./Shaders/Discard/Common.slangh"
+#include "./Shaders/Discard/QuadCommon.slangh"
 
 Texture2D Input : register(t0);
 Texture2D Distortion : register(t1);

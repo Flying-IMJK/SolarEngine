@@ -131,6 +131,9 @@ namespace SE
 		/// </summary>
 		SE_FUNCTION(API())
 		int32 GetResidentMipLevels() const;
+	    
+	    SE_FUNCTION(API())
+	    int32 GetHighestResidentMipIndex() const;
 
 		/// <summary>
 		/// Gets the amount of the memory used by this resource. Exact value may differ due to memory alignment and resource allocation policy.

@@ -1,7 +1,7 @@
 
-#include "Shaders/ProgramCommon.hlsl"
-#include "Shaders/GUICommon.hlsl"
-#include "Shaders/QuadCommon.hlsl"
+#include "Shaders/ProgramCommon.slangh"
+#include "Shaders/GUICommon.slangh"
+#include "Shaders/QuadCommon.slangh"
 
 
 #ifndef BLUR_V

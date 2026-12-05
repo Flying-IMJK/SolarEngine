@@ -26,6 +26,11 @@ namespace SE.Editor
         Source,
 
         /// <summary>
+        /// The directory with engine files.
+        /// </summary>
+        Engine,
+        
+        /// <summary>
         /// The other type of directory.
         /// </summary>
         Other,

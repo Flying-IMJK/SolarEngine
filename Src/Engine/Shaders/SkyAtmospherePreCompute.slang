@@ -1,5 +1,5 @@
-#include "Shaders/ProgramCommon.hlsl"
-#include "Shaders/SkyAtmosphereCommon.hlsl"
+#include "Shaders/ProgramCommon.slangh"
+#include "Shaders/SkyAtmosphereCommon.slangh"
 
 SHADER_PROGRAM(Transmittance, SHADER_CS(CS_Transmittance))
 SHADER_PROGRAM(MultiScattering, SHADER_CS(CS_MultiScattering))

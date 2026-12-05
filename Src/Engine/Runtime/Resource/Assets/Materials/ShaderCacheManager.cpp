@@ -179,9 +179,9 @@ namespace SE
     bool ShaderCacheSystem::OnInit()
     {
 #if SE_EDITOR
-        const String rootDir = EngineContext::ProjectCacheFolder / SE_TEXT("Shaders/Cache");
+        const String rootDir = EngineContext::ProjectCacheFolder / SE_TEXT("ShadersCache");
 #else
-        const String rootDir = EngineContext::ProductLocalFolder / SE_TEXT("Shaders/Cache");
+        const String rootDir = EngineContext::ProductLocalFolder / SE_TEXT("ShadersCache");
 #endif
 
         // Validate the database cache version (need to recompile all shaders on shader cache format change)

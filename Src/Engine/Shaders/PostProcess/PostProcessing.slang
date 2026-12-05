@@ -19,10 +19,10 @@
 //https://john-chapman.github.io/2017/11/05/pseudo-lens-flare.html
 //
 
-#include "Shaders/Common.hlsl"
-#include "Shaders/Random.hlsl"
-#include "Shaders/PostProcess/GammaCorrectionCommon.hlsl"
-#include "Shaders/QuadCommon.hlsl"
+#include "Shaders/Common.slangh"
+#include "Shaders/Random.slangh"
+#include "Shaders/PostProcess/GammaCorrectionCommon.slangh"
+#include "Shaders/QuadCommon.slangh"
 
 #define GB_RADIUS 6
 #define GB_KERNEL_SIZE (GB_RADIUS * 2 + 1)

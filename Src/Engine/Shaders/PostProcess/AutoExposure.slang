@@ -1,4 +1,4 @@
-#include "Shaders/ProgramCommon.hlsl"
+#include "Shaders/ProgramCommon.slangh"
 
 SHADER_PROGRAM(ResetHistogram, SHADER_CS(CS_ResetHistogram))
 SHADER_PROGRAM(BuildHistogram, SHADER_CS(CS_BuildHistogram))

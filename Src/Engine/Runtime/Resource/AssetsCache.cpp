@@ -429,9 +429,6 @@ namespace SE
 		{
 			auto& e = entries[i];
 
-			// Send info
-			LOG_INFO("Resource", "Register asset {0}:{1} \'{2}\'", e.ID, e.Type, storagePath);
-
 			// Add new asset entry
 			m_Registry.Add(e.ID, Entry(e.ID, e.Type, storagePath));
 		}
