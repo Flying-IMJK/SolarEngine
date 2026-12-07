@@ -22,7 +22,7 @@ namespace SGE
     EditorApplication::EditorApplication(HINSTANCE hInstance)
         : Win32Application(hInstance, "Solar Editor",
             IDI_WICKEDENGINEGAME, 
-            TBFlags<InitOptions>(Win32Application::InitOptions::Borderless)),
+            Win32Application::InitOptions::Borderless),
             m_Engine([this](String const &error) -> bool { return FatalError(error); })
     {
     }

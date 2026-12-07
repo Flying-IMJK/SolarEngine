@@ -11,13 +11,22 @@
 
 namespace SE
 {
+    struct DictionaryDefaultHash
+    {
+        template<typename T>
+        uint32 operator()(const T& key) const
+        {
+            return GetHash(key);
+        }
+    };
+
     /// <summary>
     /// Template for unordered dictionary with mapped key with Value pairs.
     /// </summary>
     /// <typeparam name="KeyType">The type of the keys in the dictionary.</typeparam>
     /// <typeparam name="ValueType">The type of the values in the dictionary.</typeparam>
     /// <typeparam name="AllocationType">The type of memory allocator.</typeparam>
-    template<typename KeyType, typename ValueType, typename AllocationType>
+    template<typename KeyType, typename ValueType, typename AllocationType, typename HashFunction>
     class Dictionary
     {
         friend Dictionary;
@@ -113,6 +122,7 @@ namespace SE
         int32 m_deletedCount = 0;
         int32 m_size = 0;
         AllocationData m_allocation;
+        HashFunction m_Hash = HashFunction{};
 
         inline static void MoveToEmpty(AllocationData &to, AllocationData &from, int32 fromSize)
         {
@@ -300,8 +310,7 @@ namespace SE
             {
             }
 
-            Iterator(Iterator &&i)
-                    : _collection(i._collection), _index(i._index)
+            Iterator(Iterator &&i) noexcept : _collection(i._collection), _index(i._index)
             {
             }
 
@@ -895,7 +904,7 @@ namespace SE
         {
             ENGINE_ASSERT(m_size);
             const int32 tableSizeMinusOne = m_size - 1;
-            int32 bucketIndex = GetHash(key) & tableSizeMinusOne;
+            int32 bucketIndex = m_Hash(key) & tableSizeMinusOne;
             int32 insertPos = -1;
             int32 checksCount = 0;
             const Bucket *data = m_allocation.Get();

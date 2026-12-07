@@ -186,8 +186,6 @@ namespace SE::BuildTool
             FloatRange,
             FloatCurve,
 
-            TBitFlags,
-            TBitMovedFlags,
 
             List,
             NumTypes,

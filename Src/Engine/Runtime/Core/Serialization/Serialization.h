@@ -3,7 +3,6 @@
 #include "Runtime/Core/Types/Collections/List.h"
 #include "Runtime/Core/Types/Collections/Dictionary.h"
 #include "Runtime/Core/Encoding.h"
-#include "Runtime/Core/Types/BitFlags.h"
 #include "ISerializable.h"
 #include "Json.h"
 #include "JsonWriter.h"
@@ -308,22 +307,7 @@ namespace SE
 			v = (T)DeserializeInt(context);
 		}
 
-		template<typename T>
-		FORCE_INLINE bool ShouldSerialize(const EnumFlags<T>& v, const void* otherObj)
-		{
-			return !otherObj || v != *(EnumFlags<T>*)otherObj;
-		}
-		template<typename T>
-		FORCE_INLINE void Serialize(SerializeContext& context, const EnumFlags<T>& v)
-		{
-			context.stream.Uint64(v.Get());
-		}
 
-		template<typename T>
-		FORCE_INLINE void Deserialize(DeserializeContext& context, EnumFlags<T>& v)
-		{
-			v.Set(DeserializeInt(context));
-		}
 
 		// Common types
 

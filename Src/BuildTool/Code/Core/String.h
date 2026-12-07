@@ -28,27 +28,6 @@ namespace SE::BuildTool
 
     constexpr int INVALID_INDEX = -1;
 
-    template<typename Enum>
-    class EnumFlags
-    {
-    public:
-        void Set(uint32 value) { m_value = value; }
-        void SetFlag(Enum flag) { m_value |= (uint32)flag; }
-        void Flag(Enum flag, bool enabled)
-        {
-            if (enabled)
-                m_value |= (uint32)flag;
-            else
-                m_value &= ~(uint32)flag;
-        }
-        bool IsFlag(Enum flag) const { return (m_value & (uint32)flag) != 0; }
-        uint32 Get() const { return m_value; }
-        operator uint32() const { return m_value; }
-
-    private:
-        uint32 m_value = 0;
-    };
-
     template<typename T>
     using Function = std::function<T>;
 

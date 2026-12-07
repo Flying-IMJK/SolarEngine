@@ -2,7 +2,6 @@
 
 #include "Runtime/Core/Types/Variable.h"
 #include "Runtime/Core/Math/Color.h"
-#include "Runtime/Core/Types/BitFlags.h"
 #include "Runtime/Core/TypeSystem/IType.h"
 
 #include "Runtime/API.h"

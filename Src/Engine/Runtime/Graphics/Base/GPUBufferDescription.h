@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Runtime/Core/Types/BitFlags.h"
 #include "GPUResource.h"
 #include "PixelFormat.h"
 #include "GPUEnums.h"

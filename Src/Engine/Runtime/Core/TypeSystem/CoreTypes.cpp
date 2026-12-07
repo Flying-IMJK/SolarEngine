@@ -2,7 +2,6 @@
 //#include "Core/Resource/ResourcePtr.h"
 //#include "../Types/Percentage.h"
 #include "Runtime/Core/Math/Color.h"
-#include "Runtime/Core/Types/BitFlags.h"
 #include "Runtime/Core/Types/UID.h"
 #include "Runtime/Core/Time.h"
 #include "Runtime/Core/Math/Transform.h"
@@ -70,7 +69,6 @@ void TypeRegistry()
 	REGISTER_TYPE_RECORD(SE::TypeIDCore::FloatRange, SE::FloatRange);
 	REGISTER_TYPE_RECORD(SE::TypeIDCore::FloatCurve, SE::FloatCurve);
 
-	REGISTER_TEMPLATE_TYPE_RECORD_GENERIC(SE::TypeIDCore::TBitFlags, SE::EnumFlags, enum class TempEnum);
 	REGISTER_TEMPLATE_TYPE_RECORD_GENERIC(SE::TypeIDCore::List, SE::List, uint8);
 }
 

@@ -4,7 +4,6 @@
 #include "Runtime/Core/Types/Variable.h"
 #include "Runtime/Core/Math/Matrix.h"
 #include "Runtime/Core/Math/BoundingVolumes.h"
-#include "Runtime/Core/Types/BitFlags.h"
 
 #include "Runtime/API.h"
 #include "Utils/LayersMask.h"

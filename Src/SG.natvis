@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
 
+    <!-- Get() below is evaluated by Natvis from allocation fields, without executing program code. -->
+    <Type Name="SE::HeapAllocation::Data&lt;*&gt;">
+        <Intrinsic Name="Get" Expression="m_Data" />
+    </Type>
+
+    <Type Name="SE::FixedAllocation&lt;*&gt;::Data&lt;*&gt;">
+        <Intrinsic Name="Get" Expression="($T2*)m_data" />
+    </Type>
+
+    <Type Name="SE::InlinedAllocation&lt;*,*&gt;::Data&lt;*&gt;">
+        <Intrinsic Name="Get" Expression="m_useOther ? m_other.Get() : ($T3*)m_data" />
+    </Type>
+
     <!-- Array<T, FixedAllocation<Capacity>> -->
     <Type Name="SE::List&lt;*,FixedAllocation&lt;*&gt;&gt;">
         <DisplayString>{{ Size={m_count} Capacity={m_capacity} }}</DisplayString>
@@ -41,19 +54,20 @@
         </Expand>
     </Type>
 
-    <!-- Dictionary<Key, Value, HeapAllocation> -->
-    <Type Name="SE::Dictionary&lt;*,*,*&gt;">
+    <!-- Dictionary<Key, Value, Allocation, HashFunction> -->
+    <Type Name="SE::Dictionary&lt;*,*,*,*&gt;">
         <DisplayString>{{ Size={m_elementsCount} Capacity={m_size} }}</DisplayString>
         <Expand>
             <Item Name="[Size]" ExcludeView="simple">m_elementsCount</Item>
             <Item Name="[Capacity]" ExcludeView="simple">m_size</Item>
             <CustomListItems MaxItemsPerView="500" ExcludeView="Test">
                 <Variable Name="i" InitialValue="0" />
+                <Variable Name="data" InitialValue="m_allocation.Get()" />
                 <Size>m_elementsCount</Size>
                 <Loop>
-                    <Break Condition="i == m_size" />
-                    <If Condition="m_allocation.m_Data[i].m_State != 0">
-                        <Item>m_allocation.m_Data[i]</Item>
+                    <Break Condition="i &gt;= m_size" />
+                    <If Condition="data[i].m_State == 2">
+                        <Item>data[i]</Item>
                     </If>
                     <Exec>i++</Exec>
                 </Loop>
@@ -69,14 +83,109 @@
             <Item Name="[Capacity]" ExcludeView="simple">m_size</Item>
             <CustomListItems MaxItemsPerView="500" ExcludeView="Test">
                 <Variable Name="i" InitialValue="0" />
+                <Variable Name="data" InitialValue="m_allocation.Get()" />
                 <Size>m_elementsCount</Size>
                 <Loop>
-                    <Break Condition="i == m_size" />
-                    <If Condition="m_allocation.m_Data[i].m_State != 0">
-                        <Item>m_allocation.m_Data[i].Item</Item>
+                    <Break Condition="i &gt;= m_size" />
+                    <If Condition="data[i].m_State == 2">
+                        <Item>data[i].Item</Item>
                     </If>
                     <Exec>i++</Exec>
                 </Loop>
+            </CustomListItems>
+        </Expand>
+    </Type>
+
+    <!-- StringID/TypeID: -1 means not cached, -2 means more probes are needed. -->
+    <Type Name="SE::StringID">
+        <AlternativeType Name="SE::TypeID" />
+        <Intrinsic Name="bucket_index" Expression="(m_ID + probe * (probe + 1) / 2) &amp; (SE::g_stringCache.m_size - 1)">
+            <Parameter Name="probe" Type="int" />
+        </Intrinsic>
+        <Intrinsic Name="probe_result" Expression="
+            probe &gt;= SE::g_stringCache.m_size ? -1 :
+            SE::g_stringCache.m_allocation.m_Data[bucket_index(probe)].m_State == 0 ? -1 :
+            (SE::g_stringCache.m_allocation.m_Data[bucket_index(probe)].m_State == 2 &amp;&amp;
+             SE::g_stringCache.m_allocation.m_Data[bucket_index(probe)].Key == m_ID) ? (int)bucket_index(probe) : -2">
+            <Parameter Name="probe" Type="int" />
+        </Intrinsic>
+
+        <!-- DisplayString cannot loop; these non-recursive expressions inspect at most 32 buckets. -->
+        <Intrinsic Name="find_cached_24" Expression="
+            probe_result(24) != -2 ? probe_result(24) :
+            probe_result(25) != -2 ? probe_result(25) :
+            probe_result(26) != -2 ? probe_result(26) :
+            probe_result(27) != -2 ? probe_result(27) :
+            probe_result(28) != -2 ? probe_result(28) :
+            probe_result(29) != -2 ? probe_result(29) :
+            probe_result(30) != -2 ? probe_result(30) :
+            probe_result(31)" />
+        <Intrinsic Name="find_cached_16" Expression="
+            probe_result(16) != -2 ? probe_result(16) :
+            probe_result(17) != -2 ? probe_result(17) :
+            probe_result(18) != -2 ? probe_result(18) :
+            probe_result(19) != -2 ? probe_result(19) :
+            probe_result(20) != -2 ? probe_result(20) :
+            probe_result(21) != -2 ? probe_result(21) :
+            probe_result(22) != -2 ? probe_result(22) :
+            probe_result(23) != -2 ? probe_result(23) :
+            find_cached_24()" />
+        <Intrinsic Name="find_cached_8" Expression="
+            probe_result(8) != -2 ? probe_result(8) :
+            probe_result(9) != -2 ? probe_result(9) :
+            probe_result(10) != -2 ? probe_result(10) :
+            probe_result(11) != -2 ? probe_result(11) :
+            probe_result(12) != -2 ? probe_result(12) :
+            probe_result(13) != -2 ? probe_result(13) :
+            probe_result(14) != -2 ? probe_result(14) :
+            probe_result(15) != -2 ? probe_result(15) :
+            find_cached_16()" />
+        <Intrinsic Name="find_cached_0" Expression="
+            probe_result(0) != -2 ? probe_result(0) :
+            probe_result(1) != -2 ? probe_result(1) :
+            probe_result(2) != -2 ? probe_result(2) :
+            probe_result(3) != -2 ? probe_result(3) :
+            probe_result(4) != -2 ? probe_result(4) :
+            probe_result(5) != -2 ? probe_result(5) :
+            probe_result(6) != -2 ? probe_result(6) :
+            probe_result(7) != -2 ? probe_result(7) :
+            find_cached_8()" />
+        <Intrinsic Name="cached_index" Expression="
+            m_ID == 0 || SE::g_stringCache.m_size &lt;= 0 || SE::g_stringCache.m_allocation.m_Data == 0 ? -1 : find_cached_0()" />
+        <DisplayString Condition="m_ID == 0">Invalid</DisplayString>
+        <DisplayString Condition="cached_index() &gt;= 0">{SE::g_stringCache.m_allocation.m_Data[cached_index()].Value.m_data,su}</DisplayString>
+        <DisplayString Condition="cached_index() == -1">Unresolved (ID={m_ID,x})</DisplayString>
+        <DisplayString>ID={m_ID,x}（展开查询）</DisplayString>
+        <StringView Condition="cached_index() &gt;= 0">SE::g_stringCache.m_allocation.m_Data[cached_index()].Value.m_data</StringView>
+        <Expand>
+            <Item Name="[ID]">m_ID,x</Item>
+            <Item Name="[Valid]" ExcludeView="simple">m_ID != 0</Item>
+            <!-- Expanded text follows the complete Dictionary probe sequence, without the 32-bucket limit. -->
+            <CustomListItems MaxItemsPerView="1">
+                <Variable Name="capacity" InitialValue="SE::g_stringCache.m_size" />
+                <Variable Name="data" InitialValue="SE::g_stringCache.m_allocation.m_Data" />
+                <Variable Name="bucket" InitialValue="m_ID &amp; (capacity - 1)" />
+                <Variable Name="checks" InitialValue="0" />
+                <Variable Name="found" InitialValue="-1" />
+                <Size>1</Size>
+                <Loop Condition="m_ID != 0 &amp;&amp; data != 0 &amp;&amp; checks &lt; capacity">
+                    <Break Condition="data[bucket].m_State == 0" />
+                    <If Condition="data[bucket].m_State == 2 &amp;&amp; data[bucket].Key == m_ID">
+                        <Exec>found = bucket</Exec>
+                        <Break />
+                    </If>
+                    <Exec>checks++</Exec>
+                    <Exec>bucket = (bucket + checks) &amp; (capacity - 1)</Exec>
+                </Loop>
+                <If Condition="found &gt;= 0">
+                    <Item Name="[Text]">data[found].Value.m_data,su</Item>
+                </If>
+                <Elseif Condition="m_ID == 0">
+                    <Item Name="[Text]">L"",su</Item>
+                </Elseif>
+                <Else>
+                    <Item Name="[Text]">L"Unresolved",su</Item>
+                </Else>
             </CustomListItems>
         </Expand>
     </Type>
@@ -144,38 +253,70 @@
     <!-- StringBuilder -->
     <Type Name="SE::StringBuilder">
         <DisplayString Condition="m_data.m_count == 0">Empty</DisplayString>
-        <DisplayString>{m_data.m_allocation.Get(),[m_data.m_count]su}</DisplayString>
+        <DisplayString>{m_data.m_allocation.m_Data,[m_data.m_count]su}</DisplayString>
+        <StringView Condition="m_data.m_count &gt; 0">m_data.m_allocation.m_Data,[m_data.m_count]su</StringView>
         <Expand>
             <Item Name="[Size]" ExcludeView="simple">m_data.m_count</Item>
             <Item Name="[Capacity]" ExcludeView="simple">m_data.m_capacity</Item>
-            <ArrayItems>
+            <ArrayItems Condition="m_data.m_count &gt;= 0 &amp;&amp; m_data.m_count &lt;= m_data.m_capacity">
                 <Size>m_data.m_count</Size>
-                <ValuePointer>m_data.m_allocation.m_data</ValuePointer>
+                <ValuePointer>m_data.m_allocation.m_Data</ValuePointer>
             </ArrayItems>
         </Expand>
     </Type>
 
     <!-- Vector2/Float2/Double2/Int2 -->
     <Type Name="SE::Vector2Base&lt;*&gt;">
-        <DisplayString>{{ X={x}, Y={y} }}</DisplayString>
+        <DisplayString>{{ X={X}, Y={Y} }}</DisplayString>
     </Type>
 
     <!-- Vector3/Float3/Double3/Int3 -->
     <Type Name="SE::Vector3Base&lt;*&gt;">
-        <DisplayString>{{ X={x}, Y={y}, Z={z} }}</DisplayString>
+        <DisplayString>{{ X={X}, Y={Y}, Z={Z} }}</DisplayString>
     </Type>
 
     <!-- Vector4/Float4/Double4/Int4 -->
     <Type Name="SE::Vector4Base&lt;*&gt;">
-        <DisplayString>{{ X={x}, Y={y}, Z={z}, W={w} }}</DisplayString>
+        <DisplayString>{{ X={X}, Y={Y}, Z={Z}, W={W} }}</DisplayString>
     </Type>
 
-    <Type Name="SE::TypeID">
-        <DisplayString Condition="m_ID == 0">Invalid</DisplayString>
-        <DisplayString>{m_ID}</DisplayString>
+    <!-- Quaternion components use the same XYZW order as Quaternion::Raw. -->
+    <Type Name="SE::Quaternion">
+        <DisplayString>{{ X={X}, Y={Y}, Z={Z}, W={W} }}</DisplayString>
         <Expand>
-            <Item Name="[ID]">m_ID</Item>
-            <Item Name="[Valid]" ExcludeView="simple">m_ID != 0</Item>
+            <Item Name="X">X</Item>
+            <Item Name="Y">Y</Item>
+            <Item Name="Z">Z</Item>
+            <Item Name="W">W</Item>
+        </Expand>
+    </Type>
+
+    <Type Name="SE::Transform">
+        <DisplayString>{{ Translation={Translation}, Orientation={Orientation}, Scale={Scale} }}</DisplayString>
+        <Expand>
+            <Item Name="Translation">Translation</Item>
+            <Item Name="Orientation">Orientation</Item>
+            <Item Name="Scale">Scale</Item>
+        </Expand>
+    </Type>
+
+    <!-- Values[row][column] preserves the matrices' stored row order. -->
+    <Type Name="SE::Matrix">
+        <DisplayString>[{M11}, {M12}, {M13}, {M14}; {M21}, {M22}, {M23}, {M24}; {M31}, {M32}, {M33}, {M34}; {M41}, {M42}, {M43}, {M44}]</DisplayString>
+        <Expand>
+            <Item Name="[Row 0]">Values[0]</Item>
+            <Item Name="[Row 1]">Values[1]</Item>
+            <Item Name="[Row 2]">Values[2]</Item>
+            <Item Name="[Row 3]">Values[3]</Item>
+        </Expand>
+    </Type>
+
+    <Type Name="SE::Matrix3x3">
+        <DisplayString>[{M11}, {M12}, {M13}; {M21}, {M22}, {M23}; {M31}, {M32}, {M33}]</DisplayString>
+        <Expand>
+            <Item Name="[Row 0]">Values[0]</Item>
+            <Item Name="[Row 1]">Values[1]</Item>
+            <Item Name="[Row 2]">Values[2]</Item>
         </Expand>
     </Type>
 
@@ -260,14 +401,6 @@
         </Expand>
     </Type>
 
-    <!-- EnumFlags<T> -->
-    <Type Name="SE::EnumFlags&lt;*&gt;">
-        <DisplayString>{{ Flags={m_flags} }}</DisplayString>
-        <Expand>
-            <Item Name="[Value]">m_flags</Item>
-        </Expand>
-    </Type>
-
     <!-- Span<T> -->
     <Type Name="SE::Span&lt;*&gt;">
         <DisplayString Condition="m_length == 0">Empty</DisplayString>
@@ -289,11 +422,11 @@
         <Expand>
             <Item Name="[Count]">m_count</Item>
             <Item Name="[Capacity]">m_capacity</Item>
-            <Item Name="[Front]">m_allocation.Get()[m_front]</Item>
-            <ArrayItems>
+            <Item Name="[Front]" Condition="m_count &gt; 0 &amp;&amp; m_capacity &gt; 0">m_allocation.Get()[m_front]</Item>
+            <IndexListItems Condition="m_count &gt; 0 &amp;&amp; m_count &lt;= m_capacity">
                 <Size>m_count</Size>
-                <ValuePointer>m_allocation.Get()</ValuePointer>
-            </ArrayItems>
+                <ValueNode>m_allocation.Get()[(m_front + $i) % m_capacity]</ValueNode>
+            </IndexListItems>
         </Expand>
     </Type>
 

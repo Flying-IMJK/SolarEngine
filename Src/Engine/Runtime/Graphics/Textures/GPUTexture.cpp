@@ -8,7 +8,7 @@
 #include "Runtime/Core/Math/Vector3.h"
 #include "Runtime/Core/Profiler/Profiler.h"
 #include "Runtime/Core/Thread/ThreadPool.h"
-#include "Runtime/Core/Types/BitFlagsUtility.h"
+#include "Runtime/Core/TypeSystem/Types.h"
 
 #include "Runtime/Graphics/GPUContext.h"
 #include "Runtime/Graphics/GPUDevice.h"

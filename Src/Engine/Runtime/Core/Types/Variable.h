@@ -131,6 +131,8 @@ public:												\
 	struct DateTime;
 	struct TimeSpan;
 
+    struct DictionaryDefaultHash;
+
 	// Forward declarations
 	template<typename T>
 	class Span;
@@ -142,7 +144,7 @@ public:												\
 	class InlinedAllocation;
 	template<typename T, typename AllocationType = HeapAllocation>
 	class List;
-	template<typename KeyType, typename ValueType, typename AllocationType = HeapAllocation>
+	template<typename KeyType, typename ValueType, typename AllocationType = HeapAllocation, typename HashFunction = DictionaryDefaultHash>
 	class Dictionary;
 
 	template<typename ReturnType, typename... Params>

@@ -4,7 +4,6 @@
 #include "Runtime/API.h"
 
 #include "Runtime/Core/Types/Strings/String.h"
-#include "Runtime/Core/Types/BitFlags.h"
 #include <windows.h>
 
 //-------------------------------------------------------------------------

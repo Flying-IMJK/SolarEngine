@@ -40,8 +40,6 @@ namespace SE
 		FloatRange,
 		FloatCurve,
 
-		TBitFlags,
-		TBitMovedFlags,
 
 		List,
 		NumTypes,

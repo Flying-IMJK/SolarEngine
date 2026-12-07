@@ -3,7 +3,6 @@
 #include "TextLayoutOptions.h"
 #include "Runtime/Core/Math/Color.h"
 #include "Runtime/Core/Math/Matrix.h"
-#include "Runtime/Core/Types/BitFlags.h"
 #include "Runtime/Graphics/Viewport.h"
 #include "Runtime/Graphics/Base/GPUPipelineState.h"
 

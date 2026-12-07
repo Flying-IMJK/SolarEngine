@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Runtime/Core/Types/BitFlags.h"
 #include "Runtime/Core/Types/Variable.h"
 #include "Runtime/Graphics/Base/GPUEnums.h"
 

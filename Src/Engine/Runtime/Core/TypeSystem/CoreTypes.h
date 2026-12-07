@@ -22,10 +22,6 @@ namespace SE
     class ResID;
     class ResPath;
 
-    template <typename T>
-    class TBFlags;
-	template <typename T>
-	class EnumFlags;
 }
 
 //-------------------------------------------------------------------------
@@ -228,16 +224,6 @@ namespace SE
 	{
 		return GetCoreTypeID(TypeIDCore::FloatCurve);
 	}
-	template<>
-	inline TypeID GetCoreTypeID<TBFlags>()
-	{
-		return GetCoreTypeID(TypeIDCore::TBitFlags);
-	}
-	template<>
-	inline TypeID GetCoreTypeID<EnumFlags>()
-	{
-		return GetCoreTypeID(TypeIDCore::TBitFlags);
-	}
 	/*template<>
 	inline TypeID GetCoreTypeID<ResPath>()
 	{
@@ -279,11 +265,6 @@ namespace SE
 //			return typeID == GetCoreTypeID(TypeIDCore::ResourcePtr) || typeID == GetCoreTypeID(TypeIDCore::TResourcePtr);
 //		}
 
-		// Handle derivation of BitFlags to TBitFlags
-		/*if (nativeTypeID == GetCoreTypeID(TypeIDCore::BitFlags))
-		{
-			return typeID == GetCoreTypeID(TypeIDCore::BitFlags) || typeID == GetCoreTypeID(TypeIDCore::TBitFlags);
-		}*/
 
 		//-------------------------------------------------------------------------
 

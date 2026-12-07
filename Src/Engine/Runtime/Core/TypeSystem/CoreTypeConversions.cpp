@@ -7,7 +7,6 @@
 #include "Runtime/Core/Math/Color.h"
 #include "Runtime/Core/Types/UID.h"
 #include "Runtime/Core/Types/Strings/StringID.h"
-#include "Runtime/Core/Types/BitFlags.h"
 #include "Runtime/Core/Math/Math.h"
 // #include "Core/Types/Percentage.h"
 
@@ -107,134 +106,6 @@ namespace SE
         }
     }
 
-    /*inline static bool ConvertStringToBitFlags(EnumInfo const &enumInfo, String const &str, BitFlags &outFlags)
-    {
-        outFlags.ClearAllFlags();
-
-        if (str.IsEmpty())
-        {
-            return true;
-        }
-
-        // Handle hex format explicitly
-        //-------------------------------------------------------------------------
-
-        if (str.StartsWith(SE_TEXT("0x")))
-        {
-            uint32 value;
-			StringUtils::ParseHex(str.Get(), &value);
-//				std::strtoul(str.Get(), nullptr, 16);
-            outFlags.Set(value);
-            return true;
-        }
-
-        //-------------------------------------------------------------------------
-
-        Char buffer[256] = {0};
-        size_t bufferIdx = 0;
-        bool isReadingEnumValue = false;
-        bool hasReadWhiteSpace = false;
-
-        //-------------------------------------------------------------------------
-
-        auto ProcessReadValue = [&]()
-        {
-            if (isReadingEnumValue)
-            {
-                buffer[bufferIdx] = 0;
-                bufferIdx = 0;
-                isReadingEnumValue = false;
-
-                int64 flag;
-                if (enumInfo.TryGetConstantValue(StringID(buffer), flag))
-                {
-                    outFlags.SetFlag((uint8)flag, true);
-                    return true;
-                }
-            }
-
-            return false;
-        };
-
-        //-------------------------------------------------------------------------
-
-        size_t const length = str.Length();
-        for (auto i = 0u; i < length; i++)
-        {
-            if (str[i] == '|')
-            {
-                if (!ProcessReadValue())
-                {
-                    outFlags.ClearAllFlags();
-                    return false;
-                }
-                hasReadWhiteSpace = false;
-            }
-            else if (str[i] == ' ')
-            {
-                if (isReadingEnumValue)
-                {
-                    hasReadWhiteSpace = true;
-                }
-            }
-            else
-            {
-                // We read a white space while reading an enum value
-                if (hasReadWhiteSpace)
-                {
-                    outFlags.ClearAllFlags();
-                    return false;
-                }
-
-                isReadingEnumValue = true;
-                buffer[bufferIdx] = str[i];
-                bufferIdx++;
-                ENGINE_ASSERT(bufferIdx < 256);
-            }
-        }
-
-        //-------------------------------------------------------------------------
-
-        if (!ProcessReadValue())
-        {
-            outFlags.ClearAllFlags();
-            return false;
-        }
-
-        //-------------------------------------------------------------------------
-
-        return true;
-    }
-
-    inline static bool ConvertBitFlagsToString(EnumInfo const &enumInfo, BitFlags const &flags, String &strValue)
-    {
-        strValue.Clear();
-
-        for (auto i = 0u; i < 32; i++)
-        {
-            if (flags.IsFlagSet((uint8_t)i))
-            {
-                StringID label;
-                if (!enumInfo.TryGetConstantLabel(i, label))
-                {
-                    strValue.Clear();
-                    return false;
-                }
-
-                strValue += label.ToString();
-                strValue += "|";
-            }
-        }
-
-        //-------------------------------------------------------------------------
-
-        if (!strValue.IsEmpty())
-        {
-            strValue.Remove(strValue.Length() - 1, 1);
-        }
-
-        return true;
-    }*/
 
     //-------------------------------------------------------------------------
 
@@ -644,36 +515,6 @@ namespace SE
             }
             break;*/
 
-            /*case TypeIDCore::BitFlags:
-            {
-//				std::strtol(str.Get(), nullptr, 0)
-				const Char* strChar = str.Get();
-				uint32 bitValue;
-				if (StringUtils::ParseHex(strChar, &bitValue))
-				{
-					LOG_WARNING("TypeSystem", "Core Type Conversions Invalid BitFlags string encountered: {0}", str.Get());
-					return false;
-				}
-				reinterpret_cast<BitFlags *>(pValue)->Set(bitValue);
-            }
-            break;
-
-            case TypeIDCore::TBitFlags:
-            {
-                EnumInfo const *pEnumInfo = Types::GetEnumInfo(templateArgumentTypeID);
-                if (pEnumInfo == nullptr)
-                {
-                    LOG_WARNING("TypeSystem", "Core Type Conversions Unknown enum class ({0}) for TBitFlags", templateArgumentTypeID.ToStringID());
-                    return false;
-                }
-
-                if (!ConvertStringToBitFlags(*pEnumInfo, str, *reinterpret_cast<BitFlags *>(pValue)))
-                {
-                    LOG_WARNING("TypeSystem", "Core Type Conversions Failed to convert string ({0}) into valid TBitFlags<{0}>", str.Get(), templateArgumentTypeID.ToStringID());
-                    return false;
-                }
-            }
-            break;*/
 
             default:
             {
@@ -974,30 +815,6 @@ namespace SE
             }
             break;*/
 
-            /*
-            case TypeIDCore::BitFlags:
-            {
-                strValue = StringUtils::ToString(reinterpret_cast<BitFlags const *>(pValue)->Get());
-            }
-            break;
-
-            case TypeIDCore::TBitFlags:
-            {
-                TypeEnumInfo const *pEnumInfo = Types::GetEnumInfo(templateArgumentTypeID);
-                if (pEnumInfo == nullptr)
-                {
-                    LOG_WARNING("TypeSystem", "Core Type Conversions Unknown enum class ({0}) for TBitFlags", templateArgumentTypeID.ToStringID());
-                    return false;
-                }
-
-                if (!ConvertBitFlagsToString(*pEnumInfo, *reinterpret_cast<BitFlags const *>(pValue), strValue))
-                {
-                    LOG_WARNING("TypeSystem", "Core Type Conversions Failed to convert string ({0}) into valid TBitFlags<%s>", strValue.Get(), templateArgumentTypeID.ToStringID());
-                    return false;
-                }
-            }
-            break;
-            */
 
             default:
             {
@@ -1297,13 +1114,6 @@ namespace SE
             }
             break;*/
 
-            /*case TypeIDCore::BitFlags:
-            case TypeIDCore::TBitFlags:
-            {
-				BitFlags const* value = reinterpret_cast<BitFlags const *>(pValue);
-				stream.Write(value->Get());
-            }
-            break;*/
 
             default:
             {
@@ -1606,14 +1416,6 @@ namespace SE
             }
             break;*/
 
-            /*case TypeIDCore::BitFlags:
-            case TypeIDCore::TBitFlags:
-            {
-				uint32 value;
-				stream.Read(value);
-				reinterpret_cast<BitFlags *>(pValue)->Set(value);
-            }
-            break;*/
 
             default:
             {
@@ -1873,13 +1675,6 @@ namespace SE
             }*/
 
 
-            /*
-            case TypeIDCore::BitFlags:
-            case TypeIDCore::TBitFlags:
-            {
-                return ConvertToBinary<BitFlags>(typeID, templateArgumentTypeID, strValue, byteArray);
-            }
-            */
 
 
             default:
@@ -1897,15 +1692,8 @@ namespace SE
 
     bool IsValidStringValueForType(TypeID typeID, TypeID templateArgumentTypeID, String const &strValue)
     {
-        // Special cases: Enums and TBitFlags
-        /*if (typeID == TypeIDCore::TBitFlags)
-        {
-            TypeEnumInfo const *pEnumInfo = Types::GetEnumInfo(templateArgumentTypeID);
-            ENGINE_ASSERT(pEnumInfo != nullptr);
-            BitFlags flags;
-            return ConvertStringToBitFlags(*pEnumInfo, strValue, flags);
-        }
-        else */if (!IsCoreType(typeID)) // Enums has unique typeIDs
+        // Special cases: Enums
+        if (!IsCoreType(typeID)) // Enums has unique typeIDs
         {
             auto const pEnumInfo = Types::GetEnumInfo(typeID);
             ENGINE_ASSERT(pEnumInfo != nullptr);

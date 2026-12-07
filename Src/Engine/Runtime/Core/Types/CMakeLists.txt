@@ -5,8 +5,6 @@ add_subdirectory(Strings)
 RUNTIME_ADD(
 		Variable.h
 		Variable.cpp
-		BitFlags.h
-		BitFlagsUtility.h
 		Property.h
 
 		Delegate.h

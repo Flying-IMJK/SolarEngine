@@ -46,11 +46,19 @@ namespace SE
         });
 
         StringBuilder builder;
-        for (ShaderVariant& v : m_VariantList)
+        int count = m_VariantList.Count();
+        for (int i = 0; i < count; ++i)
         {
+            ShaderVariant& v = m_VariantList[i];
+
             builder.Append(v.name);
             builder.Append(SE_TEXT("="));
             builder.Append(v.value);
+
+            if (count > 1 && i < count)
+            {
+                builder.Append(SE_TEXT(","));
+            }
         }
 
         return StringID(builder.ToString());

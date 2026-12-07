@@ -8,7 +8,15 @@
 
 namespace SE
 {
-	Dictionary<uint32, String> g_stringCache;
+    struct StringIDDefaultHash
+    {
+        uint32 operator()(const uint32& key) const
+        {
+            return key;
+        }
+    };
+
+	Dictionary<uint32, String, HeapAllocation, StringIDDefaultHash> g_stringCache;
 	CriticalSection g_stringCacheMutex;
 
     //-------------------------------------------------------------------------

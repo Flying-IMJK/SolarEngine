@@ -5,7 +5,6 @@
 
 #include "Runtime/API.h"
 #include "Runtime/Core/Types/Collections/DataContainer.h"
-#include "Runtime/Core/Types/BitFlags.h"
 
 namespace SE
 {
