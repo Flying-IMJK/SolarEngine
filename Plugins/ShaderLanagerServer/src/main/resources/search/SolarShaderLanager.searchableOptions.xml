@@ -1,0 +1,9 @@
+<options>
+    <configurable id="com.solar.shaderlanager.settings" configurable_name="SolarShader">
+        <option name="solarshader" hit="SolarShader"/>
+        <option name="solarshaderlanagerconfig.xml" hit="Configuration file"/>
+        <option name="configuration" hit="Configuration file"/>
+        <option name="path" hit="Configuration file"/>
+        <option name="generate" hit="Generate configuration file"/>
+    </configurable>
+</options>

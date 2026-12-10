@@ -1,0 +1,39 @@
+<idea-plugin>
+    <id>com.solar.shaderlanager</id>
+    <name>SolarShaderLanager</name>
+    <vendor>kingsoft</vendor>
+    <description><![CDATA[
+        SolarShader shading language support for Rider using the official Slang language server.
+        Slang 2026.18 is automatically downloaded and managed by the plugin for Windows x64.
+        Configure search paths and predefined macros in the project-root SolarShaderLanagerConfig.xml.
+        Settings | Languages &amp; Frameworks | SolarShader shows the configuration file path.
+    ]]></description>
+
+    <depends>com.intellij.modules.rider</depends>
+    <depends>com.intellij.modules.lsp</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <notificationGroup id="SolarShader Configuration" displayType="BALLOON"/>
+        <postStartupActivity implementation="com.solar.shaderlanager.SolarShaderProjectActivity"/>
+        <gotoDeclarationHandler implementation="com.solar.shaderlanager.SolarShaderNavigationHandler" order="first"/>
+        <fileType name="SolarShader" language="SolarShader" extensions="slang;slangh;material"
+                  implementationClass="com.solar.shaderlanager.SolarShaderFileType" fieldName="INSTANCE"/>
+        <lang.parserDefinition language="SolarShader"
+                               implementationClass="com.solar.shaderlanager.SolarShaderParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="SolarShader"
+                                       implementationClass="com.solar.shaderlanager.SolarShaderSyntaxHighlighterFactory"/>
+        <lang.braceMatcher language="SolarShader"
+                           implementationClass="com.solar.shaderlanager.SolarShaderBraceMatcher"/>
+        <lang.foldingBuilder language="SolarShader"
+                             implementationClass="com.solar.shaderlanager.SolarShaderFoldingBuilder"/>
+        <lang.commenter language="SolarShader"
+                        implementationClass="com.solar.shaderlanager.SolarShaderCommenter"/>
+        <projectConfigurable parentId="language" id="com.solar.shaderlanager.settings"
+                             displayName="SolarShader"
+                             instance="com.solar.shaderlanager.SolarShaderConfigurable"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij.platform.lsp">
+        <integrationProvider implementation="com.solar.shaderlanager.SolarShaderLspIntegrationProvider"/>
+    </extensions>
+</idea-plugin>

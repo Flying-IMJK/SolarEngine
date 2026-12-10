@@ -1,0 +1,10 @@
+<SolarShaderLanagerConfig>
+  <searchPaths>
+    <path>Shaders</path>
+    <path>Shaders/Include</path>
+  </searchPaths>
+  <predefinedMacros>
+    <macro>USE_NORMAL_MAP</macro>
+    <macro>QUALITY=2</macro>
+  </predefinedMacros>
+</SolarShaderLanagerConfig>
