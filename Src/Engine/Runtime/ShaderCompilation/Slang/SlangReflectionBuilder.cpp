@@ -64,24 +64,25 @@ namespace SE
 		{
 			switch (kind)
 			{
-			case slang::TypeReflection::Kind::Scalar:
-			case slang::TypeReflection::Kind::Vector:
-			case slang::TypeReflection::Kind::Matrix:
-				return SE_TEXT("Basic");
-			case slang::TypeReflection::Kind::Struct:
-				return SE_TEXT("Struct");
-			case slang::TypeReflection::Kind::Array:
-				return SE_TEXT("Array");
-			case slang::TypeReflection::Kind::Resource:
-			case slang::TypeReflection::Kind::SamplerState:
-			case slang::TypeReflection::Kind::TextureBuffer:
-			case slang::TypeReflection::Kind::ShaderStorageBuffer:
-				return SE_TEXT("Resource");
-			case slang::TypeReflection::Kind::ConstantBuffer:
-			case slang::TypeReflection::Kind::ParameterBlock:
-				return SE_TEXT("ParameterBlock");
-			default:
-				return SE_TEXT("Unsupported");
+                case slang::TypeReflection::Kind::Enum:
+                case slang::TypeReflection::Kind::Scalar:
+                case slang::TypeReflection::Kind::Vector:
+                case slang::TypeReflection::Kind::Matrix:
+                    return SE_TEXT("Basic");
+                case slang::TypeReflection::Kind::Struct:
+                    return SE_TEXT("Struct");
+                case slang::TypeReflection::Kind::Array:
+                    return SE_TEXT("Array");
+                case slang::TypeReflection::Kind::Resource:
+                case slang::TypeReflection::Kind::SamplerState:
+                case slang::TypeReflection::Kind::TextureBuffer:
+                case slang::TypeReflection::Kind::ShaderStorageBuffer:
+                    return SE_TEXT("Resource");
+                case slang::TypeReflection::Kind::ConstantBuffer:
+                case slang::TypeReflection::Kind::ParameterBlock:
+                    return SE_TEXT("ParameterBlock");
+                default:
+                    return SE_TEXT("Unsupported");
 			}
 		}
 
@@ -181,20 +182,21 @@ namespace SE
 		{
 			switch (kind)
 			{
-			case slang::TypeReflection::Kind::Scalar:
-			case slang::TypeReflection::Kind::Vector:
-			case slang::TypeReflection::Kind::Matrix:
-			case slang::TypeReflection::Kind::Struct:
-			case slang::TypeReflection::Kind::Array:
-			case slang::TypeReflection::Kind::Resource:
-			case slang::TypeReflection::Kind::SamplerState:
-			case slang::TypeReflection::Kind::TextureBuffer:
-			case slang::TypeReflection::Kind::ShaderStorageBuffer:
-			case slang::TypeReflection::Kind::ConstantBuffer:
-			case slang::TypeReflection::Kind::ParameterBlock:
-				return true;
-			default:
-				return false;
+                case slang::TypeReflection::Kind::Enum:
+                case slang::TypeReflection::Kind::Scalar:
+                case slang::TypeReflection::Kind::Vector:
+                case slang::TypeReflection::Kind::Matrix:
+                case slang::TypeReflection::Kind::Struct:
+                case slang::TypeReflection::Kind::Array:
+                case slang::TypeReflection::Kind::Resource:
+                case slang::TypeReflection::Kind::SamplerState:
+                case slang::TypeReflection::Kind::TextureBuffer:
+                case slang::TypeReflection::Kind::ShaderStorageBuffer:
+                case slang::TypeReflection::Kind::ConstantBuffer:
+                case slang::TypeReflection::Kind::ParameterBlock:
+                    return true;
+                default:
+                    return false;
 			}
 		}
 
@@ -1435,7 +1437,7 @@ namespace SE
 	bool SlangShaderCompiler::BuildReflection(
 		slang::IComponentType* linked,
 		const List<ShaderStage>& stages,
-		const SlangInt targetIndex,
+		const int targetIndex,
 		slang::ProgramLayout* layout,
 		ShaderReflectionIR& output,
 		String& error)

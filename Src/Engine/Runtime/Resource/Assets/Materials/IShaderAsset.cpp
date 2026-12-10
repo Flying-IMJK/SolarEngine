@@ -5,6 +5,7 @@
 #include <Runtime/Core/Platform/FileSystem.h>
 #include <Runtime/Core/Serialization/MemoryReadStream.h>
 #include <Runtime/Core/Serialization/MemoryWriteStream.h>
+#include <Runtime/Core/Types/DateTime.h>
 
 #include "Runtime/Resource/Importers/AssetsImportingSystem.h"
 #include <Runtime/Graphics/GPUDevice.h>
@@ -16,7 +17,6 @@
 #if SE_EDITOR
 #include <Runtime/Core/Serialization/Json.h>
 #include <Runtime/EngineContext.h>
-#include <Runtime/ShaderCompilation/Slang/SlangShaderCompiler.h>
 #endif
 
 namespace SE
@@ -156,11 +156,15 @@ namespace SE
     {
         result.Data.Release();
         result.Includes.Clear();
-        BinaryAsset* parent = GetShaderAsset();
+        result.Parameters.Clear();
+        result.reCompilation = false;
+        result.Profile       = ShaderProfile::Unknown;
+        BinaryAsset* parent  = GetShaderAsset();
         if (!parent || !GPUDevice::instance)
         {
             return false;
         }
+        result.Profile = GPUDevice::instance->GetShaderProfile();
 
 #if SE_EDITOR
         // Resolve the entry before checking caches so cache hits also retain source notifications.
@@ -209,7 +213,7 @@ namespace SE
         }
 #endif
 
-        const ShaderProfile                   profile    = GPUDevice::instance->GetShaderProfile();
+        const ShaderProfile                   profile    = result.Profile;
         const int32                           chunkIndex = GetCacheChunkIndex(profile);
         const auto                            mode       = ShaderStorage::GetCachingMode();
         ShaderCacheManager::CachedEntryHandle entry;
@@ -288,6 +292,7 @@ namespace SE
             result.Includes = MoveTemp(cachedIncludes);
 #endif
             result.Data.Copy(cache);
+            result.reCompilation = false;
             return true;
         }
 
@@ -325,8 +330,7 @@ namespace SE
         request.SourceCode       = source.Get();
         request.SourceCodeLength = source.Length();
 
-        SlangShaderCompiler compiler;
-        ShaderCompileResult compiled = compiler.Compile(request);
+        ShaderCompileResult compiled = ShadersCompilation::CompileSlang(request);
         for (const String& path : compiled.SourceDependencies)
         {
             if (!FileSystem::AreFilePathsEqual(path, parent->GetPath()) && !result.Includes.Contains(path))
@@ -342,7 +346,26 @@ namespace SE
         }
 
         result.Data.Copy(compiled.ShaderData);
-        MemoryWriteStream metadata;
+        result.Parameters = MoveTemp(compiled.Parameters);
+
+        result.reCompilation = true;
+        return true;
+#else
+        LOG_ERROR("Resource", "Missing or invalid precompiled ShaderArtifact shader '{0}': {1}", parent->ToString(), error);
+        return false;
+#endif
+    }
+
+#if SE_EDITOR
+    bool IShaderAsset::SaveShaderCache(const ShaderCacheResult& result)
+    {
+        BinaryAsset* parent = GetShaderAsset();
+        if (!parent)
+            return false;
+        const ShaderProfile profile    = result.Profile;
+        const int32         chunkIndex = GetCacheChunkIndex(profile);
+        const auto          mode       = ShaderStorage::GetCachingMode();
+        MemoryWriteStream   metadata;
         WriteDependencies(metadata, result.Data, profile, result.Includes);
 
         if (mode == ShaderStorage::CachingMode::AssetInternal)
@@ -362,6 +385,8 @@ namespace SE
         }
         else if (mode == ShaderStorage::CachingMode::ProjectCache)
         {
+            ShaderCacheManager::CachedEntryHandle entry;
+            ShaderCacheManager::TryGetEntry(profile, parent->GetID(), entry);
             MemoryWriteStream writer;
             writer.WriteBytes(result.Data.Get(), result.Data.Length());
             if (!ShaderCacheManager::SetCache(profile, entry, writer) ||
@@ -370,12 +395,10 @@ namespace SE
                 LOG_WARNING("Resource", "Cannot save ShaderArtifact shader cache '{0}'.", parent->ToString());
             }
         }
+
         return true;
-#else
-        LOG_ERROR("Resource", "Missing or invalid precompiled ShaderArtifact shader '{0}': {1}", parent->ToString(), error);
-        return false;
-#endif
     }
+#endif
 
     void IShaderAsset::RegisterForShaderReloads(Asset* pAsset, const ShaderCacheResult& cache)
     {

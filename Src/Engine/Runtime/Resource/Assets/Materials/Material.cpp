@@ -2,9 +2,11 @@
 #include <Runtime/Resource/Assets/Materials/Material.h>
 
 #include <Runtime/Core/Encoding.h>
+#include <Runtime/Core/Platform/FileSystem.h>
 #include <Runtime/Core/Serialization/MemoryReadStream.h>
 #include <Runtime/Core/Serialization/MemoryWriteStream.h>
 #include <Runtime/Core/Thread/Threading.h>
+
 #include <Runtime/Graphics/Base/GPUUtils.h>
 #include <Runtime/Graphics/GPUDevice.h>
 #include <Runtime/Graphics/Shaders/GPUShader.h>
@@ -12,10 +14,12 @@
 #include <Runtime/Resource/Assets/Materials/ShaderCacheManager.h>
 #include <Runtime/Resource/Factories/BinaryAssetFactory.h>
 #include <Runtime/ShaderCompilation/ShaderCompileTypes.h>
+#include <Runtime/Utilities/Variant.h>
 
 #if SE_EDITOR
 #include <Runtime/Core/Serialization/JsonWriters.hpp>
 #include <Runtime/Resource/Assets/Materials/Generator/MaterialGenerator.h>
+#include "Runtime/Graph/ShaderGraph.h"
 #endif
 
 namespace SE
@@ -121,6 +125,206 @@ namespace SE
 
 #endif
 
+    bool Material::BuildMaterialInfo(const List<MaterialParameterDeclaration>& declarations, MaterialInfo& info, String& error) const
+    {
+        const MaterialParameterDeclaration* root = nullptr;
+        for (const MaterialParameterDeclaration& declaration : declarations)
+        {
+            if (declaration.TypeName == SE_TEXT("MaterialInfo"))
+            {
+                if (root || declaration.Type != ShaderParameterType::Struct || !declaration.ParentPath.IsEmpty() || !declaration.IsReadOnly)
+                {
+                    error = SE_TEXT("A file material requires one read-only root MaterialInfo parameter.");
+                    return false;
+                }
+                root = &declaration;
+            }
+        }
+
+        if (!root)
+        {
+            error = SE_TEXT("Missing exported MaterialInfo variable.");
+            return false;
+        }
+
+        const Char*  names[]          = {SE_TEXT("Domain"),
+                                         SE_TEXT("BlendMode"),
+                                         SE_TEXT("ShadingModel"),
+                                         SE_TEXT("UsageFlags"),
+                                         SE_TEXT("FeaturesFlags"),
+                                         SE_TEXT("DecalBlendingMode"),
+                                         SE_TEXT("TransparentLightingMode"),
+                                         SE_TEXT("CullMode"),
+                                         SE_TEXT("MaskThreshold"),
+                                         SE_TEXT("OpacityThreshold"),
+                                         SE_TEXT("TessellationMode"),
+                                         SE_TEXT("MaxTessellationFactor")};
+        const Char*  types[]          = {SE_TEXT("MaterialDomain"),
+                                         SE_TEXT("MaterialBlendMode"),
+                                         SE_TEXT("MaterialShadingModel"),
+                                         SE_TEXT("MaterialUsage"),
+                                         SE_TEXT("MaterialFeatures"),
+                                         SE_TEXT("MaterialDecalBlendingMode"),
+                                         SE_TEXT("MaterialTransparentLightingMode"),
+                                         SE_TEXT("CullMode"),
+                                         SE_TEXT("float"),
+                                         SE_TEXT("float"),
+                                         SE_TEXT("TessellationMethod"),
+                                         SE_TEXT("int")};
+        uint32       values[12]       = {};
+        float        maskThreshold    = 0;
+        float        opacityThreshold = 0;
+        bool         found[12]        = {};
+        const String rootPath(root->ShaderName.ToString());
+        for (const MaterialParameterDeclaration& declaration : declarations)
+        {
+            if (declaration.ParentPath != rootPath)
+            {
+                continue;
+            }
+            int32 field = -1;
+            for (int32 index = 0; index < 12; index++)
+            {
+                if (declaration.ShaderName.ToString() == rootPath + SE_TEXT(".") + names[index])
+                {
+                    field = index;
+                }
+            }
+            const ShaderParameterType expected = field == 8 || field == 9 ? ShaderParameterType::Float : field == 11 ? ShaderParameterType::Integer : field == 3 || field == 4 ? ShaderParameterType::Flags : ShaderParameterType::Enum;
+            if (field == -1 || found[field] || declaration.Type != expected || declaration.TypeName != types[field] || !declaration.IsReadOnly || declaration.DefaultValue.Length() != sizeof(uint32))
+            {
+                error = String::Format(SE_TEXT("Invalid MaterialInfo field declaration: {0}"), declaration.ShaderName.ToString());
+                return false;
+            }
+            found[field] = true;
+            Platform::MemoryCopy(&values[field], declaration.DefaultValue.Get(), sizeof(uint32));
+            if (field == 8)
+                Platform::MemoryCopy(&maskThreshold, declaration.DefaultValue.Get(), sizeof(float));
+            if (field == 9)
+                Platform::MemoryCopy(&opacityThreshold, declaration.DefaultValue.Get(), sizeof(float));
+        }
+        for (bool present : found)
+            if (!present)
+            {
+                error = SE_TEXT("MaterialInfo fields are incomplete.");
+                return false;
+            }
+        if ((values[0] != static_cast<uint32>(MaterialDomain::Surface) && values[0] != static_cast<uint32>(MaterialDomain::GUI)) || values[1] > 3 || values[2] > 3 || (values[3] & ~0x7fu) || (values[4] & ~0xffeu) || values[5] > 3 ||
+            values[6] > 1 || values[7] > 2 || values[10] > 3 || values[11] > 64 || !(maskThreshold >= 0 && maskThreshold <= 1) || !(opacityThreshold >= 0 && opacityThreshold <= 1) ||
+            (values[10] != 0 && (values[11] == 0 || (GPUDevice::instance && !GPUUtils::CanSupportTessellation(GPUDevice::instance->GetShaderProfile())))))
+        {
+            error = SE_TEXT("Unsupported or invalid MaterialInfo configuration.");
+            return false;
+        }
+        info.Domain                  = static_cast<MaterialDomain>(values[0]);
+        info.BlendMode               = static_cast<MaterialBlendMode>(values[1]);
+        info.ShadingModel            = static_cast<MaterialShadingModel>(values[2]);
+        info.UsageFlags              = static_cast<MaterialUsage>(values[3]);
+        info.FeaturesFlags           = static_cast<MaterialFeatures>(values[4]);
+        info.DecalBlendingMode       = static_cast<MaterialDecalBlendingMode>(values[5]);
+        info.TransparentLightingMode = static_cast<MaterialTransparentLightingMode>(values[6]);
+        info.CullMode                = static_cast<CullMode>(values[7]);
+        info.MaskThreshold           = maskThreshold;
+        info.OpacityThreshold        = opacityThreshold;
+        info.TessellationMode        = static_cast<TessellationMethod>(values[10]);
+        info.MaxTessellationFactor   = static_cast<int32>(values[11]);
+        return true;
+    }
+
+    void Material::SyncShaderParameters(const List<MaterialParameterDeclaration>& declarations)
+    {
+        MaterialParams previous;
+        Params.Clone(previous);
+        Params.Resize(0);
+        Params.Resize(declarations.Count(), false);
+
+        String materialInfoPath;
+        for (const MaterialParameterDeclaration& declaration : declarations)
+        {
+            if (declaration.TypeName == SE_TEXT("MaterialInfo") && declaration.ParentPath.IsEmpty())
+            {
+                materialInfoPath = declaration.ShaderName.ToString();
+                break;
+            }
+        }
+
+        int32 parameterIndex = 0;
+        for (const MaterialParameterDeclaration& declaration : declarations)
+        {
+            const String path(declaration.ShaderName.ToString());
+            // CPU configuration never becomes an editable Shader parameter, including its numeric fields.
+            if (path == materialInfoPath || path.StartsWith(materialInfoPath + SE_TEXT(".")))
+                continue;
+
+            MaterialParameterType type;
+            switch (declaration.Type)
+            {
+                case ShaderParameterType::Bool:
+                    type = MaterialParameterType::Bool;
+                    break;
+                case ShaderParameterType::Integer:
+                    type = MaterialParameterType::Integer;
+                    break;
+                case ShaderParameterType::Float:
+                    type = MaterialParameterType::Float;
+                    break;
+                case ShaderParameterType::Vector2:
+                    type = MaterialParameterType::Vector2;
+                    break;
+                case ShaderParameterType::Vector3:
+                    type = MaterialParameterType::Vector3;
+                    break;
+                case ShaderParameterType::Vector4:
+                    type = MaterialParameterType::Vector4;
+                    break;
+                case ShaderParameterType::Color:
+                    type = MaterialParameterType::Color;
+                    break;
+                case ShaderParameterType::Matrix:
+                    type = MaterialParameterType::Matrix;
+                    break;
+                case ShaderParameterType::Texture:
+                    type = MaterialParameterType::Texture;
+                    break;
+                case ShaderParameterType::CubeTexture:
+                    type = MaterialParameterType::CubeTexture;
+                    break;
+                default:
+                    // Struct nodes and Enum/Flags remain compile reflection data for this iteration.
+                    continue;
+            }
+
+            MaterialParameter& parameter = Params[parameterIndex++];
+            parameter.m_Type             = type;
+            parameter.m_Name             = declaration.Name;
+            parameter.m_ShaderName       = declaration.ShaderName;
+            parameter.m_TypeName         = declaration.TypeName;
+            parameter.m_IsPublic         = true;
+            parameter.m_Override         = true;
+            if (type == MaterialParameterType::Bool)
+            {
+                uint32 value = 0;
+                Platform::MemoryCopy(&value, declaration.DefaultValue.Get(), sizeof(value));
+                parameter._asBool = value != 0;
+            }
+            else if (declaration.GetValueSize() != 0)
+                Platform::MemoryCopy(parameter.AsData, declaration.DefaultValue.Get(), declaration.GetValueSize());
+
+            for (const MaterialParameter& old : previous)
+            {
+                if (old.m_ShaderName == declaration.ShaderName && old.m_Type == type && old.m_TypeName == declaration.TypeName)
+                {
+                    parameter.m_ParamId = old.m_ParamId;
+                    if (parameter.TrySetValue(old.GetValue()) == MaterialParameterSetResult::Success)
+                        parameter.m_Override = old.m_Override;
+                    break;
+                }
+            }
+        }
+        Params.Resize(parameterIndex);
+        Params.UpdateHash();
+    }
+
     Asset::LoadResult Material::load()
     {
         ENGINE_ASSERT(m_MaterialShader == nullptr);
@@ -143,9 +347,27 @@ namespace SE
 #undef IS_GPU_NOT_READY
 
 #if SE_EDITOR
-        // A failed load may be retried without Unload().
         UnregisterForShaderReloads(this);
 #endif
+
+        if (!IsGraphShader())
+        {
+            Params.Dispose();
+            if (HasChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS))
+            {
+                if (!LoadChunks(GET_CHUNK_FLAG(SHADER_FILE_CHUNK_MATERIAL_PARAMS)))
+                {
+                    return LoadResult::MissingDataChunk;
+                }
+                const StorageChunk* chunk = GetChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS);
+                MemoryReadStream    stream(chunk->Get(), chunk->Size());
+                if (Params.Load(&stream))
+                {
+                    LOG_ERROR("Resource", "Invalid file material parameters; reimport '{0}'.", ToString());
+                    return LoadResult::InvalidData;
+                }
+            }
+        }
 
         // Special case for Null renderer
         if (IsNullRenderer())
@@ -159,7 +381,7 @@ namespace SE
                 return LoadResult::Failed;
             }
             materialParamsChunk = GetChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS);
-            if (materialParamsChunk != nullptr && materialParamsChunk->IsValid())
+            if (IsGraphShader() && materialParamsChunk != nullptr && materialParamsChunk->IsValid())
             {
                 MemoryReadStream materialParamsStream(materialParamsChunk->Get(), materialParamsChunk->Size());
                 if (Params.Load(&materialParamsStream))
@@ -168,11 +390,17 @@ namespace SE
                     return LoadResult::Failed;
                 }
             }
-            else
+            else if (IsGraphShader())
             {
-                // Don't use parameters
                 Params.Dispose();
             }
+
+#if SE_EDITOR
+            if (!Save())
+            {
+                return LoadResult::Failed;
+            }
+#endif
             ParamsChanged();
             return LoadResult::Ok;
         }
@@ -309,7 +537,7 @@ namespace SE
 
         // Load material parameters
         materialParamsChunk = GetChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS);
-        if (materialParamsChunk != nullptr && materialParamsChunk->IsValid())
+        if (IsGraphShader() && materialParamsChunk != nullptr && materialParamsChunk->IsValid())
         {
             MemoryReadStream materialParamsStream(materialParamsChunk->Get(), materialParamsChunk->Size());
             if (Params.Load(&materialParamsStream))
@@ -318,9 +546,8 @@ namespace SE
                 return LoadResult::Failed;
             }
         }
-        else
+        else if (IsGraphShader())
         {
-            // Don't use parameters
             Params.Dispose();
         }
 
@@ -349,35 +576,57 @@ namespace SE
             return LoadResult::Failed;
         }
 
+#if SE_EDITOR
+        // Graph keeps its original cache publication point; file materials first consume their parameters.
+        if (IsGraphShader() && shaderCache.reCompilation && !SaveShaderCache(shaderCache))
+            return LoadResult::Failed;
+#endif
+
+        if (!IsGraphShader() && shaderCache.reCompilation)
+        {
+            // Compile declarations generate CPU configuration; cache loads use the saved material header.
+            MaterialInfo info;
+            String       error;
+            if (!BuildMaterialInfo(shaderCache.Parameters, info, error))
+            {
+                LOG_ERROR("Resource", "{0}: {1}", ToString(), error);
+                return LoadResult::InvalidData;
+            }
+            SyncShaderParameters(shaderCache.Parameters);
+            m_ShaderHeader.Material.Info = info;
+        }
+
         MemoryReadStream shaderCacheStream(shaderCache.Data.Get(), shaderCache.Data.Length());
 #if GPU_ENABLE_RESOURCE_NAMING
         const StringView name(GetPath());
 #else
         const StringView name;
 #endif
-        m_MaterialShader = MaterialShader::Create(name, shaderCacheStream, m_ShaderHeader.Material.Info);
-        if (!m_MaterialShader)
+        MaterialShader* materialShader = MaterialShader::Create(name, shaderCacheStream, m_ShaderHeader.Material.Info);
+        if (!materialShader)
         {
             LOG_WARNING("Resource", "Cannot load material.");
             return LoadResult::Failed;
         }
 
-        if (!IsGraphShader())
-        {
 #if SE_EDITOR
-            const bool parametersChanged = Params.SyncShaderParameters(m_MaterialShader->GetShader()->GetArtifact().MaterialParameters);
-            // Persist newly reflected parameter IDs before instances can reference them.
-            if (parametersChanged && !Save())
-            {
-                LOG_ERROR("Resource", "Cannot save material parameter declarations for '{0}'.", ToString());
-                Delete(m_MaterialShader);
-                m_MaterialShader = nullptr;
-                return LoadResult::Failed;
-            }
-#else
-            Params.SyncShaderParameters(m_MaterialShader->GetShader()->GetArtifact().MaterialParameters);
-#endif
+        bool saved = true;
+        if (IsGraphShader())
+        {
+            saved = Save();
         }
+        else if (shaderCache.reCompilation)
+        {
+            // Project cache timestamps must follow the asset that owns these parameters and CPU configuration.
+            saved = (ShaderStorage::GetCachingMode() == ShaderStorage::CachingMode::AssetInternal || Save()) && SaveShaderCache(shaderCache);
+        }
+        if (!saved)
+        {
+            Delete(materialShader);
+            return LoadResult::Failed;
+        }
+#endif
+        m_MaterialShader = materialShader;
         ParamsChanged();
 
         return LoadResult::Ok;
@@ -420,12 +669,9 @@ namespace SE
     {
         // Base
         IShaderAsset::InitCompilationRequest(request, preamble);
+        request.CompileMaterialParameter = !IsGraphShader();
         if (!IsGraphShader())
-        {
-            // File materials declare complete Programs and their own compilation definitions.
             return;
-        }
-
         // Ensure that this call is valid (material features switches may depend on target compilation platform)
         ENGINE_ASSERT(request.Targets[0] != ShaderProfile::Unknown);
 
@@ -482,43 +728,24 @@ namespace SE
         define("USE_GBUFFER_CUSTOM_DATA", Numbers[useCustomData ? 1 : 0]);
         define("USE_REFLECTIONS",
                Numbers[EnumHasAnyFlags(info.FeaturesFlags, MaterialFeatures::DisableReflections) ? 0 : 1]);
-        if (!EnumHasAnyFlags(info.FeaturesFlags, MaterialFeatures::DisableReflections) && EnumHasAnyFlags(info.FeaturesFlags, MaterialFeatures::ScreenSpaceReflections))
-            define("MATERIAL_REFLECTIONS", Numbers[1]);
+        define("MATERIAL_REFLECTIONS", Numbers[!EnumHasAnyFlags(info.FeaturesFlags, MaterialFeatures::DisableReflections) && EnumHasAnyFlags(info.FeaturesFlags, MaterialFeatures::ScreenSpaceReflections) ? 1 : 0]);
         define("USE_FOG", Numbers[EnumHasAnyFlags(info.FeaturesFlags, MaterialFeatures::DisableFog) ? 0 : 1]);
-        if (useForward)
-        {
-            define("USE_PIXEL_NORMAL_OFFSET_REFRACTION",
-                   Numbers[EnumHasAnyFlags(info.FeaturesFlags, MaterialFeatures::PixelNormalOffsetRefraction) ? 1 : 0]);
-            switch (info.TransparentLightingMode)
-            {
-            case MaterialTransparentLightingMode::Surface:
-                break;
-            case MaterialTransparentLightingMode::SurfaceNonDirectional:
-                define("LIGHTING_NO_DIRECTIONAL", "1");
-                break;
-            }
-        }
+        define("USE_PIXEL_NORMAL_OFFSET_REFRACTION", Numbers[useForward && EnumHasAnyFlags(info.FeaturesFlags, MaterialFeatures::PixelNormalOffsetRefraction) ? 1 : 0]);
+        define("LIGHTING_NO_DIRECTIONAL", Numbers[useForward && info.TransparentLightingMode == MaterialTransparentLightingMode::SurfaceNonDirectional ? 1 : 0]);
 
         // TODO: don't compile VS_Depth for deferred/forward materials if material doesn't use position offset or masking
 
         define("USE_TESSELLATION", Numbers[useTess ? 1 : 0]);
         define("TESSELLATION_IN_CONTROL_POINTS", "3");
+        define("MATERIAL_TESSELLATION", Numbers[useTess ? static_cast<int32>(info.TessellationMode) : 0]);
         if (useTess)
         {
-            switch (info.TessellationMode)
-            {
-            case TessellationMethod::Flat:
-                define("MATERIAL_TESSELLATION", "MATERIAL_TESSELLATION_FLAT");
-                break;
-            case TessellationMethod::PointNormal:
-                define("MATERIAL_TESSELLATION", "MATERIAL_TESSELLATION_PN");
-                break;
-            case TessellationMethod::Phong:
-                define("MATERIAL_TESSELLATION", "MATERIAL_TESSELLATION_PHONG");
-                break;
-            }
             define("MAX_TESSELLATION_FACTOR",
                    Numbers[Math::Min<int32>(info.MaxTessellationFactor, ARRAY_SIZE(Numbers) - 1)]);
+        }
+        else
+        {
+            define("MAX_TESSELLATION_FACTOR", "0");
         }
 
         // Helper macros (used by the parser)

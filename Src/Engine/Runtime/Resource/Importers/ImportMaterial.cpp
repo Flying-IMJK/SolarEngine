@@ -8,7 +8,6 @@
 #include <Runtime/Resource/Assets/Materials/Material.h>
 #include <Runtime/Resource/Assets/Materials/ShaderCacheManager.h>
 #include <Runtime/Resource/Importers/AssetsImportingSystem.h>
-#include <Runtime/Resource/Importers/CreateMaterial.h>
 #include <Runtime/Resource/Storage/AssetStorages.h>
 
 namespace SE
@@ -32,7 +31,6 @@ namespace SE
         ShaderStorage::Header header;
         Platform::MemoryClear(&header, sizeof(header));
         header.Material.GraphVersion = -1;
-        header.Material.Info         = MaterialOptions().Info;
         context.Data.CustomData.Copy(&header);
 
         if (!context.AllocateChunk(SHADER_FILE_CHUNK_SOURCE))
@@ -53,7 +51,7 @@ namespace SE
         sourceChunk->Data.Copy(reinterpret_cast<const byte*>(sourceDescription.GetString()), static_cast<int32>(sourceDescription.GetSize()));
         Encoding::EncryptBytes(sourceChunk->Get(), sourceChunk->Size());
 
-        // Preserve saved parameter values on reimport. Loading synchronizes them with the new declarations.
+        // Loading compiles the source once; reimport retains the author's saved values and identities.
         if (FileSystem::FileExists(context.TargetAssetPath))
         {
             const auto storage = AssetStorages::GetStorage(context.TargetAssetPath);

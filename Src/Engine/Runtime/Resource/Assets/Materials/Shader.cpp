@@ -53,7 +53,17 @@ namespace SE
         ShaderCacheResult cache;
         const bool hasShader = LoadShaderCache(cache);
         RegisterForShaderReloads(this, cache);
-        if (!hasShader || !m_GPUShader || !m_GPUShader->Load(cache.Data.Get(), cache.Data.Length()))
+        if (!hasShader)
+        {
+            return LoadResult::Failed;
+        }
+#if SE_EDITOR
+        if (cache.reCompilation && !SaveShaderCache(cache))
+        {
+            return LoadResult::Failed;
+        }
+#endif
+        if (!m_GPUShader || !m_GPUShader->Load(cache.Data.Get(), cache.Data.Length()))
         {
             return LoadResult::Failed;
         }

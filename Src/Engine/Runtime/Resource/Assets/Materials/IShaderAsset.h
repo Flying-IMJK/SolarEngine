@@ -28,10 +28,16 @@ namespace SE
 
         struct ShaderCacheResult
         {
-            // Owns raw ShaderArtifact bytes independently of asset chunks, including across Save().
-            BytesContainer Data;
-            List<String> Includes;
+            ShaderProfile                      Profile = ShaderProfile::Unknown;
+            BytesContainer                     Data;
+            List<String>                       Includes;
+            List<MaterialParameterDeclaration> Parameters;
+            bool                               reCompilation = false;
         };
+
+#if SE_EDITOR
+        bool SaveShaderCache(const ShaderCacheResult& cache);
+#endif
 
         bool LoadShaderCache(ShaderCacheResult& result);
         void RegisterForShaderReloads(Asset* pAsset, const ShaderCacheResult& cache);

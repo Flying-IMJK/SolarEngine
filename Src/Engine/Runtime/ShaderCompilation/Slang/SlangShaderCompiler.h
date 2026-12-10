@@ -5,21 +5,44 @@
 #include "Runtime/ShaderCompilation/ShaderCompileTypes.h"
 #include "Runtime/ShaderCompilation/Slang/Artifact/ShaderArtifact.h"
 
-#include <slang.h>
+namespace slang
+{
+    struct IGlobalSession;
+    struct ISession;
+    struct IComponentType;
+    struct ShaderReflection;
+    typedef struct ShaderReflection ProgramLayout;
+}
+
+namespace Slang
+{
+    template<typename T>
+    class ComPtr;
+}
 
 namespace SE
 {
-	class SE_API_RUNTIME SlangShaderCompiler
+    class SlangShaderFileSystem;
+
+    class SE_API_RUNTIME SlangShaderCompiler
 	{
 	public:
 		ShaderCompileResult Compile(const ShaderCompileRequest& request);
 
 	private:
-        bool MaterialParameters(slang::ProgramLayout* pLayout, List<ShaderMaterialParameter>& parameters, String& error);
+
+        bool CreateSession(slang::IGlobalSession* globalSession,
+                SlangShaderFileSystem&            fileSystem,
+                const ShaderProfile               profile,
+                const ShaderVariantPlan&          variant,
+                Slang::ComPtr<slang::ISession>&   session,
+                String&                           error);
+
+        List<String>& GetRootFilesPath();
 
         bool BuildReflection(slang::IComponentType*   linked,
                              const List<ShaderStage>& stages,
-                             SlangInt                 targetIndex,
+                             int                      targetIndex,
                              slang::ProgramLayout*    layout,
                              ShaderReflectionIR&      output,
                              String&                  error);
@@ -28,5 +51,6 @@ namespace SE
 		void AddSlangDiagnostics(void* diagnosticsBlob);
 
 		String m_Diagnostics;
+
 	};
 }

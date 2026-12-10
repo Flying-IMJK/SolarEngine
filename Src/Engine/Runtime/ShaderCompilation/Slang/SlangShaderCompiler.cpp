@@ -7,11 +7,10 @@
 #include <Runtime/Core/Types/Collections/Sorting.h>
 #include <Runtime/ShaderCompilation/Slang/Artifact/ShaderArtifact.h>
 #include <Runtime/ShaderCompilation/Slang/Artifact/ShaderArtifactReader.h>
-#include <Runtime/ShaderCompilation/Slang/Artifact/ShaderArtifactWriter.h>
 #include <Runtime/ShaderCompilation/Slang/Artifact/ShaderArtifactUtil.h>
+#include <Runtime/ShaderCompilation/Slang/Artifact/ShaderArtifactWriter.h>
 #include <Runtime/ShaderCompilation/Slang/SlangShaderFileSystem.h>
 #include <Runtime/ShaderCompilation/Slang/SlangVertexInputCompiler.h>
-
 
 #include <slang-com-ptr.h>
 #include <slang-tag-version.h>
@@ -21,6 +20,301 @@ namespace SE
 {
 	namespace
 	{
+	    enum class ShaderParamFlags : uint32
+        {
+            ShadeColorParam = 1 << 0,
+            ShadeParam = 1 << 1,
+
+            ShadeReadOnly = 1 << 2,
+            MAX = 1 << 3,
+            None = 1 << 31,
+        };
+
+        SE_ENUM_OPERATORS(ShaderParamFlags);
+
+        const char* GetShaderParamAttributeChar(ShaderParamFlags flag)
+        {
+            switch (flag) {
+                case ShaderParamFlags::ShadeColorParam:
+                    return "ShadeColorParam";
+                    break;
+                case ShaderParamFlags::ShadeParam:
+                    return "ShadeParam";
+                    break;
+                case ShaderParamFlags::ShadeReadOnly:
+                    return "ShadeReadOnly";
+                    break;
+                default: return "";
+            }
+        }
+
+        ShaderParamFlags GetVariableFlags(slang::VariableReflection* variable)
+        {
+            ShaderParamFlags currentFlags = ShaderParamFlags::None;
+            for (uint32 attributeIndex = 0; variable && attributeIndex < variable->getUserAttributeCount(); attributeIndex++)
+            {
+                slang::Attribute* attribute = variable->getUserAttributeByIndex(attributeIndex);
+
+                for (uint32 i = 0; (1 << i) < static_cast<uint32>(ShaderParamFlags::MAX); ++i)
+                {
+                    ShaderParamFlags flag = static_cast<ShaderParamFlags>(1 << i);
+                    if (ShaderArtifactUtil::IsAttribute(attribute, GetShaderParamAttributeChar(flag)))
+                    {
+                        currentFlags = EnumAddFlags(currentFlags, flag);
+                    }
+                }
+            }
+            return currentFlags;
+        }
+
+        bool GetPackedValueSize(slang::TypeReflection* pType, uint32& size)
+        {
+            if (!pType)
+                return false;
+            const auto kind = pType->getKind();
+            if (kind == slang::TypeReflection::Kind::Struct)
+            {
+                uint64 total = 0;
+                for (uint32 index = 0; index < pType->getFieldCount(); index++)
+                {
+                    uint32 fieldSize;
+                    if (!GetPackedValueSize(pType->getFieldByIndex(index)->getType(), fieldSize))
+                        return false;
+                    total += fieldSize;
+                }
+                if (total > Max_uint32)
+                    return false;
+                size = static_cast<uint32>(total);
+                return true;
+            }
+            if (kind == slang::TypeReflection::Kind::Resource)
+            {
+                size = 0;
+                return true;
+            }
+            slang::TypeReflection* scalar     = kind == slang::TypeReflection::Kind::Enum ? pType->getElementType() : pType;
+            const auto             scalarType = scalar ? scalar->getScalarType() : slang::TypeReflection::ScalarType::None;
+            if (scalarType != slang::TypeReflection::ScalarType::Bool && scalarType != slang::TypeReflection::ScalarType::Int32 && scalarType != slang::TypeReflection::ScalarType::UInt32 &&
+                scalarType != slang::TypeReflection::ScalarType::Float32)
+                return false;
+            size = 4;
+            if (kind == slang::TypeReflection::Kind::Vector)
+                size *= static_cast<uint32>(pType->getElementCount());
+            else if (kind == slang::TypeReflection::Kind::Matrix)
+                size *= pType->getRowCount() * pType->getColumnCount();
+            else if (kind != slang::TypeReflection::Kind::Scalar && kind != slang::TypeReflection::Kind::Enum)
+                return false;
+            return true;
+        }
+
+        bool ReadParameter(ShaderParamFlags currentFlags, slang::VariableReflection* pVariable, const String& path, const String& parentPath, bool inheritedReadOnly, const byte* pInheritedValue, List<MaterialParameterDeclaration>& parameters, String& error)
+        {
+            if (!pVariable || !pVariable->getType() || pVariable->findModifier(slang::Modifier::Static) || pVariable->findModifier(slang::Modifier::Const))
+            {
+                error = SE_TEXT("Material parameters require non-static, non-const variables: ") + path;
+                return false;
+            }
+            MaterialParameterDeclaration parameter;
+            parameter.ShaderName = StringID(path);
+            parameter.ParentPath = parentPath;
+            parameter.Name       = String(pVariable->getName());
+            parameter.IsReadOnly = inheritedReadOnly || EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShadeReadOnly);
+            bool isColor         = EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShadeColorParam);
+            for (uint32 index = 0; index < pVariable->getUserAttributeCount(); index++)
+            {
+                slang::Attribute* attribute = pVariable->getUserAttributeByIndex(index);
+                if (ShaderArtifactUtil::IsAttribute(attribute, "ShadeParam") || ShaderArtifactUtil::IsAttribute(attribute, "ShadeColorParam"))
+                {
+                    if (attribute->getArgumentCount() != 1 || !ShaderArtifactUtil::ReadAttributeString(attribute, 0, parameter.Name))
+                    {
+                        error = SE_TEXT("Material parameter requires one display name: ") + path;
+                        return false;
+                    }
+                }
+            }
+
+            slang::TypeReflection*      type = pVariable->getType();
+            const auto                  kind = type->getKind();
+            Slang::ComPtr<slang::IBlob> typeName;
+            if (!SLANG_SUCCEEDED(type->getFullName(typeName.writeRef())) || !typeName)
+            {
+                error = SE_TEXT("Cannot reflect material parameter type: ") + path;
+                return false;
+            }
+            parameter.TypeName = String(static_cast<const char*>(typeName->getBufferPointer()), typeName->getBufferSize());
+
+            if (kind == slang::TypeReflection::Kind::Struct)
+            {
+                parameter.Type = ShaderParameterType::Struct;
+            }
+            else if (kind == slang::TypeReflection::Kind::Enum)
+            {
+                const auto underlying = type->getElementType()->getScalarType();
+                const bool flags  = type->findAttributeByName("Flags") != nullptr;
+                if ((flags && underlying != slang::TypeReflection::ScalarType::UInt32) || (!flags && underlying != slang::TypeReflection::ScalarType::Int32))
+                {
+                    error = SE_TEXT("Enums require int and Flags require uint: ") + path;
+                    return false;
+                }
+                parameter.Type       = flags ? ShaderParameterType::Flags : ShaderParameterType::Enum;
+                parameter.IsUnsigned = flags;
+                for (uint32 index = 0; index < type->getFieldCount(); index++)
+                {
+                    slang::VariableReflection*  option = type->getFieldByIndex(index);
+                    Slang::ComPtr<slang::IBlob> value;
+                    if (!SLANG_SUCCEEDED(option->getDefaultValueBlob(value.writeRef())) || !value || value->getBufferSize() != sizeof(uint32))
+                    {
+                        error = SE_TEXT("Cannot reflect enum option: ") + path;
+                        return false;
+                    }
+                    uint32 bits;
+                    Platform::MemoryCopy(&bits, value->getBufferPointer(), sizeof(bits));
+                    parameter.EnumNames.Add(String(option->getName()));
+                    parameter.EnumValues.Add(bits);
+                }
+            }
+            else if (kind == slang::TypeReflection::Kind::Scalar)
+            {
+                switch (type->getScalarType())
+                {
+                    case slang::TypeReflection::ScalarType::Bool:
+                        parameter.Type = ShaderParameterType::Bool;
+                        break;
+                    case slang::TypeReflection::ScalarType::Int32:
+                        parameter.Type = ShaderParameterType::Integer;
+                        break;
+                    case slang::TypeReflection::ScalarType::Float32:
+                        parameter.Type = ShaderParameterType::Float;
+                        break;
+                    default:
+                        break;
+                }
+            }
+            else if (kind == slang::TypeReflection::Kind::Vector && type->getScalarType() == slang::TypeReflection::ScalarType::Float32)
+            {
+                switch (type->getElementCount())
+                {
+                    case 2:
+                        parameter.Type = ShaderParameterType::Vector2;
+                        break;
+                    case 3:
+                        parameter.Type = ShaderParameterType::Vector3;
+                        break;
+                    case 4:
+                        parameter.Type = ShaderParameterType::Vector4;
+                        break;
+                    default:
+                        break;
+                }
+            }
+            else if (kind == slang::TypeReflection::Kind::Matrix && type->getScalarType() == slang::TypeReflection::ScalarType::Float32 && type->getRowCount() == 4 && type->getColumnCount() == 4)
+            {
+                parameter.Type = ShaderParameterType::Matrix;
+            }
+            else if (kind == slang::TypeReflection::Kind::Resource && type->getResourceAccess() == SLANG_RESOURCE_ACCESS_READ)
+            {
+                if (type->getResourceShape() == SLANG_TEXTURE_2D)
+                    parameter.Type = ShaderParameterType::Texture;
+                else if (type->getResourceShape() == SLANG_TEXTURE_CUBE)
+                    parameter.Type = ShaderParameterType::CubeTexture;
+            }
+
+            if (isColor)
+            {
+                if (parameter.Type != ShaderParameterType::Vector4)
+                {
+                    error = SE_TEXT("ShadeColorParam requires float4: ") + path;
+                    return false;
+                }
+                parameter.Type = ShaderParameterType::Color;
+            }
+
+            if (parameter.Type == ShaderParameterType::Invalid)
+            {
+                error = SE_TEXT("Unsupported material parameter type: ") + path;
+                return false;
+            }
+
+            uint32 packedSize;
+            if (!GetPackedValueSize(type, packedSize))
+            {
+                error = SE_TEXT("Unsupported aggregate initializer: ") + path;
+                return false;
+            }
+
+            Slang::ComPtr<slang::IBlob> initialValue;
+            const byte*                 data = pInheritedValue;
+            if (!data && packedSize != 0)
+            {
+                if (!SLANG_SUCCEEDED(pVariable->getDefaultValueBlob(initialValue.writeRef())) || (initialValue && initialValue->getBufferSize() != packedSize))
+                {
+                    error = SE_TEXT("Cannot reflect material parameter initializer: ") + path;
+                    return false;
+                }
+                if (initialValue)
+                {
+                    data = static_cast<const byte*>(initialValue->getBufferPointer());
+                }
+            }
+            const uint32 valueSize = parameter.GetValueSize();
+            if (valueSize != 0)
+            {
+                parameter.DefaultValue.Allocate(valueSize);
+                if (data)
+                {
+                    Platform::MemoryCopy(parameter.DefaultValue.Get(), data, valueSize);
+                }
+                else
+                {
+                    Platform::MemoryClear(parameter.DefaultValue.Get(), valueSize);
+                }
+
+                if (parameter.Type == ShaderParameterType::Enum || parameter.Type == ShaderParameterType::Flags)
+                {
+                    uint32 bits;
+                    Platform::MemoryCopy(&bits, parameter.DefaultValue.Get(), sizeof(bits));
+                    if (!parameter.IsEnumValueValid(bits))
+                    {
+                        error = SE_TEXT("Invalid enum initializer: ") + path;
+                        return false;
+                    }
+                }
+            }
+
+            for (const MaterialParameterDeclaration& existing : parameters)
+            {
+                if (existing.ShaderName == parameter.ShaderName)
+                {
+                    error = SE_TEXT("Duplicate material parameter: ") + path;
+                    return false;
+                }
+            }
+
+            const bool readOnly = parameter.IsReadOnly;
+            parameters.Add(MoveTemp(parameter));
+            if (kind == slang::TypeReflection::Kind::Struct)
+            {
+                uint32 offset = 0;
+                for (uint32 index = 0; index < type->getFieldCount(); index++)
+                {
+                    slang::VariableReflection* field = type->getFieldByIndex(index);
+
+                    currentFlags = GetVariableFlags(field);
+                    String childPath = path + SE_TEXT(".") + String(field->getName());
+                    const byte* childData = data ? data + offset : nullptr;
+
+                    uint32 fieldSize;
+                    if (!GetPackedValueSize(field->getType(), fieldSize) || !ReadParameter(currentFlags, field, childPath, path, readOnly, childData, parameters, error))
+                    {
+                        return false;
+                    }
+                    offset += fieldSize;
+                }
+            }
+
+            return true;
+        }
+
 		bool ReadOutputControlPoints(slang::IGlobalSession* globalSession, slang::ProgramLayout* layout, const int32 entryPointIndex, const ShaderProgramStageDeclaration& stage, int32& outputControlPoints, String& error)
 		{
 			outputControlPoints = 0;
@@ -387,77 +681,32 @@ namespace SE
 			return true;
 		}
 
-		bool CreateSession(slang::IGlobalSession* globalSession,
-			SlangShaderFileSystem& fileSystem,
-			const ShaderProfile profile,
-			const ShaderVariantPlan& variant,
-			Slang::ComPtr<slang::ISession>& session,
-			String& error)
-		{
-			List<StringAnsi> macroNames;
-			List<slang::PreprocessorMacroDesc> macroDescs;
-			macroNames.SetCapacity(variant.Defines.Count(), false);
-			macroDescs.SetCapacity(variant.Defines.Count(), false);
-			for (int32 i = 0; i < variant.Defines.Count(); i++)
-			{
-				macroNames.Add(StringAnsi(variant.Defines[i]));
-			}
-			for (int32 i = 0; i < macroNames.Count(); i++)
-			{
-				slang::PreprocessorMacroDesc desc = {};
-				desc.name = macroNames[i].Get();
-				desc.value = "1";
-				macroDescs.Add(desc);
-			}
+        void PrepareModuleSource(const ShaderCompileRequest& request, StringAnsi& sourcePath, StringAnsi& sourceCode)
+        {
+            String programCommonPath = EngineContext::StartupFolder / SE_TEXT("Shaders/_LanguageDefine/ProgramCommon.slangh");
+            FileSystem::NormalizePath(programCommonPath);
+            FileSystem::PathRemoveRelativeParts(programCommonPath);
 
-			slang::TargetDesc targetDesc = {};
-			targetDesc.format = SLANG_SPIRV;
-			targetDesc.profile = globalSession->findProfile(GetProfileName(profile));
+            sourcePath = StringAnsi(request.SourcePath);
+            if (sourcePath.IsEmpty())
+            {
+                sourcePath = "memory.slang";
+            }
 
-			List<slang::CompilerOptionEntry> compilerOptionEntries;
-			slang::CompilerOptionEntry useVulkanEntryPointNameOption = {};
-			useVulkanEntryPointNameOption.name = slang::CompilerOptionName::VulkanUseEntryPointName;
-			useVulkanEntryPointNameOption.value.kind = slang::CompilerOptionValueKind::Int;
-			useVulkanEntryPointNameOption.value.intValue0 = 1;
+            StringAnsi lineSourcePath(sourcePath);
+            lineSourcePath.Replace("\\", "\\\\");
+            lineSourcePath.Replace("\"", "\\\"");
 
-			compilerOptionEntries.Add(useVulkanEntryPointNameOption);
+            sourceCode = StringAnsi::Format("#include \"{0}\"\n#line 1 \"{1}\"\n{2}",
+                StringAnsi(programCommonPath),
+                lineSourcePath,
+                StringAnsiView(request.SourceCode, request.SourceCodeLength));
+        }
 
-            slang::CompilerOptionEntry vulkanInvertYOption = {};
-            vulkanInvertYOption.name                       = slang::CompilerOptionName::VulkanInvertY;
-            vulkanInvertYOption.value.kind                 = slang::CompilerOptionValueKind::Int;
-            vulkanInvertYOption.value.intValue0            = 1;
-
-			compilerOptionEntries.Add(vulkanInvertYOption);
-
-			slang::SessionDesc sessionDesc = {};
-			sessionDesc.targetCount = 1;
-			sessionDesc.targets = &targetDesc;
-			sessionDesc.preprocessorMacroCount = (SlangInt)macroDescs.Count();
-			sessionDesc.preprocessorMacros = macroDescs.Count() == 0 ? nullptr : macroDescs.Get();
-			sessionDesc.fileSystem = fileSystem.GetSlangFileSystem();
-			sessionDesc.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_ROW_MAJOR;
-			sessionDesc.compilerOptionEntries = compilerOptionEntries.Get();
-			sessionDesc.compilerOptionEntryCount = compilerOptionEntries.Count();
-
-			if (!SLANG_SUCCEEDED(globalSession->createSession(sessionDesc, session.writeRef())))
-			{
-				error = SE_TEXT("Failed to create Slang session.");
-				return false;
-			}
-			return true;
-		}
-
-		slang::IModule* LoadModule(slang::ISession* session, const ShaderCompileRequest& request, Slang::ComPtr<slang::IBlob>& diagnostics)
-		{
-			String sourcePath = request.SourcePath;
-			if (sourcePath.IsEmpty())
-			{
-				sourcePath = SE_TEXT("memory.slang");
-			}
-
-			const StringAnsi sourcePathAnsi(sourcePath);
-            return session->loadModuleFromSourceString("SolarShaderModule", sourcePathAnsi.Get(), request.SourceCode, diagnostics.writeRef());
-		}
+        slang::IModule* LoadModule(slang::ISession* session, const StringAnsi& sourcePath, const StringAnsi& sourceCode, Slang::ComPtr<slang::IBlob>& diagnostics)
+        {
+            return session->loadModuleFromSourceString("SolarShaderModule", sourcePath.Get(), sourceCode.Get(), diagnostics.writeRef());
+        }
 
 		bool ValidateReflectionConstraints(slang::ProgramLayout* layout, String& error)
 		{
@@ -531,6 +780,10 @@ namespace SE
 			return result;
 		}
 
+        StringAnsi sourcePath;
+        StringAnsi sourceCode;
+        PrepareModuleSource(request, sourcePath, sourceCode);
+
 		Slang::ComPtr<slang::IGlobalSession> globalSession;
 		if (!SLANG_SUCCEEDED(slang::createGlobalSession(globalSession.writeRef())))
 		{
@@ -539,22 +792,19 @@ namespace SE
 			return result;
 		}
 
-		List<String> rootSourcePath;
-        rootSourcePath.Add(EngineContext::StartupFolder);
+		Slang::ComPtr<SlangShaderFileSystem> fileSystem = Slang::ComPtr<SlangShaderFileSystem>(Slang::INIT_ATTACH, new SlangShaderFileSystem(GetRootFilesPath()));
 
-		Slang::ComPtr<SlangShaderFileSystem> fileSystem(Slang::INIT_ATTACH, new SlangShaderFileSystem(rootSourcePath));
-
-        // Slang may already have read includes when module loading, linking or emission fails.
         auto failedCompilation = [&]()
         {
             result.SourceDependencies = fileSystem->GetLoadedFiles();
+            result.Parameters.Clear();
             result.CompileMessage = m_Diagnostics;
             return MoveTemp(result);
         };
 
 		ShaderVariantPlan baselineVariant;
 		Slang::ComPtr<slang::ISession> baselineSession;
-		String error;
+        String error;
 		// 第一次加载 Module 时不带任何 Variant 宏，只用于发现根 Module 中稳定声明的 Program/Stage/Macro。
 		if (!CreateSession(globalSession, *fileSystem, request.Targets[0], baselineVariant, baselineSession, error))
 		{
@@ -563,13 +813,43 @@ namespace SE
 		}
 
 		Slang::ComPtr<slang::IBlob> baselineDiagnostics;
-		slang::IModule* baselineModule = LoadModule(baselineSession, request, baselineDiagnostics);
+		slang::IModule* baselineModule = baselineSession->loadModuleFromSourceString("SolarShaderModule", sourcePath.Get(), sourceCode.Get(), baselineDiagnostics.writeRef());
+		    LoadModule(baselineSession, sourcePath, sourceCode, baselineDiagnostics);
 		AddSlangDiagnostics(baselineDiagnostics);
 		if (baselineModule == nullptr)
 		{
 			AddDiagnostic(SE_TEXT("Failed to load Slang module for baseline discovery."));
 			return failedCompilation();
 		}
+
+        if (request.CompileMaterialParameter)
+        {
+            slang::DeclReflection* declarations = baselineModule->getModuleReflection();
+            for (uint32 index = 0; index < declarations->getChildrenCount(); index++)
+            {
+                slang::DeclReflection* declaration = declarations->getChild(index);
+                if (!declaration || declaration->getKind() != slang::DeclReflection::Kind::Variable)
+                {
+                    continue;
+                }
+
+                slang::VariableReflection* variable = declaration->asVariable();
+
+                ShaderParamFlags currentFlags = GetVariableFlags(variable);
+
+                if (!EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShadeParam | ShaderParamFlags::ShadeColorParam))
+                {
+                    continue;
+                }
+
+                if (!ReadParameter(currentFlags, variable, String(variable->getName()), String::Empty, false, nullptr, result.Parameters, error))
+                {
+                    result.Parameters.Clear();
+                    AddDiagnostic(error);
+                    return failedCompilation();
+                }
+            }
+        }
 
 		List<ShaderProgramDeclaration> baselinePrograms;
 		if (!DiscoverPrograms(baselineModule, baselinePrograms, error))
@@ -579,9 +859,9 @@ namespace SE
 		}
 
 		ShaderArtifact artifact;
-        artifact.CompilerBuildTag = String::Format(SE_TEXT("SolarSlangCompiler/1;Slang/{0};SLC2/{1}"), StringAnsiView(SLANG_TAG_VERSION), StringUtils::ToString(6));
+        artifact.CompilerBuildTag = String::Format(SE_TEXT("SolarSlangCompiler/1;Slang/{0};SLC2/{1}"), StringAnsiView(SLANG_TAG_VERSION), StringUtils::ToString(7));
 
-	    List<ShaderVariantPlan> variants;
+        List<ShaderVariantPlan> variants;
         for (const ShaderProgramDeclaration& baselineProgram : baselinePrograms)
         {
             variants.Clear();
@@ -624,7 +904,7 @@ namespace SE
 					}
 
 					Slang::ComPtr<slang::IBlob> moduleDiagnostics;
-					slang::IModule* module = LoadModule(session, request, moduleDiagnostics);
+					slang::IModule* module = LoadModule(session, sourcePath, sourceCode, moduleDiagnostics);
 					AddSlangDiagnostics(moduleDiagnostics);
 					if (module == nullptr)
 					{
@@ -701,12 +981,6 @@ namespace SE
 					}
 
 					ShaderVariantRecord variantRecord;
-                    // Read source declarations before the physical layout is pruned for stage activity.
-                    if (!MaterialParameters(layout, artifact.MaterialParameters, error))
-                    {
-                        AddDiagnostic(error);
-                        return failedCompilation();
-                    }
                     variantRecord.VariantID = variant.VariantID;
 					List<ShaderStage> reflectionStages;
 					reflectionStages.Resize(baselineProgram.Stages.Count());
@@ -791,7 +1065,6 @@ namespace SE
         }
 
 
-        Sorting::QuickSort(artifact.MaterialParameters, [](const ShaderMaterialParameter& a, const ShaderMaterialParameter& b) { return a.ShaderName < b.ShaderName; });
         Sorting::QuickSort(artifact.Programs, [](const ShaderProgramRecord& a, const ShaderProgramRecord& b) {
 			return a.ProgramId < b.ProgramId;
 		});
@@ -810,18 +1083,89 @@ namespace SE
 			return failedCompilation();
 		}
 
-		result.Success            = true;
-		result.SourceDependencies = fileSystem->GetLoadedFiles();
-		if (!request.SourcePath.IsEmpty())
-		{
+        result.SourceDependencies    = fileSystem->GetLoadedFiles();
+        if (!request.SourcePath.IsEmpty())
+        {
 			String mainSource = FileSystem::ConvertRelativePathToAbsolute(EngineContext::StartupFolder, request.SourcePath);
 			FileSystem::PathRemoveRelativeParts(mainSource);
             if (FileSystem::FileExists(mainSource) && !result.SourceDependencies.Contains(mainSource))
             {
                 result.SourceDependencies.Add(mainSource);
             }
-		}
-		result.CompileMessage = m_Diagnostics;
+        }
+        result.Success        = true;
+        result.CompileMessage = m_Diagnostics;
 		return result;
 	}
+
+    bool SlangShaderCompiler::CreateSession(slang::IGlobalSession* globalSession,
+            SlangShaderFileSystem& fileSystem,
+            const ShaderProfile profile,
+            const ShaderVariantPlan& variant,
+		    Slang::ComPtr<slang::ISession>& session,
+		    String& error)
+	{
+	    List<StringAnsi> macroNames;
+	    List<slang::PreprocessorMacroDesc> macroDescs;
+	    macroNames.SetCapacity(variant.Defines.Count(), false);
+	    macroDescs.SetCapacity(variant.Defines.Count(), false);
+	    for (int32 i = 0; i < variant.Defines.Count(); i++)
+	    {
+	        macroNames.Add(StringAnsi(variant.Defines[i]));
+	    }
+
+	    for (int32 i = 0; i < macroNames.Count(); i++)
+	    {
+	        slang::PreprocessorMacroDesc desc = {};
+	        desc.name = macroNames[i].Get();
+	        desc.value = "1";
+	        macroDescs.Add(desc);
+	    }
+
+	    slang::TargetDesc targetDesc = {};
+	    targetDesc.format = SLANG_SPIRV;
+	    targetDesc.profile = globalSession->findProfile(GetProfileName(profile));
+
+	    List<slang::CompilerOptionEntry> compilerOptionEntries;
+	    slang::CompilerOptionEntry useVulkanEntryPointNameOption = {};
+	    useVulkanEntryPointNameOption.name = slang::CompilerOptionName::VulkanUseEntryPointName;
+	    useVulkanEntryPointNameOption.value.kind = slang::CompilerOptionValueKind::Int;
+	    useVulkanEntryPointNameOption.value.intValue0 = 1;
+
+	    compilerOptionEntries.Add(useVulkanEntryPointNameOption);
+
+	    slang::CompilerOptionEntry vulkanInvertYOption = {};
+	    vulkanInvertYOption.name                       = slang::CompilerOptionName::VulkanInvertY;
+	    vulkanInvertYOption.value.kind                 = slang::CompilerOptionValueKind::Int;
+	    vulkanInvertYOption.value.intValue0            = 1;
+
+	    compilerOptionEntries.Add(vulkanInvertYOption);
+
+	    slang::SessionDesc sessionDesc = {};
+	    sessionDesc.targetCount = 1;
+	    sessionDesc.targets = &targetDesc;
+	    sessionDesc.preprocessorMacroCount = (SlangInt)macroDescs.Count();
+	    sessionDesc.preprocessorMacros = macroDescs.Count() == 0 ? nullptr : macroDescs.Get();
+	    sessionDesc.fileSystem = fileSystem.GetSlangFileSystem();
+	    sessionDesc.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_ROW_MAJOR;
+	    sessionDesc.compilerOptionEntries = compilerOptionEntries.Get();
+	    sessionDesc.compilerOptionEntryCount = compilerOptionEntries.Count();
+
+	    if (!SLANG_SUCCEEDED(globalSession->createSession(sessionDesc, session.writeRef())))
+	    {
+	        error = SE_TEXT("Failed to create Slang session.");
+	        return false;
+	    }
+	    return true;
+	}
+
+    List<String>& SlangShaderCompiler::GetRootFilesPath()
+	{
+	    static List<String> rootFiles = {
+                EngineContext::StartupFolder
+            };
+
+	    return rootFiles;
+	}
+
 }

@@ -1,5 +1,4 @@
 
-#include "Shaders/ProgramCommon.slangh"
 #include "Shaders/GUICommon.slangh"
 #include "Shaders/QuadCommon.slangh"
 

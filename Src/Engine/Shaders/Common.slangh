@@ -1,8 +1,6 @@
 #ifndef __COMMON__
 #define __COMMON__
 
-#include "Shaders/ProgramCommon.slangh"
-
 // Avoids flow control constructs.
 #define UNROLL [unroll]
 

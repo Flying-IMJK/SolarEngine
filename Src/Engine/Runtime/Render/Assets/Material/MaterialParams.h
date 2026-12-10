@@ -6,6 +6,7 @@
 #include <Runtime/Core/Types/Collections/DataContainer.h>
 #include <Runtime/Core/Types/Object.h>
 #include <Runtime/Core/Types/Strings/String.h>
+#include <Runtime/Core/Types/Strings/StringID.h>
 #include <Runtime/Core/Types/UID.h>
 #include <Runtime/Core/Types/Variable.h>
 
@@ -24,7 +25,7 @@ namespace SE
     class ReadStream;
     class MaterialParams;
     class MaterialInstance;
-    struct ShaderMaterialParameter;
+    class Material;
 
     struct MaterialParamsLink
     {
@@ -143,6 +144,12 @@ namespace SE
         /// The Global SDF (textures and constants).
         /// </summary>
         GlobalSDF = 20,
+
+        Enum      = 21,
+
+        Flags     = 22,
+
+        Struct    = 23,
     };
 
     SE_ENUM(API())
@@ -151,6 +158,8 @@ namespace SE
         Success,
         InvalidValueType,
         UnsupportedParameterType,
+        ReadOnly,
+        InvalidEnumValue,
     };
 
     /// <summary>
@@ -190,14 +199,18 @@ namespace SE
 
         friend MaterialParams;
         friend MaterialInstance;
+        friend Material;
+
     private:
         UID m_Id;
 
         UID m_ParamId;
         MaterialParameterType m_Type = MaterialParameterType::Invalid;
+        String                m_Name;
+        StringID              m_ShaderName;
+        String                m_TypeName;
         bool m_IsPublic = false;
         bool m_Override = false;
-        StringID m_ShaderName;
 
         union
         {
@@ -213,7 +226,6 @@ namespace SE
         AssetRef<Asset> m_AsAsset;
         // 代码创建的 GPUTexture 只在运行时使用，MaterialParameter 不参与其生命周期管理。
         GPUTexture* m_AsGPUTexture = nullptr;
-        String m_Name;
 
     public:
         MaterialParameter();
@@ -256,19 +268,13 @@ namespace SE
         /// Gets the parameter type.
         /// </summary>
         SE_FUNCTION(API(Prop))
-        FORCE_INLINE MaterialParameterType GetParameterType() const
-        {
-            return m_Type;
-        }
+        FORCE_INLINE MaterialParameterType GetParameterType() const { return m_Type; }
 
         /// <summary>
         /// Gets the parameter name.
         /// </summary>
         SE_FUNCTION(API(Prop))
-        FORCE_INLINE const String& GetName() const
-        {
-            return m_Name;
-        }
+        FORCE_INLINE const String& GetName() const { return m_Name; }
 
         /// <summary>
         /// Returns true is parameter is public visible.
@@ -292,13 +298,15 @@ namespace SE
         /// Sets the value override mode.
         /// </summary>
         SE_FUNCTION(API(Prop))
-        void SetIsOverride(bool value)
-        {
-            m_Override = value;
-        }
+        void SetIsOverride(bool value) { m_Override = value; }
 
         /// The stable reflected path generated for this parameter, independent of its display name.
         const StringView GetShaderName() const { return m_ShaderName.ToString(); }
+
+        SE_FUNCTION(API(Prop))
+        String GetTypeName() const { return m_TypeName; }
+        SE_FUNCTION(API(Prop))
+        String GetShaderPath() const { return m_ShaderName.ToString(); }
 
     public:
         /// <summary>
@@ -368,6 +376,8 @@ namespace SE
     class SE_API_RUNTIME MaterialParams : public List<MaterialParameter>
     {
         friend MaterialInstance;
+        friend Material;
+
     private:
         int32 m_VersionHash = 0;
 
@@ -398,11 +408,6 @@ namespace SE
         /// </summary>
         /// <param name="result">The result container.</param>
         void Clone(MaterialParams& result);
-
-        // Reconcile declarations from a validated ShaderArtifact, retaining values and IDs by path/type.
-        // Defaults use Slang's packed encoding; the caller must exclusively own edits to this collection.
-        /// Returns true when the serialized declarations changed, including new parameter identities.
-        bool SyncShaderParameters(const List<ShaderMaterialParameter>& declarations);
 
         /// <summary>
         /// Releases the whole data.

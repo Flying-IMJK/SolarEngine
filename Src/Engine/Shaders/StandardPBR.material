@@ -3,6 +3,11 @@
 
 #include "Shaders/Common.slangh"
 #include "Shaders/MaterialCommon.slangh"
+#include "Shaders/MaterialInfo.slangh"
+
+[ShadeParam("Material Info")]
+[ShadeReadOnly]
+MaterialInfo materialInfo = {};
 #include "Shaders/GBufferCommon.slangh"
 
 ParameterBlock<PreObjectData> ObjectData;

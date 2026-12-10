@@ -16,7 +16,6 @@ namespace SE
     SE_CLASS(Reflect, API(NoSpawn))
     class SE_API_RUNTIME Material final : public MaterialBase, public IShaderAsset
     {
-    private:
         SE_DEFINE_CLASS(Material, MaterialBase);
         ASSET_HEADER(Material);
         friend class MaterialGenerator;
@@ -59,6 +58,11 @@ namespace SE
 
         SE_FUNCTION(API())
         ShaderProgramInstance* GetProgram() override;
+
+    private:
+        bool BuildMaterialInfo(const List<MaterialParameterDeclaration>& declarations, MaterialInfo& info, String& error) const;
+        void SyncShaderParameters(const List<MaterialParameterDeclaration>& declarations);
+
     protected:
         // [BinaryAsset]
         bool OnInit(AssetInitData& initData) override;

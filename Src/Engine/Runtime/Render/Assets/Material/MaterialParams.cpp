@@ -12,16 +12,11 @@
 #include <Runtime/Render/RenderBuffers.h>
 #include <Runtime/Resource/AssetContent.h>
 #include <Runtime/Resource/Streaming/Streaming.h>
-#include <Runtime/ShaderCompilation/Slang/Artifact/ShaderArtifact.h>
 #include <Runtime/Utilities/Variant.h>
 
 namespace SE
 {
-    MaterialParameter::MaterialParameter() : 
-        ScriptingObject(ScriptingObjectSpawnParams(UID::New(), MaterialParameter::TypeInitializer)),
-        m_Id(UID::New()), m_ParamId(UID::New()), AsData()
-    {
-    }
+    MaterialParameter::MaterialParameter() : ScriptingObject(ScriptingObjectSpawnParams(UID::New(), MaterialParameter::TypeInitializer)), m_Id(UID::New()), m_ParamId(UID::New()), AsData() {}
 
     MaterialParameter::~MaterialParameter()
     {
@@ -307,8 +302,7 @@ namespace SE
                 {
                     if (m_Type == MaterialParameterType::GPUTextureVolume)
                         view = m_AsGPUTexture->ViewVolume();
-                    else if (m_Type == MaterialParameterType::GPUTextureArray ||
-                             m_Type == MaterialParameterType::GPUTextureCube)
+                    else if (m_Type == MaterialParameterType::GPUTextureArray || m_Type == MaterialParameterType::GPUTextureCube)
                         view = m_AsGPUTexture->ViewArray();
                     else
                         view = m_AsGPUTexture->View();
@@ -361,7 +355,7 @@ namespace SE
                 return true;
             }
             default:
-                LOG_ERROR("Render", "Unsupported ShaderArtifact material parameter {0}.", m_Name);
+                LOG_ERROR("Render", "Unsupported material parameter {0}.", m_Name);
                 return false;
         }
     }
@@ -382,12 +376,12 @@ namespace SE
 
     void MaterialParameter::clone(const MaterialParameter* param)
     {
-        // Clone data
-        m_Type = param->m_Type;
+        m_Type       = param->m_Type;
+        m_Name       = param->m_Name;
+        m_ShaderName = param->m_ShaderName;
+        m_TypeName   = param->m_TypeName;
         m_IsPublic = param->m_IsPublic;
         m_Override = param->m_Override;
-        m_ShaderName = param->m_ShaderName;
-        m_Name = param->m_Name;
         m_ParamId = param->m_ParamId;
 
         // Clone value
@@ -432,10 +426,7 @@ namespace SE
         return m_ParamId == other.m_ParamId;
     }
 
-    String MaterialParameter::ToString() const
-    {
-        return String::Format(SE_TEXT("\'{0}\' ({1}:{2}:{3})"), m_Name, Types::GetEnumString(m_Type), m_ParamId, m_IsPublic);
-    }
+    String MaterialParameter::ToString() const { return String::Format(SE_TEXT("\'{0}\' ({1}:{2}:{3})"), m_Name, Types::GetEnumString(m_Type), m_ParamId, m_IsPublic); }
 
     MaterialParameter* MaterialParams::Get(const UID& id)
     {
@@ -544,7 +535,7 @@ namespace SE
             }
             if (value->GetParameterType() != original.GetParameterType() || !value->Bind(meta))
             {
-                LOG_ERROR("Render", "Cannot bind ShaderArtifact material parameter {0}.", original.GetName());
+                LOG_ERROR("Render", "Cannot bind material parameter {0}.", original.GetName());
                 return false;
             }
         }
@@ -565,55 +556,6 @@ namespace SE
         result.m_VersionHash = m_VersionHash;
     }
 
-    bool MaterialParams::SyncShaderParameters(const List<ShaderMaterialParameter>& declarations)
-    {
-        MaterialParams previous;
-        Clone(previous);
-        bool changed = previous.Count() != declarations.Count();
-        Resize(0);
-        Resize(declarations.Count(), false);
-        for (int32 index = 0; index < declarations.Count(); index++)
-        {
-            const ShaderMaterialParameter& declaration = declarations[index];
-            if (index >= previous.Count() || previous[index].m_ShaderName != declaration.ShaderName ||
-                previous[index].m_Type != declaration.Type || previous[index].m_Name != declaration.Name || !previous[index].m_IsPublic)
-            {
-                changed = true;
-            }
-            MaterialParameter& parameter = At(index);
-            parameter.m_Type       = declaration.Type;
-            parameter.m_IsPublic   = true;
-            parameter.m_Override   = true;
-            parameter.m_Name       = declaration.Name;
-            parameter.m_ShaderName = declaration.ShaderName;
-
-            const uint32 size = declaration.GetValueSize();
-            if (declaration.Type == MaterialParameterType::Bool)
-            {
-                // Slang packs bool as uint32; the material's host-side representation is bool.
-                uint32 value;
-                Platform::MemoryCopy(&value, declaration.DefaultValue.Get(), sizeof(value));
-                parameter._asBool = value != 0;
-            }
-            else if (size != 0)
-            {
-                Platform::MemoryCopy(parameter.AsData, declaration.DefaultValue.Get(), size);
-            }
-            for (const MaterialParameter& old : previous)
-            {
-                if (old.m_ShaderName == declaration.ShaderName && old.m_Type == declaration.Type)
-                {
-                    parameter.clone(&old);
-                    parameter.m_Name     = declaration.Name;
-                    parameter.m_IsPublic = true;
-                    break;
-                }
-            }
-        }
-        UpdateHash();
-        return changed;
-    }
-
     void MaterialParams::Dispose()
     {
         Resize(0);
@@ -622,112 +564,97 @@ namespace SE
 
     bool MaterialParams::Load(ReadStream* stream)
     {
-        bool result = false;
-
         // Release
         Resize(0);
 
         // Check for not empty params
         if (stream != nullptr && stream->CanRead())
         {
-            // Version
-            uint16 version;
-            stream->ReadUint16(&version);
-            switch (version)
+            // Size of the collection
+            uint16 paramsCount;
+            stream->ReadUint16(&paramsCount);
+            Resize(paramsCount, false);
+
+            // Read all parameters
+            UID id;
+            for (int32 i = 0; i < paramsCount; i++)
             {
-                case 5: {
-                    // Size of the collection
-                    uint16 paramsCount;
-                    stream->ReadUint16(&paramsCount);
-                    Resize(paramsCount, false);
+                auto param = &At(i);
 
-                    // Read all parameters
-                    UID id;
-                    for (int32 i = 0; i < paramsCount; i++)
-                    {
-                        auto param = &At(i);
+                // Read properties
+                param->m_Type = static_cast<MaterialParameterType>(stream->ReadByte());
+                stream->Read(param->m_ParamId);
+                param->m_IsPublic = stream->ReadBool();
+                param->m_Override = stream->ReadBool();
+                stream->ReadString(&param->m_Name, 10421);
 
-                        // Read properties
-                        param->m_Type = static_cast<MaterialParameterType>(stream->ReadByte());
-                        stream->Read(param->m_ParamId);
-                        param->m_IsPublic = stream->ReadBool();
-                        param->m_Override = stream->ReadBool();
-                        stream->ReadString(&param->m_Name, 10421);
+                String shaderName;
+                stream->ReadString(&shaderName, 10421);
+                param->m_ShaderName = StringID(shaderName);
+                stream->ReadString(&param->m_TypeName, 10421);
+                if (param->m_Type <= MaterialParameterType::Invalid || param->m_Type > MaterialParameterType::GlobalSDF)
+                    return true;
 
-                        String shaderName;
-                        stream->ReadString(&shaderName, 10421);
-                        param->m_ShaderName = StringID(shaderName);
-
-                        // Read value
-                        switch (param->m_Type)
-                        {
-                            case MaterialParameterType::Bool:
-                                param->_asBool = stream->ReadBool();
-                                break;
-                            case MaterialParameterType::Integer:
-                            case MaterialParameterType::SceneTexture:
-                            case MaterialParameterType::ChannelMask:
-                            case MaterialParameterType::TextureGroupSampler:
-                                stream->ReadInt32(&param->_asInteger);
-                                break;
-                            case MaterialParameterType::Float:
-                                stream->ReadFloat(&param->_asFloat);
-                                break;
-                            case MaterialParameterType::Vector2:
-                                stream->Read(param->_asVector2);
-                                break;
-                            case MaterialParameterType::Vector3:
-                                stream->Read(param->_asVector3);
-                                break;
-                            case MaterialParameterType::Vector4:
-                                stream->Read((Float4&)param->AsData);
-                                break;
-                            case MaterialParameterType::Color:
-                                stream->Read(param->_asColor);
-                                break;
-                            case MaterialParameterType::Matrix:
-                                stream->Read((Matrix&)param->AsData);
-                                break;
-                            case MaterialParameterType::NormalMap:
-                            case MaterialParameterType::Texture:
-                            case MaterialParameterType::CubeTexture:
-                                stream->Read(id);
-                                param->m_AsAsset = AssetContent::LoadAsync<TextureBase>(id);
-                                break;
-                            case MaterialParameterType::GPUTextureVolume:
-                            case MaterialParameterType::GPUTextureCube:
-                            case MaterialParameterType::GPUTextureArray:
-                            case MaterialParameterType::GPUTexture:
-                                /*stream->Read(id);
-                                param->m_AsGPUTexture = id;*/
-                                break;
-                            case MaterialParameterType::GameplayGlobal:
-                                stream->Read(id);
-                                param->m_AsAsset = AssetContent::LoadAsync<Asset>(id);
-                                break;
-                            default:
-                                break;
-                        }
-                    }
+                // Read value
+                switch (param->m_Type)
+                {
+                    case MaterialParameterType::Bool:
+                        param->_asBool = stream->ReadBool();
+                        break;
+                    case MaterialParameterType::Integer:
+                    case MaterialParameterType::SceneTexture:
+                    case MaterialParameterType::ChannelMask:
+                    case MaterialParameterType::TextureGroupSampler:
+                        stream->ReadInt32(&param->_asInteger);
+                        break;
+                    case MaterialParameterType::Float:
+                        stream->ReadFloat(&param->_asFloat);
+                        break;
+                    case MaterialParameterType::Vector2:
+                        stream->Read(param->_asVector2);
+                        break;
+                    case MaterialParameterType::Vector3:
+                        stream->Read(param->_asVector3);
+                        break;
+                    case MaterialParameterType::Vector4:
+                        stream->Read((Float4&)param->AsData);
+                        break;
+                    case MaterialParameterType::Color:
+                        stream->Read(param->_asColor);
+                        break;
+                    case MaterialParameterType::Matrix:
+                        stream->Read((Matrix&)param->AsData);
+                        break;
+                    case MaterialParameterType::NormalMap:
+                    case MaterialParameterType::Texture:
+                    case MaterialParameterType::CubeTexture:
+                        stream->Read(id);
+                        param->m_AsAsset = AssetContent::LoadAsync<TextureBase>(id);
+                        break;
+                    case MaterialParameterType::GPUTextureVolume:
+                    case MaterialParameterType::GPUTextureCube:
+                    case MaterialParameterType::GPUTextureArray:
+                    case MaterialParameterType::GPUTexture:
+                        /*stream->Read(id);
+                        param->m_AsGPUTexture = id;*/
+                        break;
+                    case MaterialParameterType::GameplayGlobal:
+                        stream->Read(id);
+                        param->m_AsAsset = AssetContent::LoadAsync<Asset>(id);
+                        break;
+                    default:
+                        break;
                 }
-                break;
-
-                default:
-                    result = true;
-                    break;
             }
         }
 
         UpdateHash();
 
-        return result;
+        return stream && stream->HasError();
     }
 
     void MaterialParams::Save(WriteStream* stream)
     {
-        // Version
-        stream->WriteUint16(5);
-
         // Size of the collection
         stream->WriteUint16(Count());
 
@@ -744,6 +671,7 @@ namespace SE
             stream->WriteBool(param->m_Override);
             stream->WriteString(param->m_Name, 10421);
             stream->WriteString(param->m_ShaderName.ToString(), 10421);
+            stream->WriteString(param->m_TypeName, 10421);
 
             // Write value
             UID id;
@@ -798,9 +726,6 @@ namespace SE
 
     void MaterialParams::Save(WriteStream* stream, const List<SerializedMaterialParam>* params)
     {
-        // Version
-        stream->WriteUint16(5);
-
         // Size of the collection
         stream->WriteUint16(params ? params->Count() : 0);
 
@@ -825,6 +750,8 @@ namespace SE
                     param.Type == MaterialParameterType::Color || param.Type == MaterialParameterType::Matrix ||
                     param.Type == MaterialParameterType::ChannelMask;
                 stream->WriteString(uniform ? SE_TEXT("Data.") + param.ShaderName : param.ShaderName, 10421);
+
+                stream->WriteString(String::Empty, 10421);
 
                 // Write value
                 switch (param.Type)

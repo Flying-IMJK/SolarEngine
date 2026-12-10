@@ -1,15 +1,54 @@
 #pragma once
 
-#include <Runtime/API.h>
+#include <Runtime/Core/Scripting/ScriptingType.h>
+#include <Runtime/Core/Types/Collections/DataContainer.h>
 #include <Runtime/Core/Types/Collections/List.h>
 #include <Runtime/Core/Types/Strings/String.h>
 #include <Runtime/Core/Types/Strings/StringID.h>
+#include <Runtime/API.h>
 #include <Runtime/Graphics/Base/GPUEnums.h>
 
 namespace SE
 {
+    // Logical types exported from Shader source, independent of material storage and GPU layout.
+    enum class ShaderParameterType : byte
+    {
+        Invalid,
+        Bool,
+        Integer,
+        Float,
+        Vector2,
+        Vector3,
+        Vector4,
+        Color,
+        Matrix,
+        Texture,
+        CubeTexture,
+        Enum,
+        Flags,
+        Struct,
+    };
+
+    // A preorder collection preserves aggregate nodes and their parent paths independently of GPU layout.
+    struct SE_API_RUNTIME MaterialParameterDeclaration
+    {
+        String              Name;
+        StringID            ShaderName;
+        ShaderParameterType Type = ShaderParameterType::Invalid;
+        String              TypeName;
+        String              ParentPath;
+        bool                IsReadOnly = false;
+        bool                IsUnsigned = false;
+        List<String>        EnumNames;
+        List<uint32>        EnumValues;
+        BytesContainer      DefaultValue;
+
+        uint32 GetValueSize() const;
+        bool   IsEnumValueValid(uint32 value) const;
+    };
+
     SE_STRUCT(API())
-	struct SE_API_RUNTIME ShaderVariant
+    struct SE_API_RUNTIME ShaderVariant
 	{
         SCRIPTING_TYPE_MIN(ShaderVariant)
         SE_FIELD(API())
@@ -71,16 +110,17 @@ namespace SE
 		String SourcePath;
 		char* SourceCode;
         int SourceCodeLength;
-		List<ShaderProfile> Targets;
+        bool                 CompileMaterialParameter = false;
+        List<ShaderProfile> Targets;
         List<ShaderVariants> VariantSelections;
 	};
 
-	struct SE_API_RUNTIME ShaderCompileResult
-	{
-        bool       Success;
-        String     CompileMessage;
-		List<byte> ShaderData;
-		List<String> SourceDependencies;
-	};
-
+    struct SE_API_RUNTIME ShaderCompileResult
+    {
+        bool            Success = false;
+        String          CompileMessage = SE_TEXT("");
+        List<String>    SourceDependencies = {};
+        List<byte>                         ShaderData         = {};
+        List<MaterialParameterDeclaration> Parameters = {};
+    };
 }

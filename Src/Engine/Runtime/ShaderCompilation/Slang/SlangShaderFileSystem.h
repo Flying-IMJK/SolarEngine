@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Runtime/Core/Types/Strings/String.h"
+#include <Runtime/Core/Types/Strings/String.h>
 
 #include <slang.h>
 
@@ -22,8 +22,8 @@ namespace SE
 		ISlangFileSystem* GetSlangFileSystem();
 		const List<String>& GetLoadedFiles() const { return m_LoadedFiles; }
 
-		SLANG_NO_THROW SlangResult SLANG_MCALL queryInterface(SlangUUID const& uuid, void** outObject) override;
-		SLANG_NO_THROW uint32_t SLANG_MCALL addRef() override;
+        SLANG_NO_THROW SlangResult SLANG_MCALL queryInterface(SlangUUID const& uuid, void** outObject) override;
+        SLANG_NO_THROW uint32_t SLANG_MCALL addRef() override;
 		SLANG_NO_THROW uint32_t SLANG_MCALL release() override;
 		SLANG_NO_THROW void* SLANG_MCALL castAs(const SlangUUID& guid) override;
 
@@ -43,5 +43,5 @@ namespace SE
 		int64 volatile m_RefCount;
 		List<String> m_SearchRoots;
 		List<String> m_LoadedFiles;
-	};
+    };
 }

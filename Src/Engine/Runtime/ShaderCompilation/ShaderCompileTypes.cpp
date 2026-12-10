@@ -4,6 +4,42 @@
 
 namespace SE
 {
+    uint32 MaterialParameterDeclaration::GetValueSize() const
+    {
+        switch (Type)
+        {
+            case ShaderParameterType::Bool:
+            case ShaderParameterType::Integer:
+            case ShaderParameterType::Enum:
+            case ShaderParameterType::Flags:
+            case ShaderParameterType::Float:
+                return 4;
+            case ShaderParameterType::Vector2:
+                return 8;
+            case ShaderParameterType::Vector3:
+                return 12;
+            case ShaderParameterType::Vector4:
+            case ShaderParameterType::Color:
+                return 16;
+            case ShaderParameterType::Matrix:
+                return 64;
+            default:
+                return 0;
+        }
+    }
+
+    bool MaterialParameterDeclaration::IsEnumValueValid(uint32 value) const
+    {
+        uint32 mask = 0;
+        for (uint32 option : EnumValues)
+        {
+            if (Type == ShaderParameterType::Enum && option == value)
+                return true;
+            mask |= option;
+        }
+        return Type == ShaderParameterType::Flags && (value & ~mask) == 0;
+    }
+
     void ShaderVariants::Add(const ShaderVariant& variant)
     {
         m_VariantList.Add(variant);

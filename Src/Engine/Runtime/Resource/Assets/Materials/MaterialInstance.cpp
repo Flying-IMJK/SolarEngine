@@ -45,9 +45,16 @@ namespace SE
                 return;
             }
 
+            if (!IsGraphShader() && param.GetTypeName() != baseParam.GetTypeName())
+            {
+                OnBaseParamsChanged();
+                return;
+            }
+
             param.m_IsPublic = baseParam.m_IsPublic;
+            param.m_Name       = baseParam.m_Name;
             param.m_ShaderName = baseParam.m_ShaderName;
-            param.m_Name = baseParam.m_Name;
+            param.m_TypeName   = baseParam.m_TypeName;
         }
 
         // Params are valid
@@ -64,7 +71,9 @@ namespace SE
 
     void MaterialInstance::OnBaseUnloaded(Asset* p)
     {
-        SetBaseMaterial(nullptr);
+        // Keep the parent and saved overrides across a reload. Readiness follows the parent;
+        // its next ParamsChanged notification reconciles the new parameters.
+        ParamsChanged();
     }
 
     void MaterialInstance::OnBaseParamsChanged()
@@ -85,9 +94,9 @@ namespace SE
         // Get the newest parameters
         baseParams->Clone(Params);
 
-        // Override all public parameters by default
+        // New file-material fields inherit until explicitly overridden. Preserve Graph's existing defaults.
         for (auto& param : Params)
-            param.SetIsOverride(param.IsPublic());
+            param.SetIsOverride(IsGraphShader() && param.IsPublic());
 
         // Copy previous parameters values
         for (int32 i = 0; i < oldParams.Count(); i++)
@@ -97,7 +106,7 @@ namespace SE
             if (param)
             {
                 // Check type
-                if (oldParam.GetParameterType() == param->GetParameterType())
+                if (oldParam.GetParameterType() == param->GetParameterType() && oldParam.GetTypeName() == param->GetTypeName())
                 {
                     // Restore value
                     const Variant value = oldParam.GetValue();

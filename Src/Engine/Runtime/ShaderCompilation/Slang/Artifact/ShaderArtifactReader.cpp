@@ -928,7 +928,7 @@ namespace SE
 			return false;
 		}
         if (!ReadString(document, "format", artifact.Format, error) || !ReadUint(document, "version", artifact.Version, error) || !ReadString(document, "compilerBuildTag", artifact.CompilerBuildTag, error) ||
-            artifact.Format != SE_TEXT("SLC2") || artifact.Version != 6)
+            artifact.Format != SE_TEXT("SLC2") || artifact.Version != 7)
         {
 			if (error.IsEmpty())
 			{
@@ -936,73 +936,6 @@ namespace SE
 			}
 			return false;
 		}
-        const Json::Value* materialParameters = nullptr;
-        if (!ReadArray(document, "materialParameters", materialParameters, error))
-        {
-            return false;
-        }
-
-        for (auto it = materialParameters->Begin(); it != materialParameters->End(); ++it)
-        {
-            ShaderMaterialParameter parameter;
-            uint32 type;
-            StringAnsi defaultValue = StringAnsi::Empty;
-            if (!ReadString(*it, "name", parameter.Name, error))
-            {
-                return false;
-            }
-
-			String temp;
-			if (!ReadString(*it, "shaderName", temp, error))
-            {
-                return false;
-            }
-			parameter.ShaderName = StringID(temp);
-
-			if (!ReadUint(*it, "type", type, error))
-            {
-                return false;
-            }
-
-			if (it->FindMember("defaultValue") != it->MemberEnd() && !ReadString(*it, "defaultValue", defaultValue, error))
-            {
-                return false;
-            }
-
-            parameter.Type = static_cast<MaterialParameterType>(type);
-            if (type > 255 || parameter.ShaderName == StringID::Invalid || (parameter.GetValueSize() == 0 && parameter.Type != MaterialParameterType::Texture && parameter.Type != MaterialParameterType::CubeTexture))
-            {
-                error = SE_TEXT("ShaderArtifact material parameter type or default value size is invalid.");
-                return false;
-            }
-
-            if (defaultValue != StringAnsi::Empty)
-            {
-                const int32 valueSize = static_cast<int32>(parameter.GetValueSize());
-                if (defaultValue.Length() != Encoding::Base64::EncodeLength(valueSize))
-                {
-                    error = SE_TEXT("ShaderArtifact material parameter default value size is invalid.");
-                    return false;
-                }
-
-                if (valueSize != 0)
-                {
-                    parameter.DefaultValue.Allocate(valueSize);
-                    Encoding::Base64::Decode(defaultValue.Get(), defaultValue.Length(), parameter.DefaultValue.Get());
-                }
-            }
-
-            for (const ShaderMaterialParameter& existing : artifact.MaterialParameters)
-            {
-                if (existing.ShaderName == parameter.ShaderName)
-                {
-                    error = SE_TEXT("ShaderArtifact material parameter path is duplicated.");
-                    return false;
-                }
-            }
-            artifact.MaterialParameters.Add(MoveTemp(parameter));
-        }
-
         const Json::Value* programs = nullptr;
 		if (!ReadArray(document, "programs", programs, error) || programs->Empty())
 		{

@@ -364,6 +364,7 @@ namespace SE::BuildTool
         // Check for the SE registration macros
         bool exportMacroFound = false;
         CommentScanState commentState;
+        constexpr std::string_view identifierChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
 
         for (auto const &line : headerFileContents)
         {
@@ -375,8 +376,22 @@ namespace SE::BuildTool
                 for (auto i = 0u; i < (uint32_t)MacroTypeEnum::NumMacros; i++)
                 {
                     MacroTypeEnum const macro = (MacroTypeEnum)i;
-                    auto const          foundMacroIdx    = Utils::String::Find(codeLine, MarkMacro::GetMarkMacroText(macro));
-                    bool const macroExists = foundMacroIdx != INVALID_INDEX;
+                    std::string_view const macroName = MarkMacro::GetMarkMacroText(macro);
+                    size_t foundMacroIdx = codeLine.find(macroName);
+                    bool macroExists = false;
+                    while (foundMacroIdx != std::string::npos)
+                    {
+                        // Match the complete identifier, not names such as SE_ENUM_OPERATORS.
+                        size_t const macroEndIdx = foundMacroIdx + macroName.size();
+                        bool const startsIdentifier = foundMacroIdx == 0 || identifierChars.find(codeLine[foundMacroIdx - 1]) == std::string_view::npos;
+                        bool const endsIdentifier = macroEndIdx == codeLine.size() || identifierChars.find(codeLine[macroEndIdx]) == std::string_view::npos;
+                        if (startsIdentifier && endsIdentifier)
+                        {
+                            macroExists = true;
+                            break;
+                        }
+                        foundMacroIdx = codeLine.find(macroName, macroEndIdx);
+                    }
 
                     if (macroExists)
                     {

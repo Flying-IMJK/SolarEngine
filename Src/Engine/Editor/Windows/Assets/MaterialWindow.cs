@@ -112,13 +112,13 @@ namespace SE.Editor
                     parent.Validator.SelectedID = instance.GetBaseMaterial()?.ID ?? Guid.Empty;
                 }
                 layout.Header("Parameters");
-                foreach ((Guid id, string name, MaterialParameterType type, bool isPublic) in m_Window.m_Parameters)
+                foreach ((Guid id, string name, MaterialParameterType type, bool isPublic, string typeName) in m_Window.m_Parameters)
                 {
                     if (!isPublic)
                     {
                         continue;
                     }
-
+                    MaterialParameter parameter = m_Window.Asset.GetParameter(id);
                     Type valueType = type switch
                     {
                         MaterialParameterType.Bool => typeof(bool),
@@ -134,44 +134,41 @@ namespace SE.Editor
                         MaterialParameterType.CubeTexture => typeof(CubeTexture),
                         _ => null,
                     };
-                    if (valueType != null)
+                    if (valueType == null)
                     {
-                        ParameterValues values = new ParameterValues(m_Window, id, valueType);
-                        if (m_Window.Asset is MaterialInstance)
+                        layout.Label(name + " (unsupported parameter type)");
+                        continue;
+                    }
+                    ParameterValues values = new ParameterValues(m_Window, id, valueType);
+                    CheckablePropertyNameLabel label = null;
+                    if (m_Window.Asset is MaterialInstance)
+                    {
+                        label = new CheckablePropertyNameLabel(name);
+                        label.CheckBox.Checked = parameter.IsOverride;
+                        label.CheckChanged += changed =>
                         {
-                            CheckablePropertyNameLabel label = new CheckablePropertyNameLabel(name);
-                            label.CheckBox.Checked = m_Window.Asset.GetParameter(id).IsOverride;
-                            layout.AddPropertyItem(label).Property(name, values);
-                            label.CheckChanged += changed =>
+                            if (m_Refreshing)
                             {
-                                if (m_Refreshing)
-                                {
-                                    return;
-                                }
-                                if (!values.SetOverride(changed.CheckBox.Checked))
-                                {
-                                    m_Refreshing = true;
-                                    try
-                                    {
-                                        changed.CheckBox.Checked = m_Window.Asset.GetParameter(id)?.IsOverride ?? false;
-                                    }
-                                    finally
-                                    {
-                                        m_Refreshing = false;
-                                    }
-                                }
-                            };
-                            m_Overrides.Add(id, label);
-                            label.UpdateStyle();
-                        }
-                        else
-                        {
-                            layout.Property(name, values);
-                        }
+                                return;
+                            }
+                            if (!values.SetOverride(changed.CheckBox.Checked))
+                            {
+                                m_Refreshing = true;
+                                changed.CheckBox.Checked = m_Window.Asset.GetParameter(id)?.IsOverride ?? false;
+                                m_Refreshing = false;
+                            }
+                        };
+                        m_Overrides.Add(id, label);
+                        label.UpdateStyle();
+                    }
+
+                    if (label == null)
+                    {
+                        layout.Property(name, values);
                     }
                     else
                     {
-                        layout.Label(name + " (unsupported parameter type)");
+                        layout.AddPropertyItem(label).Property(name, values);
                     }
                 }
             }
@@ -208,7 +205,7 @@ namespace SE.Editor
             }
         }
 
-        private readonly List<(Guid Id, string Name, MaterialParameterType Type, bool IsPublic)> m_Parameters = new();
+        private readonly List<(Guid Id, string Name, MaterialParameterType Type, bool IsPublic, string TypeName)> m_Parameters = new();
         private readonly CustomEditorPresenter m_Presenter;
         private readonly PropertiesProxy m_Properties;
         private readonly MaterialPreview m_Preview;
@@ -294,7 +291,7 @@ namespace SE.Editor
                     for (int i = 0; i < m_Parameters.Count; i++)
                     {
                         MaterialParameter parameter = m_Asset.GetParameter(i);
-                        if (parameter == null || m_Parameters[i] != (parameter.ParameterID, parameter.Name, parameter.ParameterType, parameter.IsPublic))
+                        if (parameter == null || m_Parameters[i] != (parameter.ParameterID, parameter.Name, parameter.ParameterType, parameter.IsPublic, parameter.TypeName))
                         {
                             changed = true;
                             break;
@@ -309,7 +306,7 @@ namespace SE.Editor
                         MaterialParameter parameter = m_Asset.GetParameter(i);
                         if (parameter != null)
                         {
-                            m_Parameters.Add((parameter.ParameterID, parameter.Name, parameter.ParameterType, parameter.IsPublic));
+                            m_Parameters.Add((parameter.ParameterID, parameter.Name, parameter.ParameterType, parameter.IsPublic, parameter.TypeName));
                         }
                     }
                     m_Presenter.Deselect();

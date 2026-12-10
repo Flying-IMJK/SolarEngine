@@ -42,8 +42,7 @@ namespace SE
 
         void OnShaderIncludesWatcherEvent(FileWatcherEvent& event)
         {
-            if (event.action != FileSystemAction::Modify && event.action != FileSystemAction::Create &&
-                event.action != FileSystemAction::Rename)
+            if (event.action != FileSystemAction::Modify && event.action != FileSystemAction::Create && event.action != FileSystemAction::Rename && event.action != FileSystemAction::Delete)
                 return;
 
             const String path = WatchedPath(event.path);
@@ -150,7 +149,7 @@ namespace SE
         for (const UID& id : ready)
         {
             Asset* asset = AssetContent::GetAsset(id);
-            if (!asset->IsLoaded())
+            if (asset && !asset->IsLoaded() && !asset->LastLoadFailed())
             {
                 continue;
             }

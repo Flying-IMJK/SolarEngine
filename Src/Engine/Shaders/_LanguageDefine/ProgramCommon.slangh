@@ -1,3 +1,6 @@
+#ifndef __PROGRAM_COMMON__
+#define __PROGRAM_COMMON__
+
 [__AttributeUsage(_AttributeTargets.Struct)]
 struct ShaderProgramAttribute {};
 
@@ -68,6 +71,9 @@ struct ShadeColorParamAttribute
 	string name;
 };
 
+[__AttributeUsage(_AttributeTargets.Var)]
+struct ShadeReadOnlyAttribute {};
+
 #define SHADER_VS(entry) ShaderStage("vertex", #entry)
 #define SHADER_HS(entry) ShaderStage("hull", #entry)
 #define SHADER_DS(entry) ShaderStage("domain", #entry)
@@ -77,3 +83,5 @@ struct ShadeColorParamAttribute
 #define SHADER_TARGET(target) ShadeTarget(target)
 #define SHADER_MACRO(name, ...) ShaderMacroGroup(#name, #__VA_ARGS__)
 #define SHADER_PROGRAM(name, ...) [ShaderProgram, __VA_ARGS__] struct name {};
+
+#endif

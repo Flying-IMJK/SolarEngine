@@ -213,7 +213,7 @@ namespace SE
 		StringAnsi bytes;
 		const String resolvedPath = ResolvePath(path);
         if (resolvedPath.IsEmpty() || !File::ReadAllText(resolvedPath, bytes))
-		{
+        {
 			return SLANG_E_NOT_FOUND;
 		}
 
@@ -221,15 +221,17 @@ namespace SE
 		// Only successful reads belong to the dependency set; speculative lookups do not.
 		String canonical = FileSystem::ConvertRelativePathToAbsolute(m_SearchRoots[0], resolvedPath);
 		FileSystem::PathRemoveRelativeParts(canonical);
-        if (!m_LoadedFiles.Contains(canonical))
+        // Shared program declarations do not participate in shader cache invalidation.
+        const String programCommonPath = CombinePath(m_SearchRoots[0], SE_TEXT("Shaders/_LanagerDefine/ProgramCommon.slangh"));
+        if (canonical != programCommonPath && !m_LoadedFiles.Contains(canonical))
         {
             m_LoadedFiles.Add(canonical);
         }
-		return SLANG_OK;
-	}
+        return SLANG_OK;
+    }
 
-	SLANG_NO_THROW SlangResult SLANG_MCALL SlangShaderFileSystem::getFileUniqueIdentity(const char* path, ISlangBlob** outUniqueIdentity)
-	{
+    SLANG_NO_THROW SlangResult SLANG_MCALL SlangShaderFileSystem::getFileUniqueIdentity(const char* path, ISlangBlob** outUniqueIdentity)
+    {
 		const String resolvedPath = ResolvePath(path);
 		if (resolvedPath.IsEmpty())
 		{

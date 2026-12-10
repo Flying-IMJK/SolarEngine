@@ -1,0 +1,110 @@
+#ifndef __MATERIAL_INFO__
+#define __MATERIAL_INFO__
+
+enum MaterialDomain : int
+{
+    Surface = 0,
+    PostProcess = 1,
+    Decal = 2,
+    GUI = 3,
+    Terrain = 4,
+    Particle = 5,
+    Deformable = 6,
+    VolumeParticle = 7,
+};
+
+enum MaterialBlendMode : int
+{
+    Opaque = 0,
+    Transparent = 1,
+    Additive = 2,
+    Multiply = 3,
+};
+
+enum MaterialShadingModel : int
+{
+    Unlit = 0,
+    Lit = 1,
+    Subsurface = 2,
+    Foliage = 3,
+};
+
+[Flags]
+enum MaterialUsage : uint
+{
+    None = 0,
+    UseMask = 1 << 0,
+    UseEmissive = 1 << 1,
+    UsePositionOffset = 1 << 2,
+    UseVertexColor = 1 << 3,
+    UseNormal = 1 << 4,
+    UseDisplacement = 1 << 5,
+    UseRefraction = 1 << 6,
+};
+
+[Flags]
+enum MaterialFeatures : uint
+{
+    None = 0,
+    Wireframe = 1 << 1,
+    DisableDepthTest = 1 << 2,
+    DisableDepthWrite = 1 << 3,
+    InputWorldSpaceNormal = 1 << 4,
+    DitheredLODTransition = 1 << 5,
+    DisableFog = 1 << 6,
+    DisableReflections = 1 << 7,
+    DisableDistortion = 1 << 8,
+    PixelNormalOffsetRefraction = 1 << 9,
+    ScreenSpaceReflections = 1 << 10,
+    GlobalIllumination = 1 << 11,
+};
+
+enum MaterialDecalBlendingMode : int
+{
+    Translucent = 0,
+    Stain = 1,
+    Normal = 2,
+    Emissive = 3,
+};
+
+enum MaterialTransparentLightingMode : int
+{
+    Surface = 0,
+    SurfaceNonDirectional = 1,
+};
+
+enum CullMode : int
+{
+    Normal = 0,
+    Inverted = 1,
+    TwoSided = 2,
+};
+
+enum TessellationMethod : int
+{
+    None = 0,
+    Flat = 1,
+    PointNormal = 2,
+    Phong = 3,
+};
+
+// Keep the enum type unambiguous beside the identically named configuration field.
+typedef CullMode MaterialCullMode;
+
+struct MaterialInfo
+{
+    MaterialDomain Domain = MaterialDomain.Surface;
+    MaterialBlendMode BlendMode = MaterialBlendMode.Opaque;
+    MaterialShadingModel ShadingModel = MaterialShadingModel.Lit;
+    MaterialUsage UsageFlags = MaterialUsage.None;
+    MaterialFeatures FeaturesFlags = MaterialFeatures.None;
+    MaterialDecalBlendingMode DecalBlendingMode = MaterialDecalBlendingMode.Translucent;
+    MaterialTransparentLightingMode TransparentLightingMode = MaterialTransparentLightingMode.Surface;
+    CullMode CullMode = MaterialCullMode.Normal;
+    float MaskThreshold = 0.3;
+    float OpacityThreshold = 0.12;
+    TessellationMethod TessellationMode = TessellationMethod.None;
+    int MaxTessellationFactor = 15;
+};
+
+#endif
