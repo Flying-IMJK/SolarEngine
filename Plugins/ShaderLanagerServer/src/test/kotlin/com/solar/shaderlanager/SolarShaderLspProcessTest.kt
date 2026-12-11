@@ -39,7 +39,7 @@ class SolarShaderLspProcessTest {
                 }
             }
             val directory = temporary.resolve("Shaders/_LanguageDefine")
-            Files.createDirectories(directory.resolve("Nested"))
+            Files.createDirectories(directory)
             val header = directory.resolve("Types.slangh")
             val commonText = """
                 #ifndef SOLAR_TYPES
@@ -55,12 +55,12 @@ class SolarShaderLspProcessTest {
                 #endif
             """.trimIndent() + "\n"
             Files.writeString(header, commonText)
-            val macros = directory.resolve("Nested/Macros.slangh")
-            Files.writeString(macros, "#ifndef SOLAR_MACROS\n#define SOLAR_MACROS\n#define SHADER_PROGRAM(name, ...) [ShaderProgram, __VA_ARGS__] struct name {};\n#define SHADER_VS(entry) ShaderStage(\"vertex\", #entry)\n#endif\n")
+            val macros = directory.resolve("Macros.slangh")
+            Files.writeString(macros, "#ifndef SOLAR_MACROS\n#define SOLAR_MACROS\n#define SHADER_PROGRAM(name, ...) [ShaderProgram, __VA_ARGS__] struct name {};\n#define PROGRAM_VS(entry) ShaderStage(\"vertex\", #entry)\n#endif\n")
             val definitions = findSolarShaderDefinitionFiles(listOf(directory))
             val text = """
                 // 中文 😀
-                SHADER_PROGRAM(Demo, SHADER_VS(VS_Main))
+                SHADER_PROGRAM(Demo, PROGRAM_VS(VS_Main))
                 float4 VS_Main(float3 position : POSITION) : SV_Position
                 {
                     return float4(position, 1.0);
@@ -174,7 +174,7 @@ class SolarShaderLspProcessTest {
     @Test
     fun multipleHeadersKeepDefinitionFilesOriginalAndTranslateAllInsertedLines() {
         val server = WireProcess()
-        val second = header.resolveSibling("Nested/Attributes.slangh")
+        val second = header.resolveSibling("Attributes.slangh")
         val definitions = listOf(header, second)
         val process = SolarShaderLspProcess(server, definitions)
         definitions.forEach { definition ->

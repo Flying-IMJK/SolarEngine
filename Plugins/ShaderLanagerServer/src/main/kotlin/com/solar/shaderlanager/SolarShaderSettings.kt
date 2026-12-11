@@ -34,9 +34,9 @@ internal fun findSolarShaderDefinitionFiles(directories: List<Path>): List<Path>
     val files = linkedSetOf<Path>()
     directories.forEach { directory ->
         if (Files.isDirectory(directory)) {
-            Files.walk(directory).use { paths ->
+            Files.list(directory).use { paths ->
                 paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".slangh", true) }
-                    .sorted(compareBy { directory.relativize(it).toString().replace('\\', '/') })
+                    .sorted(compareBy { it.fileName.toString() })
                     .forEach { files.add(it.toRealPath()) }
             }
         }
@@ -92,7 +92,7 @@ class SolarShaderSettings(private val project: Project) : Disposable {
                     if (event is VFilePropertyChangeEvent && event.propertyName == VirtualFile.PROP_NAME) paths.add(event.oldPath)
                     paths.any { changed -> definitionDirectories.any { root ->
                         val rootPath = FileUtil.toSystemIndependentName(root.toString())
-                        (directory || changed.endsWith(".slangh", true)) && FileUtil.isAncestor(rootPath, changed, false) ||
+                        !directory && changed.endsWith(".slangh", true) && FileUtil.pathsEqual(Path.of(changed).parent?.toString(), rootPath) ||
                         directory && FileUtil.isAncestor(changed, rootPath, false)
                     } }
                 }
@@ -141,7 +141,7 @@ class SolarShaderSettings(private val project: Project) : Disposable {
             val loaded = Configuration(paths.children.map { it.textTrim }.toMutableList(),
                                        macros.children.map { it.textTrim }.toMutableList())
             validate(loaded)
-            val directories = loaded.searchPaths.map { file.parent.resolve(it).normalize().resolve("_LanguageDefine") }
+            val directories = loaded.searchPaths.map { file.parent.resolve(it).normalize().resolve("Shaders/_LanguageDefine") }
             val files = findSolarShaderDefinitionFiles(directories)
             configuration = loaded
             definitionDirectories = directories
@@ -158,7 +158,8 @@ class SolarShaderSettings(private val project: Project) : Disposable {
         }
         if (definitionDirectories != previousDirectories) {
             val local = LocalFileSystem.getInstance()
-            watchedRoots = local.replaceWatchedRoots(watchedRoots, definitionDirectories.map { it.parent.toString() }, emptyList())
+            watchedRoots = local.replaceWatchedRoots(watchedRoots, emptyList(),
+                                                    definitionDirectories.flatMap { listOf(it.toString(), it.parent.toString()) })
             if (disposed) {
                 local.removeWatchedRoots(watchedRoots)
                 watchedRoots = emptySet()
@@ -171,11 +172,6 @@ class SolarShaderSettings(private val project: Project) : Disposable {
                 // Cache directories, including empty ones, so external header changes produce VFS events.
                 val existing = generateSequence(directory) { it.parent }.firstOrNull { Files.isDirectory(it) }
                 if (existing != null) local.refreshAndFindFileByNioFile(existing)?.children
-                if (Files.isDirectory(directory)) {
-                    Files.walk(directory).use { paths ->
-                        paths.filter { Files.isDirectory(it) }.forEach { local.refreshAndFindFileByNioFile(it)?.children }
-                    }
-                }
             }
         }
         val message = loadError
