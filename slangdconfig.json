@@ -1,7 +1,0 @@
-{
-  "slang.additionalSearchPaths": [
-    "Src/Engine"
-  ],
-  "slang.enableCommitCharactersInAutoCompletion": "membersOnly",
-  "slang.format.clangFormatStyle": "file"
-}

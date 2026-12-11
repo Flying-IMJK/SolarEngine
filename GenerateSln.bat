@@ -14,8 +14,9 @@ echo Usage: %~nx0 [Debug^|Release]
 exit /b 1
 
 :config_ok
-set "BUILD_DIR=%ROOT_DIR%\Sln"
+set "BUILD_DIR=%ROOT_DIR%\Intermediate\Sln"
 set "BUILD_SLN=%BUILD_DIR%\SolarEngine.sln"
+set "ROOT_SLN=%ROOT_DIR%\SolarEngine.sln"
 
 where cmake >nul 2>nul
 if errorlevel 1 (
@@ -41,10 +42,16 @@ if not exist "%BUILD_SLN%" (
     exit /b 1
 )
 
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%\SyncSolution.ps1"
+if errorlevel 1 (
+    echo Error: root solution synchronization failed.
+    exit /b 1
+)
+
 echo Generated:
-echo   %BUILD_SLN%
+echo   %ROOT_SLN%
 echo Build files:
 echo   %BUILD_DIR%
 echo.
-echo Open "%BUILD_SLN%" in Visual Studio.
+echo Open "%ROOT_SLN%" in Visual Studio.
 exit /b 0

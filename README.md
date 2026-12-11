@@ -28,6 +28,7 @@ SolarEngine 是一个以 C++\C#的游戏引擎项目。仓库包含运行时、�
 | `Src/BuildTool` | 反射、绑定及代码生成工具 |
 | `Src/Applications/Win32EditorApp` | Windows 编辑器程序入口 |
 | `Src/Libraries` | 第三方依赖 |
+| [SolarShaderLanager](Plugins/ShaderLanagerServer/README.md) | SolarShader 的 Rider 语言支持插件，使用独立 Gradle 工程构建 |
 
 ## 构建要求
 

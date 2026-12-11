@@ -1,0 +1,16 @@
+<Project>
+  <!-- CMake utility projects otherwise use the root solution's x64/Debug output directory. -->
+  <PropertyGroup Condition="'$(ConfigurationType)' == 'Utility' and '$(MSBuildProjectExtension)' == '.vcxproj'">
+    <OutDir>$(MSBuildThisFileDirectory)Intermediate\Sln\$(Platform)\$(Configuration)\</OutDir>
+    <!-- These paths were evaluated before Directory.Build.targets was imported. -->
+    <OutputPath>$(OutDir)</OutputPath>
+    <TargetDir>$(OutDir)</TargetDir>
+    <TargetPath>$(OutDir)$(TargetName)$(TargetExt)</TargetPath>
+  </PropertyGroup>
+
+  <!-- Run after CMake's regeneration command, only for GenerateSln.bat's ZERO_CHECK project. -->
+  <Target Name="SyncRootSolution" AfterTargets="CustomBuild"
+          Condition="'$(MSBuildProjectFullPath)' == '$(MSBuildThisFileDirectory)Intermediate\Sln\ZERO_CHECK.vcxproj'">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)SyncSolution.ps1&quot;" />
+  </Target>
+</Project>
