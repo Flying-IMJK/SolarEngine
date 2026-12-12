@@ -1,8 +1,7 @@
 {
 	"format": "SLC2",
-	"version": 6,
-	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/6",
-	"materialParameters": [],
+	"version": 7,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/7",
 	"programs": [
 		{
 			"programId": "Lut2D",
@@ -30,7 +29,7 @@
 					"shaderProfile": "Vulkan SM5",
 					"variants": [
 						{
-							"variant": "LDR_LUT_MODE=_TONE_MAPPING_MODE=TONE_MAPPING_MODE_NONE",
+							"variant": "LDR_LUT_MODE=_,TONE_MAPPING_MODE=TONE_MAPPING_MODE_NONE,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -630,7 +629,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=USE_LDR_LUTTONE_MAPPING_MODE=TONE_MAPPING_MODE_NONE",
+							"variant": "LDR_LUT_MODE=USE_LDR_LUT,TONE_MAPPING_MODE=TONE_MAPPING_MODE_NONE,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -1330,7 +1329,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=_TONE_MAPPING_MODE=TONE_MAPPING_MODE_NEUTRAL",
+							"variant": "LDR_LUT_MODE=_,TONE_MAPPING_MODE=TONE_MAPPING_MODE_NEUTRAL,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -1930,7 +1929,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=USE_LDR_LUTTONE_MAPPING_MODE=TONE_MAPPING_MODE_NEUTRAL",
+							"variant": "LDR_LUT_MODE=USE_LDR_LUT,TONE_MAPPING_MODE=TONE_MAPPING_MODE_NEUTRAL,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -2630,7 +2629,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=_TONE_MAPPING_MODE=TONE_MAPPING_MODE_ACES",
+							"variant": "LDR_LUT_MODE=_,TONE_MAPPING_MODE=TONE_MAPPING_MODE_ACES,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -3230,7 +3229,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=USE_LDR_LUTTONE_MAPPING_MODE=TONE_MAPPING_MODE_ACES",
+							"variant": "LDR_LUT_MODE=USE_LDR_LUT,TONE_MAPPING_MODE=TONE_MAPPING_MODE_ACES,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -3966,7 +3965,7 @@
 					"shaderProfile": "Vulkan SM5",
 					"variants": [
 						{
-							"variant": "LDR_LUT_MODE=_TONE_MAPPING_MODE=TONE_MAPPING_MODE_NONEVOLUME_LUT_MODE=USE_VOLUME_LUT",
+							"variant": "LDR_LUT_MODE=_,TONE_MAPPING_MODE=TONE_MAPPING_MODE_NONE,VOLUME_LUT_MODE=USE_VOLUME_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -4573,7 +4572,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=USE_LDR_LUTTONE_MAPPING_MODE=TONE_MAPPING_MODE_NONEVOLUME_LUT_MODE=USE_VOLUME_LUT",
+							"variant": "LDR_LUT_MODE=USE_LDR_LUT,TONE_MAPPING_MODE=TONE_MAPPING_MODE_NONE,VOLUME_LUT_MODE=USE_VOLUME_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -5280,7 +5279,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=_TONE_MAPPING_MODE=TONE_MAPPING_MODE_NEUTRALVOLUME_LUT_MODE=USE_VOLUME_LUT",
+							"variant": "LDR_LUT_MODE=_,TONE_MAPPING_MODE=TONE_MAPPING_MODE_NEUTRAL,VOLUME_LUT_MODE=USE_VOLUME_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -5887,7 +5886,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=USE_LDR_LUTTONE_MAPPING_MODE=TONE_MAPPING_MODE_NEUTRALVOLUME_LUT_MODE=USE_VOLUME_LUT",
+							"variant": "LDR_LUT_MODE=USE_LDR_LUT,TONE_MAPPING_MODE=TONE_MAPPING_MODE_NEUTRAL,VOLUME_LUT_MODE=USE_VOLUME_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -6594,7 +6593,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=_TONE_MAPPING_MODE=TONE_MAPPING_MODE_ACESVOLUME_LUT_MODE=USE_VOLUME_LUT",
+							"variant": "LDR_LUT_MODE=_,TONE_MAPPING_MODE=TONE_MAPPING_MODE_ACES,VOLUME_LUT_MODE=USE_VOLUME_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -7201,7 +7200,7 @@
 							]
 						},
 						{
-							"variant": "LDR_LUT_MODE=USE_LDR_LUTTONE_MAPPING_MODE=TONE_MAPPING_MODE_ACESVOLUME_LUT_MODE=USE_VOLUME_LUT",
+							"variant": "LDR_LUT_MODE=USE_LDR_LUT,TONE_MAPPING_MODE=TONE_MAPPING_MODE_ACES,VOLUME_LUT_MODE=USE_VOLUME_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,

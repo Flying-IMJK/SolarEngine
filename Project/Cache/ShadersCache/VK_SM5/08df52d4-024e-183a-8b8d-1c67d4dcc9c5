@@ -1,8 +1,7 @@
 {
 	"format": "SLC2",
-	"version": 6,
-	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/6",
-	"materialParameters": [],
+	"version": 7,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/7",
 	"programs": [
 		{
 			"programId": "DirLight",
@@ -39,7 +38,7 @@
 					"shaderProfile": "Vulkan SM5",
 					"variants": [
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -1400,7 +1399,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -2761,7 +2760,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -4122,7 +4121,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -5483,7 +5482,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -6844,7 +6843,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -8205,7 +8204,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -9566,7 +9565,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -10927,7 +10926,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -12288,7 +12287,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -13649,7 +13648,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -15010,7 +15009,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -16371,7 +16370,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -17732,7 +17731,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -19093,7 +19092,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -20454,7 +20453,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -21845,7 +21844,7 @@
 					"shaderProfile": "Vulkan SM5",
 					"variants": [
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -23200,7 +23199,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSSHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -24555,7 +24554,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -25910,7 +25909,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSSHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -27265,7 +27264,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -28620,7 +28619,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSSHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -29975,7 +29974,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -31330,7 +31329,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSSHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -32723,7 +32722,7 @@
 					"shaderProfile": "Vulkan SM5",
 					"variants": [
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -34078,7 +34077,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -35433,7 +35432,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -36788,7 +36787,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY0",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY0,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -38143,7 +38142,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -39498,7 +39497,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -40853,7 +40852,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -42208,7 +42207,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY1",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY1,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -43563,7 +43562,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -44918,7 +44917,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -46273,7 +46272,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -47628,7 +47627,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY2",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY2,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -48983,7 +48982,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -50338,7 +50337,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=_SHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=_,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -51693,7 +51692,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=_CSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=_,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -53048,7 +53047,7 @@
 							]
 						},
 						{
-							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWSCSM_BLENDING_MODE=CSM_BLENDINGSHADOWS_QUALITY=SHADOWS_QUALITY3",
+							"variant": "CONTACT_SHADOWS_MODE=CONTACT_SHADOWS,CSM_BLENDING_MODE=CSM_BLENDING,SHADOWS_QUALITY=SHADOWS_QUALITY3,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,

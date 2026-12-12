@@ -187,13 +187,13 @@
 			"Buffer": {
 				"Entries": [
 					{
-						"Material": "08df52d523a91bec4cf0ba75964067cf",
+						"Material": "08df577b18512dfbc0c10b37d608f733",
 						"ShadowsMode": 3,
 						"Visible": true,
 						"ReceiveDecals": true
 					},
 					{
-						"Material": "08df52d523a91bec4cf0ba75964067cf",
+						"Material": "08df577b18512dfbc0c10b37d608f733",
 						"ShadowsMode": 3,
 						"Visible": true,
 						"ReceiveDecals": true

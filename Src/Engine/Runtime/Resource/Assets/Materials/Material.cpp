@@ -579,7 +579,9 @@ namespace SE
 #if SE_EDITOR
         // Graph keeps its original cache publication point; file materials first consume their parameters.
         if (IsGraphShader() && shaderCache.reCompilation && !SaveShaderCache(shaderCache))
+        {
             return LoadResult::Failed;
+        }
 #endif
 
         if (!IsGraphShader() && shaderCache.reCompilation)

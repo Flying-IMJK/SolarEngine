@@ -4,12 +4,12 @@
 #include "Shaders/QuadCommon.slangh"
 #include "Shaders/EnvironmentCube.slangh"
 
-SHADER_PROGRAM(PrepareSource, SHADER_VS(VS_Quad), SHADER_PS(PS_PrepareSource))
-SHADER_PROGRAM(DownsampleFace, SHADER_VS(VS_Quad), SHADER_PS(PS_DownsampleFace))
-SHADER_PROGRAM(IntegrateGF, SHADER_VS(VS_Quad), SHADER_PS(PS_IntegrateGF))
-SHADER_PROGRAM(ProjectDiffuse, SHADER_VS(VS_Quad), SHADER_PS(PS_ProjectDiffuse))
-SHADER_PROGRAM(FilterSpecular, SHADER_VS(VS_Quad), SHADER_PS(PS_FilterSpecular))
-SHADER_PROGRAM(ApplyEnvironment, SHADER_VS(VS_Quad), SHADER_PS(PS_ApplyEnvironment))
+SHADER_PROGRAM(PrepareSource, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_PrepareSource))
+SHADER_PROGRAM(DownsampleFace, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_DownsampleFace))
+SHADER_PROGRAM(IntegrateGF, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_IntegrateGF))
+SHADER_PROGRAM(ProjectDiffuse, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_ProjectDiffuse))
+SHADER_PROGRAM(FilterSpecular, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_FilterSpecular))
+SHADER_PROGRAM(ApplyEnvironment, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_ApplyEnvironment))
 
 TextureCube<float4> Environment;
 Texture2D<float4> DiffuseSH;

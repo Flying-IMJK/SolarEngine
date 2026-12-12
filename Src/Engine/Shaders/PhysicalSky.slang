@@ -4,7 +4,7 @@
 #include "Shaders/QuadCommon.slangh"
 #include "Shaders/SkyAtmosphereCommon.slangh"
 
-SHADER_PROGRAM(PhysicalSky, SHADER_VS(VS_PhysicalSky), SHADER_PS(PS_PhysicalSky))
+SHADER_PROGRAM(PhysicalSky, PROGRAM_VS(VS_PhysicalSky), PROGRAM_PS(PS_PhysicalSky))
 
 Texture2D<float4> SkyViewLut;
 
@@ -75,8 +75,8 @@ float3 PhysicalSkyRadiance(float3 origin, float3 direction, bool orthographic, b
 
 #include "Shaders/EnvironmentCube.slangh"
 SHADER_PROGRAM(CapturePhysicalSky,
-    SHADER_VS(VS_Quad),
-    SHADER_PS(PS_CapturePhysicalSky)
+    PROGRAM_VS(VS_Quad),
+    PROGRAM_PS(PS_CapturePhysicalSky)
 )
 
 float4 PS_CapturePhysicalSky(Quad_VS2PS input) : SV_Target0

@@ -48,8 +48,8 @@ float3 GetShadingModelColor(GBufferSample gBuffer)
 
 SHADER_PROGRAM(
 	DebugView,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_DebugView)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_DebugView)
 )
 
 // Pixel shader for debug view

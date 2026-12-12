@@ -574,7 +574,7 @@ namespace SE
                         SplitMacroGroup(StringAnsi(macroText, macroSize), group);
 						if (group.Members.Count() == 0)
 						{
-							error = SE_TEXT("SHADER_MACRO group is empty on program: ") + program.ProgramId;
+							error = SE_TEXT("PROGRAM_MACRO group is empty on program: ") + program.ProgramId;
 							return false;
 						}
 						program.VariantGroups.Add(group);
@@ -683,9 +683,14 @@ namespace SE
 
         void PrepareModuleSource(const ShaderCompileRequest& request, StringAnsi& sourcePath, StringAnsi& sourceCode)
         {
-            String programCommonPath = EngineContext::StartupFolder / SE_TEXT("Shaders/_LanguageDefine/ProgramCommon.slangh");
-            FileSystem::NormalizePath(programCommonPath);
-            FileSystem::PathRemoveRelativeParts(programCommonPath);
+            String languageDefinePath = EngineContext::StartupFolder / SE_TEXT("Shaders/_LanguageDefine");
+            FileSystem::NormalizePath(languageDefinePath);
+
+            List<String> includePaths;
+            FileSystem::DirectoryGetFiles(includePaths, languageDefinePath, SE_TEXT("*.slangh"), DirectorySearchOption::TopOnly);
+            Sorting::QuickSort(includePaths, [](const String& a, const String& b) {
+                return a < b;
+            });
 
             sourcePath = StringAnsi(request.SourcePath);
             if (sourcePath.IsEmpty())
@@ -697,8 +702,14 @@ namespace SE
             lineSourcePath.Replace("\\", "\\\\");
             lineSourcePath.Replace("\"", "\\\"");
 
-            sourceCode = StringAnsi::Format("#include \"{0}\"\n#line 1 \"{1}\"\n{2}",
-                StringAnsi(programCommonPath),
+            sourceCode = StringAnsi::Empty;
+            for (String& includePath : includePaths)
+            {
+                FileSystem::NormalizePath(includePath);
+                FileSystem::PathRemoveRelativeParts(includePath);
+                sourceCode += StringAnsi::Format("#include \"{0}\"\n", StringAnsi(includePath));
+            }
+            sourceCode += StringAnsi::Format("#line 1 \"{0}\"\n{1}",
                 lineSourcePath,
                 StringAnsiView(request.SourceCode, request.SourceCodeLength));
         }

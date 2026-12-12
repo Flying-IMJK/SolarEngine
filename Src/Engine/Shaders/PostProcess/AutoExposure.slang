@@ -1,6 +1,6 @@
-SHADER_PROGRAM(ResetHistogram, SHADER_CS(CS_ResetHistogram))
-SHADER_PROGRAM(BuildHistogram, SHADER_CS(CS_BuildHistogram))
-SHADER_PROGRAM(AdaptExposure, SHADER_CS(CS_AdaptExposure))
+SHADER_PROGRAM(ResetHistogram, PROGRAM_CS(CS_ResetHistogram))
+SHADER_PROGRAM(BuildHistogram, PROGRAM_CS(CS_BuildHistogram))
+SHADER_PROGRAM(AdaptExposure, PROGRAM_CS(CS_AdaptExposure))
 
 struct AutoExposureData
 {

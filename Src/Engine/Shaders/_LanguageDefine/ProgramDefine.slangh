@@ -1,6 +1,8 @@
 #ifndef __PROGRAM_COMMON__
 #define __PROGRAM_COMMON__
 
+/******************************* Shader Program ****************************************/
+
 [__AttributeUsage(_AttributeTargets.Struct)]
 struct ShaderProgramAttribute {};
 
@@ -59,6 +61,22 @@ struct ShadeTargetAttribute
 	ShadeTarget target;
 };
 
+#define SHADER_PROGRAM(name, ...) [ShaderProgram, __VA_ARGS__] struct name {};
+#define PROGRAM_VS(entry) ShaderStage("vertex", #entry)
+#define PROGRAM_HS(entry) ShaderStage("hull", #entry)
+#define PROGRAM_DS(entry) ShaderStage("domain", #entry)
+#define PROGRAM_GS(entry) ShaderStage("geometry", #entry)
+#define PROGRAM_PS(entry) ShaderStage("fragment", #entry)
+#define PROGRAM_CS(entry) ShaderStage("compute", #entry)
+#define PROGRAM_TARGET(target) ShadeTarget(target)
+#define PROGRAM_MACRO(name, ...) ShaderMacroGroup(#name, #__VA_ARGS__)
+
+/******************************* Shader Program ****************************************/
+
+
+/******************************* Shader Param ****************************************/
+
+
 [__AttributeUsage(_AttributeTargets.Var)]
 struct ShadeParamAttribute
 {
@@ -74,14 +92,7 @@ struct ShadeColorParamAttribute
 [__AttributeUsage(_AttributeTargets.Var)]
 struct ShadeReadOnlyAttribute {};
 
-#define SHADER_VS(entry) ShaderStage("vertex", #entry)
-#define SHADER_HS(entry) ShaderStage("hull", #entry)
-#define SHADER_DS(entry) ShaderStage("domain", #entry)
-#define SHADER_GS(entry) ShaderStage("geometry", #entry)
-#define SHADER_PS(entry) ShaderStage("fragment", #entry)
-#define SHADER_CS(entry) ShaderStage("compute", #entry)
-#define SHADER_TARGET(target) ShadeTarget(target)
-#define SHADER_MACRO(name, ...) ShaderMacroGroup(#name, #__VA_ARGS__)
-#define SHADER_PROGRAM(name, ...) [ShaderProgram, __VA_ARGS__] struct name {};
+
+/******************************* Shader Param ****************************************/
 
 #endif

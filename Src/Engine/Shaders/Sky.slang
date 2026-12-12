@@ -17,8 +17,8 @@ TextureCube SkyBoxTex;
 
 
 SHADER_PROGRAM(CaptureSkyBox,
-    SHADER_VS(VS_Quad),
-    SHADER_PS(PS_CaptureSkyBox)
+    PROGRAM_VS(VS_Quad),
+    PROGRAM_PS(PS_CaptureSkyBox)
 )
 
 float4 PS_CaptureSkyBox(Quad_VS2PS input) : SV_Target0
@@ -32,7 +32,7 @@ struct SkyInput
     float4 ScreenPos : TEXCOORD0;
 };
 
-SHADER_PROGRAM(SkyBox, SHADER_VS(VS), SHADER_PS(PS_SkyBox))
+SHADER_PROGRAM(SkyBox, PROGRAM_VS(VS), PROGRAM_PS(PS_SkyBox))
 
 SkyInput VS(ModelInput_PosOnly input)
 {

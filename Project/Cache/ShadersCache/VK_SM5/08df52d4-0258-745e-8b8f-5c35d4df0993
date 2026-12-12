@@ -1,8 +1,7 @@
 {
 	"format": "SLC2",
-	"version": 6,
-	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/6",
-	"materialParameters": [],
+	"version": 7,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/7",
 	"programs": [
 		{
 			"programId": "AdaptExposure",

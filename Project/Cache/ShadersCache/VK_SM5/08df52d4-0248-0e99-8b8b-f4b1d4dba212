@@ -1,8 +1,7 @@
 {
 	"format": "SLC2",
-	"version": 6,
-	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/6",
-	"materialParameters": [],
+	"version": 7,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/7",
 	"programs": [
 		{
 			"programId": "DirectionalLight",
@@ -29,7 +28,7 @@
 					"shaderProfile": "Vulkan SM5",
 					"variants": [
 						{
-							"variant": "SHADOW_MASK_MODE=_SPECULAR_MODE=_",
+							"variant": "SHADOW_MASK_MODE=_,SPECULAR_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -1052,7 +1051,7 @@
 							]
 						},
 						{
-							"variant": "SHADOW_MASK_MODE=USE_SHADOW_MASKSPECULAR_MODE=_",
+							"variant": "SHADOW_MASK_MODE=USE_SHADOW_MASK,SPECULAR_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -2125,7 +2124,7 @@
 							]
 						},
 						{
-							"variant": "SHADOW_MASK_MODE=_SPECULAR_MODE=LIGHTING_NO_SPECULAR",
+							"variant": "SHADOW_MASK_MODE=_,SPECULAR_MODE=LIGHTING_NO_SPECULAR,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -3148,7 +3147,7 @@
 							]
 						},
 						{
-							"variant": "SHADOW_MASK_MODE=USE_SHADOW_MASKSPECULAR_MODE=LIGHTING_NO_SPECULAR",
+							"variant": "SHADOW_MASK_MODE=USE_SHADOW_MASK,SPECULAR_MODE=LIGHTING_NO_SPECULAR,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -4249,7 +4248,7 @@
 					"shaderProfile": "Vulkan SM5",
 					"variants": [
 						{
-							"variant": "SHADOW_MASK_MODE=_SPECULAR_MODE=_",
+							"variant": "SHADOW_MASK_MODE=_,SPECULAR_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -5266,7 +5265,7 @@
 							]
 						},
 						{
-							"variant": "SHADOW_MASK_MODE=USE_SHADOW_MASKSPECULAR_MODE=_",
+							"variant": "SHADOW_MASK_MODE=USE_SHADOW_MASK,SPECULAR_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -6333,7 +6332,7 @@
 							]
 						},
 						{
-							"variant": "SHADOW_MASK_MODE=_SPECULAR_MODE=LIGHTING_NO_SPECULAR",
+							"variant": "SHADOW_MASK_MODE=_,SPECULAR_MODE=LIGHTING_NO_SPECULAR,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -7350,7 +7349,7 @@
 							]
 						},
 						{
-							"variant": "SHADOW_MASK_MODE=USE_SHADOW_MASKSPECULAR_MODE=LIGHTING_NO_SPECULAR",
+							"variant": "SHADOW_MASK_MODE=USE_SHADOW_MASK,SPECULAR_MODE=LIGHTING_NO_SPECULAR,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,

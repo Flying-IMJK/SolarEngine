@@ -45,10 +45,10 @@ Model_VS2PS VS_Model(ModelInput_PosOnly input)
 // Pixel shader for directional light rendering
 SHADER_PROGRAM(
 	DirectionalLight,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_Directional),
-	SHADER_MACRO(SPECULAR_MODE, _, LIGHTING_NO_SPECULAR),
-	SHADER_MACRO(SHADOW_MASK_MODE, _, USE_SHADOW_MASK)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_Directional),
+	PROGRAM_MACRO(SPECULAR_MODE, _, LIGHTING_NO_SPECULAR),
+	PROGRAM_MACRO(SHADOW_MASK_MODE, _, USE_SHADOW_MASK)
 )
 
 void PS_Directional(Quad_VS2PS input, out float4 output : SV_Target0)
@@ -86,10 +86,10 @@ void PS_Directional(Quad_VS2PS input, out float4 output : SV_Target0)
 
 SHADER_PROGRAM(
 	PointLight,
-	SHADER_VS(VS_Model),
-	SHADER_PS(PS_Point),
-	SHADER_MACRO(SPECULAR_MODE, _, LIGHTING_NO_SPECULAR),
-	SHADER_MACRO(SHADOW_MASK_MODE, _, USE_SHADOW_MASK)
+	PROGRAM_VS(VS_Model),
+	PROGRAM_PS(PS_Point),
+	PROGRAM_MACRO(SPECULAR_MODE, _, LIGHTING_NO_SPECULAR),
+	PROGRAM_MACRO(SHADOW_MASK_MODE, _, USE_SHADOW_MASK)
 )
 
 void PS_Point(Model_VS2PS input, out float4 output : SV_Target0)

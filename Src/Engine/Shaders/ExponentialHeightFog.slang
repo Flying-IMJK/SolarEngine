@@ -1,7 +1,7 @@
 #include "Shaders/QuadCommon.slangh"
 
-SHADER_PROGRAM(HeightFog, SHADER_VS(VS_Quad), SHADER_PS(PS_HeightFog))
-SHADER_PROGRAM(HeightFogAtmosphere, SHADER_VS(VS_Quad), SHADER_PS(PS_HeightFogAtmosphere))
+SHADER_PROGRAM(HeightFog, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_HeightFog))
+SHADER_PROGRAM(HeightFogAtmosphere, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_HeightFogAtmosphere))
 
 struct HeightFogParameters
 {

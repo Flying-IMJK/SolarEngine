@@ -30,4 +30,4 @@ float4 PS_Gizmo(GizmoVertex input) : SV_Target0
     return perGizmo.Color;
 }
 
-SHADER_PROGRAM(TransformGizmo, SHADER_VS(VS_Gizmo), SHADER_PS(PS_Gizmo))
+SHADER_PROGRAM(TransformGizmo, PROGRAM_VS(VS_Gizmo), PROGRAM_PS(PS_Gizmo))

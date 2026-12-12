@@ -31,14 +31,14 @@ Texture2D Source;
 
 SHADER_PROGRAM(
 	CopyLinear,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_CopyLinear)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_CopyLinear)
 )
 
 SHADER_PROGRAM(
 	Clear,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_Clear)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_Clear)
 )
 
 // Pixel Shader for screen space quad rendering for image copy (linear sampling)

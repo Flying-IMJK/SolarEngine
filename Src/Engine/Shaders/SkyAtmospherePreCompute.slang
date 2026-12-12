@@ -1,10 +1,10 @@
 #include "Shaders/SkyAtmosphereCommon.slangh"
 
-SHADER_PROGRAM(Transmittance, SHADER_CS(CS_Transmittance))
-SHADER_PROGRAM(MultiScattering, SHADER_CS(CS_MultiScattering))
-SHADER_PROGRAM(SkyView, SHADER_CS(CS_SkyView))
-SHADER_PROGRAM(AerialPerspective, SHADER_CS(CS_AerialPerspective))
-SHADER_PROGRAM(DistantSkyLight, SHADER_CS(CS_DistantSkyLight))
+SHADER_PROGRAM(Transmittance, PROGRAM_CS(CS_Transmittance))
+SHADER_PROGRAM(MultiScattering, PROGRAM_CS(CS_MultiScattering))
+SHADER_PROGRAM(SkyView, PROGRAM_CS(CS_SkyView))
+SHADER_PROGRAM(AerialPerspective, PROGRAM_CS(CS_AerialPerspective))
+SHADER_PROGRAM(DistantSkyLight, PROGRAM_CS(CS_DistantSkyLight))
 
 RWTexture2D<float4> TransmittanceOutput;
 RWTexture2D<float4> MultiScatteringOutput;

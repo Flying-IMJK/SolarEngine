@@ -1,8 +1,7 @@
 {
 	"format": "SLC2",
-	"version": 6,
-	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/6",
-	"materialParameters": [],
+	"version": 7,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/7",
 	"programs": [
 		{
 			"programId": "Composite",
@@ -45,7 +44,7 @@
 					"shaderProfile": "Vulkan SM5",
 					"variants": [
 						{
-							"variant": "BLOOM_MODE=_CAMERA_ARTIFACTS_MODE=_LENS_FLARES_MODE=_LUT_MODE=_",
+							"variant": "BLOOM_MODE=_,CAMERA_ARTIFACTS_MODE=_,LENS_FLARES_MODE=_,LUT_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -971,7 +970,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=_CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTSLENS_FLARES_MODE=_LUT_MODE=_",
+							"variant": "BLOOM_MODE=_,CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTS,LENS_FLARES_MODE=_,LUT_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -1897,7 +1896,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=_CAMERA_ARTIFACTS_MODE=_LENS_FLARES_MODE=USE_LENS_FLARESLUT_MODE=_",
+							"variant": "BLOOM_MODE=_,CAMERA_ARTIFACTS_MODE=_,LENS_FLARES_MODE=USE_LENS_FLARES,LUT_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -2973,7 +2972,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=_CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTSLENS_FLARES_MODE=USE_LENS_FLARESLUT_MODE=_",
+							"variant": "BLOOM_MODE=_,CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTS,LENS_FLARES_MODE=USE_LENS_FLARES,LUT_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -4049,7 +4048,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=USE_BLOOMCAMERA_ARTIFACTS_MODE=_LENS_FLARES_MODE=_LUT_MODE=_",
+							"variant": "BLOOM_MODE=USE_BLOOM,CAMERA_ARTIFACTS_MODE=_,LENS_FLARES_MODE=_,LUT_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -5075,7 +5074,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=USE_BLOOMCAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTSLENS_FLARES_MODE=_LUT_MODE=_",
+							"variant": "BLOOM_MODE=USE_BLOOM,CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTS,LENS_FLARES_MODE=_,LUT_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -6101,7 +6100,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=USE_BLOOMCAMERA_ARTIFACTS_MODE=_LENS_FLARES_MODE=USE_LENS_FLARESLUT_MODE=_",
+							"variant": "BLOOM_MODE=USE_BLOOM,CAMERA_ARTIFACTS_MODE=_,LENS_FLARES_MODE=USE_LENS_FLARES,LUT_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -7227,7 +7226,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=USE_BLOOMCAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTSLENS_FLARES_MODE=USE_LENS_FLARESLUT_MODE=_",
+							"variant": "BLOOM_MODE=USE_BLOOM,CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTS,LENS_FLARES_MODE=USE_LENS_FLARES,LUT_MODE=_,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -8353,7 +8352,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=_CAMERA_ARTIFACTS_MODE=_LENS_FLARES_MODE=_LUT_MODE=USE_3D_LUT",
+							"variant": "BLOOM_MODE=_,CAMERA_ARTIFACTS_MODE=_,LENS_FLARES_MODE=_,LUT_MODE=USE_3D_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -9279,7 +9278,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=_CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTSLENS_FLARES_MODE=_LUT_MODE=USE_3D_LUT",
+							"variant": "BLOOM_MODE=_,CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTS,LENS_FLARES_MODE=_,LUT_MODE=USE_3D_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -10205,7 +10204,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=_CAMERA_ARTIFACTS_MODE=_LENS_FLARES_MODE=USE_LENS_FLARESLUT_MODE=USE_3D_LUT",
+							"variant": "BLOOM_MODE=_,CAMERA_ARTIFACTS_MODE=_,LENS_FLARES_MODE=USE_LENS_FLARES,LUT_MODE=USE_3D_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -11281,7 +11280,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=_CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTSLENS_FLARES_MODE=USE_LENS_FLARESLUT_MODE=USE_3D_LUT",
+							"variant": "BLOOM_MODE=_,CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTS,LENS_FLARES_MODE=USE_LENS_FLARES,LUT_MODE=USE_3D_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -12357,7 +12356,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=USE_BLOOMCAMERA_ARTIFACTS_MODE=_LENS_FLARES_MODE=_LUT_MODE=USE_3D_LUT",
+							"variant": "BLOOM_MODE=USE_BLOOM,CAMERA_ARTIFACTS_MODE=_,LENS_FLARES_MODE=_,LUT_MODE=USE_3D_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -13383,7 +13382,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=USE_BLOOMCAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTSLENS_FLARES_MODE=_LUT_MODE=USE_3D_LUT",
+							"variant": "BLOOM_MODE=USE_BLOOM,CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTS,LENS_FLARES_MODE=_,LUT_MODE=USE_3D_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -14409,7 +14408,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=USE_BLOOMCAMERA_ARTIFACTS_MODE=_LENS_FLARES_MODE=USE_LENS_FLARESLUT_MODE=USE_3D_LUT",
+							"variant": "BLOOM_MODE=USE_BLOOM,CAMERA_ARTIFACTS_MODE=_,LENS_FLARES_MODE=USE_LENS_FLARES,LUT_MODE=USE_3D_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,
@@ -15535,7 +15534,7 @@
 							]
 						},
 						{
-							"variant": "BLOOM_MODE=USE_BLOOMCAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTSLENS_FLARES_MODE=USE_LENS_FLARESLUT_MODE=USE_3D_LUT",
+							"variant": "BLOOM_MODE=USE_BLOOM,CAMERA_ARTIFACTS_MODE=USE_CAMERA_ARTIFACTS,LENS_FLARES_MODE=USE_LENS_FLARES,LUT_MODE=USE_3D_LUT,",
 							"layout": {
 								"schema": 3,
 								"rootBlockId": 0,

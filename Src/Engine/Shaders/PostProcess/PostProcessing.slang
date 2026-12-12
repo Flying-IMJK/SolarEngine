@@ -262,32 +262,32 @@ float2 coordRot(in float2 tc, in float angle)
 
 SHADER_PROGRAM(
 	Threshold,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_Threshold)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_Threshold)
 )
 
 SHADER_PROGRAM(
 	Scale,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_Scale)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_Scale)
 )
 
 SHADER_PROGRAM(
 	GaussainBlurH,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_GaussainBlurH)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_GaussainBlurH)
 )
 
 SHADER_PROGRAM(
 	GaussainBlurV,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_GaussainBlurV)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_GaussainBlurV)
 )
 
 SHADER_PROGRAM(
 	Ghosts,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_Ghosts)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_Ghosts)
 )
 
 // Uses a lower exposure to produce a value suitable for a bloom pass
@@ -442,12 +442,12 @@ float nrand(float2 n)
 
 SHADER_PROGRAM(
 	Composite,
-	SHADER_VS(VS_Quad),
-	SHADER_PS(PS_Composite),
-	SHADER_MACRO(LUT_MODE, _, USE_3D_LUT),
-	SHADER_MACRO(BLOOM_MODE, _, USE_BLOOM),
-	SHADER_MACRO(LENS_FLARES_MODE, _, USE_LENS_FLARES),
-	SHADER_MACRO(CAMERA_ARTIFACTS_MODE, _, USE_CAMERA_ARTIFACTS)
+	PROGRAM_VS(VS_Quad),
+	PROGRAM_PS(PS_Composite),
+	PROGRAM_MACRO(LUT_MODE, _, USE_3D_LUT),
+	PROGRAM_MACRO(BLOOM_MODE, _, USE_BLOOM),
+	PROGRAM_MACRO(LENS_FLARES_MODE, _, USE_LENS_FLARES),
+	PROGRAM_MACRO(CAMERA_ARTIFACTS_MODE, _, USE_CAMERA_ARTIFACTS)
 )
 
 // Combines linear HDR camera effects and exposure, then uses the combined LUT

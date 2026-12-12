@@ -1,0 +1,94 @@
+#ifndef __MATERIAL_DEFINE__
+#define __MATERIAL_DEFINE__
+
+enum __MaterialDomain : int
+{
+    Surface = 0,
+    PostProcess = 1,
+    Decal = 2,
+    GUI = 3,
+    Terrain = 4,
+    Particle = 5,
+    Deformable = 6,
+    VolumeParticle = 7,
+};
+
+enum __MaterialBlendMode : int
+{
+    Opaque = 0,
+    Transparent = 1,
+    Additive = 2,
+    Multiply = 3,
+};
+
+enum __MaterialShadingMode : int
+{
+    Unlit = 0,
+    Lit = 1,
+    Subsurface = 2,
+    Foliage = 3,
+};
+
+enum __MaterialCullMode : int
+{
+    Normal = 0,
+    Inverted = 1,
+    TwoSided = 2,
+};
+
+enum __MaterialUsage
+{
+    UseMask = 1,
+    UseEmissive = 2,
+    UsePositionOffset = 3,
+    UseVertexColor = 4,
+    UseNormal = 5,
+    UseDisplacement = 6,
+    UseRefraction = 7,
+};
+
+[__AttributeUsage(_AttributeTargets.Struct)]
+struct ShadeMaterialAttribute
+{
+
+};
+
+[__AttributeUsage(_AttributeTargets.Struct)]
+struct ShadeMaterialDomainAttribute
+{
+	__MaterialDomain domain;
+};
+
+[__AttributeUsage(_AttributeTargets.Struct)]
+struct ShadeMaterialBlendModeAttribute
+{
+	__MaterialBlendMode blendMode;
+};
+
+[__AttributeUsage(_AttributeTargets.Struct)]
+struct ShadeMaterialShadingModelAttribute
+{
+	__MaterialShadingMode shadingMode;
+};
+
+[__AttributeUsage(_AttributeTargets.Struct)]
+struct ShadeMaterialCullModeAttribute
+{
+	__MaterialCullMode shadingModel;
+};
+
+[__AttributeUsage(_AttributeTargets.Struct)]
+struct ShaderMaterialMacroGroupAttribute
+{
+	string name;
+	string members;
+};
+
+#define SHADER_MATERIAL(...) [ShadeMaterial, __VA_ARGS__] struct ShaderMaterial {};
+#define MAT_DOMAIN(domain) ShadeMaterialDomain(domain);
+#define MAT_BLEND_MODE(blendMode) ShadeMaterialBlendMode(blendMode);
+#define MAT_SHADING_MODE(shadingMode) ShadeMaterialShadingMode(shadingMode);
+#define MAT_CULL_MODE(cullMode) ShadeMaterialCullMode(cullMode);
+#define MAT_VARIANT(name, ...) ShaderMaterialMacroGroup(#name, #__VA_ARGS__);
+
+#endif

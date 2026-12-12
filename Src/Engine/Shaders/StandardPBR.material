@@ -134,7 +134,7 @@ float4 VS_Depth(ModelInput_PosOnly input) : SV_Position
 // Graphics Programs require a pixel entry even when only writing depth.
 void PS_Depth(float4 position : SV_Position) {}
 
-SHADER_PROGRAM(GBuffer, SHADER_VS(VS_GBuffer), SHADER_PS(PS_GBuffer))
-SHADER_PROGRAM(GBufferInstanced, SHADER_VS(VS_GBuffer), SHADER_PS(PS_GBuffer), SHADER_MACRO(INSTANCING, USE_INSTANCING))
-SHADER_PROGRAM(Depth, SHADER_VS(VS_Depth), SHADER_PS(PS_Depth))
-SHADER_PROGRAM(DepthInstanced, SHADER_VS(VS_Depth), SHADER_PS(PS_Depth), SHADER_MACRO(INSTANCING, USE_INSTANCING))
+SHADER_PROGRAM(GBuffer, PROGRAM_VS(VS_GBuffer), PROGRAM_PS(PS_GBuffer))
+SHADER_PROGRAM(GBufferInstanced, PROGRAM_VS(VS_GBuffer), PROGRAM_PS(PS_GBuffer), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))
+SHADER_PROGRAM(Depth, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth))
+SHADER_PROGRAM(DepthInstanced, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))
