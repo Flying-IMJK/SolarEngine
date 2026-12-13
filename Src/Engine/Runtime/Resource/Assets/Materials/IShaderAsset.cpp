@@ -347,7 +347,7 @@ namespace SE
 
         result.Data.Copy(compiled.ShaderData);
         result.Parameters = MoveTemp(compiled.Parameters);
-
+        result.MaterialInfo = compiled.MaterialInfo;
         result.reCompilation = true;
         return true;
 #else

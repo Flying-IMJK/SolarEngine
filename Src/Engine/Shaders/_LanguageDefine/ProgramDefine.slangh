@@ -78,19 +78,18 @@ struct ShadeTargetAttribute
 
 
 [__AttributeUsage(_AttributeTargets.Var)]
-struct ShadeParamAttribute
+struct ShaderParamAttribute
 {
 	string name;
+	string group = "";
 };
 
 [__AttributeUsage(_AttributeTargets.Var)]
-struct ShadeColorParamAttribute
+struct ShaderColorParamAttribute
 {
 	string name;
+    string group = "";
 };
-
-[__AttributeUsage(_AttributeTargets.Var)]
-struct ShadeReadOnlyAttribute {};
 
 
 /******************************* Shader Param ****************************************/

@@ -364,17 +364,25 @@ namespace SE.Editor
                 }
                 return !bEnumerator.MoveNext();
             }
-            if (left.GetType().IsValueType && !left.GetType().IsEnum && !left.GetType().IsPrimitive)
+            Type type = left.GetType();
+            if (type.IsValueType && !type.IsEnum && !type.IsPrimitive)
             {
-                foreach (FieldInfo field in left.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public))
+                // Computed properties such as Float4.Absolute can return the same struct type.
+                MethodInfo equals = type.GetMethod(nameof(object.Equals), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly,
+                    null, new[] { typeof(object) }, null);
+                if (equals?.GetBaseDefinition().DeclaringType == typeof(object))
+                {
+                    return left.Equals(right);
+                }
+
+                foreach (FieldInfo field in type.GetFields(BindingFlags.Instance | BindingFlags.Public))
                 {
                     if (!ValueEquals(field.GetValue(left), field.GetValue(right)))
                     {
                         return false;
                     }
                 }
-                foreach (PropertyInfo property in left.GetType().GetProperties(BindingFlags.Instance | BindingFlags
-                    .Public))
+                foreach (PropertyInfo property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
                 {
                     if (property.CanRead && property.GetIndexParameters().Length == 0 && !ValueEquals(property
                         .GetValue(left), property.GetValue(right)))

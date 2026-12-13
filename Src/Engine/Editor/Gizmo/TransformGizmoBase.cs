@@ -14,6 +14,7 @@ namespace SE.Editor.Gizmo
         protected readonly List<Transform> m_StartTransforms = new();
         private Transform m_GizmoWorld = Transform.Identity;
         private Float3 m_DragNormal;
+        private float m_DepthDragScale;
         private Float3 m_DragStart;
         private Float3 m_RotationVector;
         private Float2 m_StartMousePosition;
@@ -102,19 +103,20 @@ namespace SE.Editor.Gizmo
             }
         }
 
-        public bool StartTransforming()
+        public bool StartTransforming(bool fromControlPoint = false)
         {
             if (IsTransforming || !IsActive || !Visible || !UpdateGizmoPosition())
             {
                 return false;
             }
-            ActiveAxis = HitTest(Owner.MouseRay);
+            ActiveAxis = fromControlPoint ? TranslationAxis : HitTest(Owner.MouseRay);
             if (ActiveAxis == Axis.None)
             {
                 return false;
             }
 
             Float3 axis = GetAxisDirection(ActiveAxis);
+            m_DepthDragScale = 0.0f;
             if (ActiveMode == Mode.Rotate)
             {
                 m_DragNormal = axis;
@@ -132,6 +134,13 @@ namespace SE.Editor.Gizmo
                 Float3 toView = Owner.Viewport.UseOrthographicProjection
                     ? -Owner.Viewport.ViewDirection : Owner.Viewport.ViewPosition - Position;
                 m_DragNormal = toView - axis * Float3.Dot(toView, axis);
+                if (TranslationAxis != Axis.None && m_DragNormal.LengthSquared <= toView.LengthSquared * 0.0001f)
+                {
+                    // Looking straight down the constrained axis leaves no usable drag plane.
+                    // Map upward motion toward the viewer at the handle's current pixel scale.
+                    m_DragNormal = Owner.Viewport.ViewDirection;
+                    m_DepthDragScale = m_GizmoWorld.Scale.X / 96.0f * (Float3.Dot(axis, toView) < 0.0f ? -1.0f : 1.0f);
+                }
             }
             if (m_DragNormal.LengthSquared < 0.000001f)
             {
@@ -229,7 +238,9 @@ namespace SE.Editor.Gizmo
             }
             else
             {
-                Float3 delta = Float3.Transform(point - m_DragStart, inverse);
+                Float3 delta = m_DepthDragScale != 0.0f
+                    ? new Float3((m_StartMousePosition.Y - Owner.MousePosition.Y) * m_DepthDragScale)
+                    : Float3.Transform(point - m_DragStart, inverse);
                 if (ActiveAxis != Axis.Center)
                 {
                     delta.X = (ActiveAxis & Axis.X) != 0 ? delta.X : 0.0f;

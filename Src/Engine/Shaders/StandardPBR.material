@@ -2,44 +2,45 @@
 #define USE_PER_VIEW_CONSTANTS 1
 
 #include "Shaders/Common.slangh"
-#include "Shaders/MaterialCommon.slangh"
-#include "Shaders/MaterialInfo.slangh"
-
-[ShadeParam("Material Info")]
-[ShadeReadOnly]
-MaterialInfo materialInfo = {};
 #include "Shaders/GBufferCommon.slangh"
+#include "Shaders/MaterialCommon.slangh"
+
+SHADER_MATERIAL(
+    MAT_DOMAIN(__MaterialDomain.Surface),
+    MAT_BLEND_MODE(__MaterialBlendMode.Opaque),
+    MAT_SHADING_MODE(__MaterialShadingMode.Lit),
+    MAT_CULL_MODE(__MaterialCullMode.Normal),
+    MAT_VARIANT(UseEmissive, _, EMISSIVE_ON)
+)
 
 ParameterBlock<PreObjectData> ObjectData;
 
-[ShadeColorParam("Base Color")]
+[ShaderColorParam("Base Color")]
 float4 BaseColor = float4(1, 1, 1, 1);
-[ShadeParam("Metallic")]
+[ShaderParam("Metallic")]
 float Metallic = 1;
-[ShadeParam("Roughness")]
+[ShaderParam("Roughness")]
 float Roughness = 1;
-[ShadeParam("AO Strength")]
+[ShaderParam("AO Strength")]
 float AOStrength = 1;
-[ShadeParam("Normal Strength")]
+[ShaderParam("Normal Strength")]
 float NormalStrength = 1;
-[ShadeParam("UV Scale")]
+[ShaderParam("UV Scale")]
 float2 UVScale = float2(1, 1);
-[ShadeParam("UV Offset")]
+[ShaderParam("UV Offset")]
 float2 UVOffset = float2(0, 0);
-[ShadeParam("Use Emissive")]
-bool UseEmissive = false;
-[ShadeColorParam("Emissive Color")]
+[ShaderColorParam("Emissive Color")]
 float4 EmissiveColor = float4(1, 1, 1, 1);
-[ShadeParam("Emissive Strength")]
+[ShaderParam("Emissive Strength")]
 float EmissiveStrength = 1;
 
-[ShadeParam("Base Color Texture")]
+[ShaderParam("Base Color Texture")]
 Texture2D BaseColorTexture;
-[ShadeParam("Normal Texture")]
+[ShaderParam("Normal Texture")]
 Texture2D NormalTexture;
-[ShadeParam("ORM Texture")]
+[ShaderParam("ORM Texture")]
 Texture2D ORMTexture;
-[ShadeParam("Emissive Texture")]
+[ShaderParam("Emissive Texture")]
 Texture2D EmissiveTexture;
 
 struct VertexOutput
@@ -102,12 +103,11 @@ GBufferOutput PS_GBuffer(VertexOutput input)
 
     GBufferOutput output;
     output.Light = float4(0, 0, 0, 1);
-    BRANCH
-    if (UseEmissive)
-    {
-        output.Light.rgb = EmissiveTexture.Sample(SamplerLinearWrap, uv).rgb *
-            EmissiveColor.rgb * max(EmissiveStrength, 0.0);
-    }
+    
+    #if EMISSIVE_ON
+    output.Light.rgb = EmissiveTexture.Sample(SamplerLinearWrap, uv).rgb * EmissiveColor.rgb * max(EmissiveStrength, 0.0);
+    #endif
+    
     output.RT0 = float4(saturate(baseColor), lerp(1.0, orm.r, saturate(AOStrength)));
     output.RT1 = float4(EncodeNormal(worldNormal), SHADING_MODEL_LIT * (1.0 / 3.0));
     // Keep perceptual roughness above zero for GGX. Specular 0.5 gives dielectric F0 = 0.04.
@@ -134,7 +134,21 @@ float4 VS_Depth(ModelInput_PosOnly input) : SV_Position
 // Graphics Programs require a pixel entry even when only writing depth.
 void PS_Depth(float4 position : SV_Position) {}
 
-SHADER_PROGRAM(GBuffer, PROGRAM_VS(VS_GBuffer), PROGRAM_PS(PS_GBuffer))
-SHADER_PROGRAM(GBufferInstanced, PROGRAM_VS(VS_GBuffer), PROGRAM_PS(PS_GBuffer), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))
-SHADER_PROGRAM(Depth, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth))
+SHADER_PROGRAM(GBuffer, 
+    PROGRAM_VS(VS_GBuffer), 
+    PROGRAM_PS(PS_GBuffer),
+    
+    PROGRAM_MACRO(UseEmissive, _, EMISSIVE_ON)
+)
+SHADER_PROGRAM(GBufferInstanced, 
+    PROGRAM_VS(VS_GBuffer), 
+    PROGRAM_PS(PS_GBuffer), 
+    PROGRAM_MACRO(INSTANCING, USE_INSTANCING),
+    PROGRAM_MACRO(UseEmissive, _, EMISSIVE_ON)
+)
+    
+SHADER_PROGRAM(Depth, 
+    PROGRAM_VS(VS_Depth), 
+    PROGRAM_PS(PS_Depth)
+)
 SHADER_PROGRAM(DepthInstanced, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))

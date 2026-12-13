@@ -66,18 +66,23 @@ namespace SE
             {
                 return CreateAssetResult::Error;
             }
-            StorageChunk* parameters = previous.Header.Chunks[SHADER_FILE_CHUNK_MATERIAL_PARAMS];
-            if (parameters)
+            const int32 savedChunks[] = {SHADER_FILE_CHUNK_MATERIAL_PARAMS, SHADER_FILE_CHUNK_MATERIAL_VARIANTS};
+            for (const int32 chunkIndex : savedChunks)
             {
-                if (!storage->LoadAssetChunk(parameters))
+                StorageChunk* chunk = previous.Header.Chunks[chunkIndex];
+                if (!chunk)
+                {
+                    continue;
+                }
+                if (!storage->LoadAssetChunk(chunk))
                 {
                     return CreateAssetResult::Error;
                 }
-                if (!context.AllocateChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS))
+                if (!context.AllocateChunk(chunkIndex))
                 {
                     return CreateAssetResult::CannotAllocateChunk;
                 }
-                context.Data.Header.Chunks[SHADER_FILE_CHUNK_MATERIAL_PARAMS]->Data.Copy(parameters->Data);
+                context.Data.Header.Chunks[chunkIndex]->Data.Copy(chunk->Data);
             }
         }
 

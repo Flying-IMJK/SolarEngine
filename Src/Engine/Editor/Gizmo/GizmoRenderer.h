@@ -15,6 +15,7 @@ namespace SE
 {
     class Actor;
     class SceneRenderTask;
+    class RenderList;
 } // namespace SE
 
 namespace SE::Editor
@@ -33,6 +34,10 @@ namespace SE::Editor
         /// Model indices are translation axis, scale axis, rotation ring, plane, and center, in that order.
         SE_FUNCTION(API())
         void Draw(SceneRenderTask* pTask, GPUContext* pContext, int32 modelIndex, const Matrix& world, const Color& color);
+
+        /// Borrowed during PreRender. Store only the ID and local face index (0-5, or -1 for the actor).
+        SE_FUNCTION(API())
+        static void SelectActor(RenderList* pList, Actor* pActor, int32 face);
 
         /// Returns the existing native actor intersection distance, or -1 for a miss/inactive actor.
         SE_FUNCTION(API())

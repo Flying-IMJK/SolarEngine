@@ -1,11 +1,13 @@
 #pragma once
 
-#include "Runtime/Resource/Assets/Materials/MaterialBase.h"
+#include <Runtime/Resource/Assets/Materials/MaterialBase.h>
 
 namespace SE
 {
+    class Material;
+
     /// <summary>
-    /// Instance of the <seealso cref="Material" /> with custom set of material parameter values.
+    /// Material instance with inherited parameters and file material variant selections.
     /// </summary>
     SE_CLASS(Reflect, API(NoSpawn))
     class SE_API_RUNTIME MaterialInstance : public MaterialBase
@@ -13,7 +15,10 @@ namespace SE
         SE_DEFINE_CLASS(MaterialInstance, MaterialBase);
         ASSET_HEADER(MaterialInstance);
     private:
-        MaterialBase* m_BaseMaterial = nullptr;
+        MaterialBase*              m_BaseMaterial = nullptr;
+        Dictionary<String, String> m_VariantOverrides;
+
+        Material* GetVariantSource() const;
 
     public:
         /// <summary>
@@ -32,6 +37,14 @@ namespace SE
         /// <param name="baseMaterial">The base material.</param>
         SE_FUNCTION(API())
         void SetBaseMaterial(MaterialBase* baseMaterial);
+
+        /// Returns whether this instance owns the selection. Query on the material edit thread.
+        SE_FUNCTION(API())
+        bool IsVariantOverridden(const StringView& group) const;
+
+        /// Removes a local selection on the material edit thread. Save to persist the change.
+        SE_FUNCTION(API())
+        bool ClearVariantOverride(const StringView& group);
 
         ShaderProgramInstance* GetProgram() override;
 
@@ -59,6 +72,10 @@ namespace SE
     public:
         // [MaterialBase]
         bool IsMaterialInstance() const override;
+        
+        String GetVariantSelection(const StringView& group) const override; 
+        bool SetVariantSelection(const StringView& group, const StringView& member) override;
+        List<ShaderMacroGroup>& GetVariantGroups() override { return m_BaseMaterial->GetVariantGroups(); }
 
 #if SE_EDITOR
         void GetReferences(List<UID>& output) const override;

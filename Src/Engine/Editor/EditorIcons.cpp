@@ -37,6 +37,8 @@ namespace SE::Editor
             DEFINE_ICON_PACK(EditorIcons::PivotWorldOrigin32),
             DEFINE_ICON_PACK(EditorIcons::Perspective32),
             DEFINE_ICON_PACK(EditorIcons::Orthographic32),
+            DEFINE_ICON_PACK(EditorIcons::ViewSetting32),
+            DEFINE_ICON_PACK(EditorIcons::Gizmos32),
 			DEFINE_ICON_PACK(EditorIcons::CamSpeed32),
 			DEFINE_ICON_PACK(EditorIcons::Link32),
 			DEFINE_ICON_PACK(EditorIcons::Add32),

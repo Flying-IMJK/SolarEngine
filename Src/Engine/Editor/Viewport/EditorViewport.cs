@@ -1308,7 +1308,13 @@ namespace SE.Editor
         {
             // RenderList is pooled per frame; retain only the editor configuration.
             PostProcessSettings settings = context.list.PostSettings;
-            // Equal EV limits fix exposure; the other parameters retain their runtime defaults.
+            ApplyPostSettings(ref settings);
+            context.list.PostSettings = settings;
+        }
+
+        protected virtual void ApplyPostSettings(ref PostProcessSettings settings)
+        {
+            // Equal EV limits keep the editor exposure fixed.
             settings.AutoExposure = new AutoExposureSettings
             {
                 ExposureCompensation = 0.0f,
@@ -1319,7 +1325,6 @@ namespace SE.Editor
                 SpeedUp = 3.0f,
                 SpeedDown = 1.0f
             };
-            context.list.PostSettings = settings;
         }
 
         private void UpdateCameraToolStrip()

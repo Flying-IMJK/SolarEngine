@@ -54,6 +54,9 @@ namespace SE
 
     public:
         // [Light]
+#if SE_EDITOR
+        void OnDebugDrawSelected(ActorDebugDraw& draw) const override;
+#endif
         void RenderDraw(RenderContext& renderContext) override;
         void RenderDraw(RenderContextBatch& batch) override;
         void Serialize(SerializeContext& context) override;

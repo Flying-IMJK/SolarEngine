@@ -7,6 +7,11 @@
 #include <Runtime/Render/RenderEnum.h>
 #include <Runtime/Render/SceneRendering.h>
 
+#if SE_EDITOR
+#include "ActorGizmos.h"
+#endif
+
+
 namespace SE
 {
 	class Scene;
@@ -691,6 +696,12 @@ namespace SE
 		}
 
 	public:
+#if SE_EDITOR
+		// Called synchronously on the render thread. Do not retain draw or modify the actor tree.
+		virtual void OnDebugDraw(ActorDebugDraw& draw) const {}
+		// Called after OnDebugDraw for actors selected in this view.
+		virtual void OnDebugDrawSelected(ActorDebugDraw& draw) const {}
+#endif
 		void Initialize() override;
         void OnDeleteObject() override;
         void BeginPlay(SceneBeginData* data) override;

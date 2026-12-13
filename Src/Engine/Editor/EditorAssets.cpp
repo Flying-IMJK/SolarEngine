@@ -114,6 +114,8 @@ namespace SE::Editor
     SpriteHandle EditorIcons::PivotWorldOrigin32;
     SpriteHandle EditorIcons::Perspective32;
     SpriteHandle EditorIcons::Orthographic32;
+    SpriteHandle EditorIcons::ViewSetting32;
+    SpriteHandle EditorIcons::Gizmos32;
     SpriteHandle EditorIcons::CamSpeed32;
     SpriteHandle EditorIcons::Link32;
     SpriteHandle EditorIcons::Add32;

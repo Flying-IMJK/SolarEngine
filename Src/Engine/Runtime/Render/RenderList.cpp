@@ -12,6 +12,7 @@
 #include <Runtime/Graphics/GPUContext.h>
 #include <Runtime/Graphics/GPUDevice.h>
 #include <Runtime/Graphics/Shaders/ShaderProgramInstance.h>
+#include <Runtime/Level/Actors/PostFxVolume.h>
 #include <Runtime/Render/Assets/Material/IMaterial.h>
 #include <Runtime/Render/RenderContext.h>
 #include <Runtime/Render/RenderTask.h>
@@ -222,6 +223,32 @@ namespace SE
         }
     }
 
+    void RenderList::AddSettingsBlend(const PostFxVolume* pVolume, float weight, float sizeSquared)
+    {
+        const VolumeBlend candidate = { pVolume, weight, pVolume->Priority, sizeSquared };
+        int32 index = m_VolumeBlends.Count();
+        for (int32 i = 0; i < m_VolumeBlends.Count(); ++i)
+        {
+            const auto& entry = m_VolumeBlends[i];
+            if (entry.Volume == pVolume)
+                return;
+            // Lower priorities and larger boxes blend first. Equal keys keep collection order.
+            if (entry.Priority > candidate.Priority || (entry.Priority == candidate.Priority && entry.SizeSquared < sizeSquared))
+            {
+                index = i;
+                break;
+            }
+        }
+        m_VolumeBlends.Insert(index, candidate);
+    }
+
+    void RenderList::BlendSettings()
+    {
+        for (const auto& entry : m_VolumeBlends)
+            entry.Volume->Blend(PostSettings, entry.Weight);
+        m_VolumeBlends.Clear();
+    }
+
     void RenderList::Clear()
     {
         // Scenes.Clear();
@@ -240,6 +267,9 @@ namespace SE
         // Decals.Clear();
         VolumetricFogParticles.Clear();
         Sky = nullptr;
+#if SE_EDITOR
+        GizmoSelection.Clear();
+#endif
         SkyID = SkyImageID = UID::Empty;
         SkyImageRevision = 0;
         SkyResidentMips = 0;
@@ -248,7 +278,7 @@ namespace SE
         // Fog = nullptr;
         // PostFx.Clear();
         PostSettings = PostProcessSettings();
-        // Blendable.Clear();
+        m_VolumeBlends.Clear();
         m_InstanceBuffer.Clear();
     }
 

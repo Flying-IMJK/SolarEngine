@@ -93,6 +93,7 @@ namespace SE.Editor
         {
             private MaterialWindow m_Window;
             private readonly Dictionary<Guid, CheckablePropertyNameLabel> m_Overrides = new();
+            private readonly List<(ShaderMacroGroup Group, ComboBox Selector, CheckablePropertyNameLabel Label)> m_VariantSelectors = new();
             private bool m_Refreshing;
 
             public override void Initialize(LayoutElementsContainer layout)
@@ -103,13 +104,77 @@ namespace SE.Editor
                     return;
                 }
                 m_Overrides.Clear();
-                if (m_Window.Asset is MaterialInstance instance)
+                m_VariantSelectors.Clear();
+                MaterialBase material = m_Window.Asset;
+                MaterialInstance instance = material as MaterialInstance;
+                if (instance != null)
                 {
                     AssetPicker parent = layout.AddPropertyItem("Parent Material").Custom<AssetPicker>().CustomControl;
                     parent.CanEdit = false;
                     parent.Validator.AssetType = typeof(MaterialBase);
                     parent.Validator.UseAssetID = true;
                     parent.Validator.SelectedID = instance.GetBaseMaterial()?.ID ?? Guid.Empty;
+                }
+                if (m_Window.m_VariantGroups.Length > 0)
+                {
+                    layout.Header("Variants");
+                    foreach (ShaderMacroGroup group in m_Window.m_VariantGroups)
+                    {
+                        CheckablePropertyNameLabel label = null;
+                        if (instance != null)
+                        {
+                            label = new CheckablePropertyNameLabel(group.Name);
+                            label.CheckBox.Checked = instance.IsVariantOverridden(group.Name);
+                            label.CheckChanged += changed =>
+                            {
+                                if (m_Refreshing || !m_Window.CanEditMaterial)
+                                {
+                                    return;
+                                }
+                                bool applied = changed.CheckBox.Checked
+                                    ? instance.SetVariantSelection(group.Name, instance.GetVariantSelection(group.Name))
+                                    : instance.ClearVariantOverride(group.Name);
+                                if (applied)
+                                {
+                                    m_Window.m_Error = null;
+                                    m_Window.MarkAsEdited();
+                                }
+                                else
+                                {
+                                    m_Refreshing = true;
+                                    changed.CheckBox.Checked = instance.IsVariantOverridden(group.Name);
+                                    m_Refreshing = false;
+                                    m_Window.m_Error = "Cannot change this material variant override.";
+                                }
+                            };
+                        }
+                        ComboBox selector = (label == null ? layout.AddPropertyItem(group.Name) : layout.AddPropertyItem(label)).Custom<ComboBox>().CustomControl;
+                        label?.UpdateStyle();
+                        // Keep the original member names for selection and serialization.
+                        string[] variantGroup = group.GetMembers();
+                        foreach (string member in variantGroup)
+                        {
+                            selector.Items.Add(member == "_" ? "Off" : member);
+                        }
+                        selector.SelectedIndex = Array.IndexOf(group.GetMembers(), material.GetVariantSelection(group.Name));
+                        selector.SelectedIndexChanged += combo =>
+                        {
+                            if (m_Refreshing || !m_Window.CanEditMaterial || combo.SelectedIndex < 0 || label?.CheckBox.Checked == false)
+                            {
+                                return;
+                            }
+                            if (material.SetVariantSelection(group.Name, variantGroup[combo.SelectedIndex]))
+                            {
+                                m_Window.m_Error = null;
+                                m_Window.MarkAsEdited();
+                            }
+                            else
+                            {
+                                m_Window.m_Error = "Cannot change this material variant.";
+                            }
+                        };
+                        m_VariantSelectors.Add((group, selector, label));
+                    }
                 }
                 layout.Header("Parameters");
                 foreach ((Guid id, string name, MaterialParameterType type, bool isPublic, string typeName) in m_Window.m_Parameters)
@@ -188,6 +253,15 @@ namespace SE.Editor
                         entry.Value.CheckBox.Checked = m_Window.Asset.GetParameter(entry.Key)?.IsOverride ?? false;
                         entry.Value.UpdateStyle();
                     }
+                    foreach ((ShaderMacroGroup group, ComboBox selector, CheckablePropertyNameLabel label) in m_VariantSelectors)
+                    {
+                        if (label != null && m_Window.Asset is MaterialInstance instance)
+                        {
+                            label.CheckBox.Checked = instance.IsVariantOverridden(group.Name);
+                            label.UpdateStyle();
+                        }
+                        selector.SelectedIndex = Array.IndexOf(group.GetMembers(), m_Window.Asset.GetVariantSelection(group.Name));
+                    }
                 }
                 finally
                 {
@@ -206,6 +280,7 @@ namespace SE.Editor
         }
 
         private readonly List<(Guid Id, string Name, MaterialParameterType Type, bool IsPublic, string TypeName)> m_Parameters = new();
+        private ShaderMacroGroup[] m_VariantGroups = Array.Empty<ShaderMacroGroup>();
         private readonly CustomEditorPresenter m_Presenter;
         private readonly PropertiesProxy m_Properties;
         private readonly MaterialPreview m_Preview;
@@ -285,7 +360,14 @@ namespace SE.Editor
             m_Save.Enabled = ready && IsEdited;
             if (ready)
             {
-                bool changed = m_Parameters.Count != m_Asset.GetParametersCount();
+                ShaderMacroGroup[] variantGroups = m_Asset.VariantGroups() ?? Array.Empty<ShaderMacroGroup>();
+                bool changed = m_Parameters.Count != m_Asset.GetParametersCount() || m_VariantGroups.Length != variantGroups.Length;
+                for (int i = 0; !changed && i < variantGroups.Length; i++)
+                {
+                    ShaderMacroGroup previous = m_VariantGroups[i];
+                    ShaderMacroGroup current = variantGroups[i];
+                    changed = previous.Name != current.Name || previous.DefaultMember != current.DefaultMember || !previous.GetMembers().AsSpan().SequenceEqual(current.GetMembers());
+                }
                 if (!changed)
                 {
                     for (int i = 0; i < m_Parameters.Count; i++)
@@ -301,6 +383,7 @@ namespace SE.Editor
                 if (!m_WasReady || changed)
                 {
                     m_Parameters.Clear();
+                    m_VariantGroups = variantGroups;
                     for (int i = 0; i < m_Asset.GetParametersCount(); i++)
                     {
                         MaterialParameter parameter = m_Asset.GetParameter(i);

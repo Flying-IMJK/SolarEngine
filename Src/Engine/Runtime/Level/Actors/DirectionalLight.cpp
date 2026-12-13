@@ -12,6 +12,22 @@ namespace SE
         m_DrawNoCulling = 1;
     }
 
+#if SE_EDITOR
+    void DirectionalLight::OnDebugDrawSelected(ActorDebugDraw& draw) const
+    {
+        const Float4 color(1.0f, 0.84f, 0.25f, 1.0f);
+        const Float3 tip = GetPosition() + GetForward() * 5.0f;
+        const Float3 base = tip - GetForward() * 5.0f;
+        const Float3 right = GetTransform().GetRight();
+        const Float3 up = GetTransform().GetUp();
+        draw.Line(GetPosition(), tip, color, 2.5f);
+        draw.Line(tip, base + right, color, 2.5f);
+        draw.Line(tip, base - right, color, 2.5f);
+        draw.Line(tip, base + up, color, 2.5f);
+        draw.Line(tip, base - up, color, 2.5f);
+    }
+#endif
+
     void DirectionalLight::RenderDraw(RenderContext& renderContext)
     {
         float brightness = Illuminance;
@@ -24,7 +40,7 @@ namespace SE
         {
             RendererDirectionalLightData data  = {};
             data.Position = position;
-            data.MinRoughness                  = MinRoughness;
+            data.MinRoughness    = MinRoughness;
             data.ShadowsDistance = ShadowsDistance;
             data.Illuminance     = Color.ToFloat3() * (Color.A * brightness);
             data.ShadowsStrength = ShadowsStrength;

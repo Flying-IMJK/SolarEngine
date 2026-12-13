@@ -32,7 +32,7 @@ class SE_API_RUNTIME Camera final : public Actor
 
 private:
     BoundingFrustum _frustum;
-    Viewport _viewport;
+    Viewport _viewport = Viewport(0, 0, 0, 0);
 
     // Camera Settings
     bool _usePerspective;
@@ -259,7 +259,7 @@ public:
     // [Actor]
     // BoundingBox GetEditorBox() const override;
     // bool HasContentLoaded() const override;
-    // void OnDebugDrawSelected() override;
+    void OnDebugDrawSelected(ActorDebugDraw& draw) const override;
 #endif
 
     void Serialize(SerializeContext& context) override;

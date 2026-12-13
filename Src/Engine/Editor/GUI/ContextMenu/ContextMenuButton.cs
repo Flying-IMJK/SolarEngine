@@ -45,6 +45,9 @@ namespace SE.Editor.GUI
         /// </summary>
         public bool Checked = false;
 
+        /// <summary>Keep the item icon visible and reserve space for a separate check mark.</summary>
+        internal bool CheckOnRight;
+
         /// <summary>
         /// The automatic check mode.
         /// </summary>
@@ -122,7 +125,7 @@ namespace SE.Editor.GUI
         {
             Style style = Style.Current;
             Rectangle backgroundRect = new Rectangle(-X + 3, 0, Parent.Width - 6, Height);
-            Rectangle textRect = new Rectangle(0, 0, Width - 8, Height);
+            Rectangle textRect = new Rectangle(0, 0, Width - 8 - (CheckOnRight ? 20 : 0), Height);
             Color textColor = Enabled ? style.TextColor : style.ForegroundDisabled;
 
             // Draw background
@@ -150,7 +153,12 @@ namespace SE.Editor.GUI
 
             // Draw icon
             const float iconSize = 14;
-            SpriteHandle icon = Checked ? style.CheckBoxTick : Icon;
+            if (CheckOnRight && Checked && style.CheckBoxTick.IsValid)
+            {
+                Render2D.DrawSprite(style.CheckBoxTick,
+                    new Rectangle(Width - iconSize - 8 + ExtraAdjustmentAmount, (Height - iconSize) / 2, iconSize, iconSize), textColor);
+            }
+            SpriteHandle icon = Checked && !CheckOnRight ? style.CheckBoxTick : Icon;
             if (icon.IsValid)
             {
                 Render2D.DrawSprite(icon,
@@ -257,7 +265,7 @@ namespace SE.Editor.GUI
         protected override float GetMinimumWidth()
         {
             Style style = Style.Current;
-            float width = 20;
+            float width = 20 + (CheckOnRight ? 20 : 0);
             if (style.FontMedium != null)
             {
                 width += style.FontMedium.MeasureText(Text, TextLayoutOptions.Default).X;

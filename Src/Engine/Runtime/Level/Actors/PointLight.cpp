@@ -5,6 +5,7 @@
 #include "../Scene/Scene.h"
 #include "Runtime/Render/RenderList.h"
 
+
 namespace SE
 {
     PointLight::PointLight(const SpawnParams& params)
@@ -108,41 +109,25 @@ namespace SE
 
 #if SE_EDITOR
 
-/*
-#include "Engine/Debug/DebugDraw.h"
-
-    void PointLight::OnDebugDraw()
+    void PointLight::OnDebugDrawSelected(ActorDebugDraw& draw) const
     {
-        if (SourceRadius > Math::ZeroTolerance || SourceLength > Math::ZeroTolerance)
-        {
-            // Draw source tube
-            DEBUG_DRAW_WIRE_TUBE(GetPosition(), GetOrientation(), SourceRadius, SourceLength, Color::Orange, 0, true);
-        }
-
-        // Base
-        LightWithShadow::OnDebugDraw();
-    }
-
-    void PointLight::OnDebugDrawSelected()
-    {
-        // Draw influence range
-        DEBUG_DRAW_WIRE_SPHERE(_sphere, Color::Yellow, 0, true);
-
-        // Base
-        LightWithShadow::OnDebugDrawSelected();
-    }
-
-    void PointLight::DrawLightsDebug(RenderView& view)
-    {
-        const BoundingSphere sphere(_sphere.Center - view.Origin, _sphere.Radius);
-        if (!view.CullingFrustum.Intersects(sphere) || !EnumHasAnyFlags(view.Flags, ViewFlags::PointLights))
+        const float radius = GetScaledRadius();
+        if (radius <= Math::ZeroTolerance)
             return;
 
-        // Draw influence range
-        DEBUG_DRAW_WIRE_SPHERE(_sphere, Color::Yellow, 0, true);
+        const Float3 axes[] = {Float3::UnitX * radius, Float3::UnitY * radius, Float3::UnitZ * radius};
+        for (int32 i = 0; i < 3; i++)
+        {
+            Float3 previous = GetPosition() + axes[i];
+            for (int32 j = 1; j <= 64; j++)
+            {
+                const float angle = j * (Math::PI / 32.0f);
+                const Float3 next = GetPosition() + axes[i] * Math::Cos(angle) + axes[(i + 1) % 3] * Math::Sin(angle);
+                draw.Line(previous, next, Float4(1.0f, 0.84f, 0.25f, 1.0f));
+                previous = next;
+            }
+        }
     }
-    */
-
 #endif
 
     void PointLight::OnLayerChanged()

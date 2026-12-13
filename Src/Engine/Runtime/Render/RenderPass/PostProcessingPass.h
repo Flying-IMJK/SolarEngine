@@ -1,10 +1,10 @@
 #pragma once
-#include <Runtime/Core/Math/Color.h>
-#include <Runtime/Core/Math/Matrix.h>
+
 #include <Runtime/Core/Math/Vector2.h>
 #include <Runtime/Core/Math/Vector3.h>
+#include <Runtime/Core/Math/Vector4.h>
 #include <Runtime/Graphics/Base/GPUPipelineState.h>
-#include <Runtime/Render/Assets/Texture/Texture.h>
+#include <Runtime/Graphics/Base/VertexFactoryLayout.h>
 #include <Runtime/Render/RenderContext.h>
 #include <Runtime/Render/RendererPass.h>
 #include <Runtime/Resource/AssetRef.h>
@@ -12,132 +12,107 @@
 
 namespace SE
 {
-    class Shader;
+    class GPUTexture;
+    class GPUSampler;
+    class Texture;
+    struct LensFlareSettings;
+    struct PostProcessSettings;
 
-#define GB_RADIUS 6
-#define GB_KERNEL_SIZE (GB_RADIUS * 2 + 1)
+    class PostProcessingPass : public RendererPass<PostProcessingPass>
+    {
+    public:
+        String ToString() const override;
+        bool   Init() override;
+        void   Dispose() override;
 
-/// <summary>
-/// Post processing rendering service
-/// </summary>
-class PostProcessingPass : public RendererPass<PostProcessingPass>
-{
-private:
+        /// Queue the view's HDR processing and SDR transform. Input and output are borrowed
+        /// through submission. A missing required display resource copies the original input.
+        void Render(RenderContext& renderContext, GPUTexture* pInput, GPUTexture* pOutput);
 
-    GES_PACK_STRUCT(struct Data {
-        float BloomLimit;
-        float BloomThreshold;
-        float BloomMagnitude;
-        float BloomBlurSigma;
+    protected:
+        bool SetupResources() override;
 
-        Float3 VignetteColor;
-        float VignetteShapeFactor;
+    private:
+        enum LensProgram
+        {
+            Threshold,
+            Downsample,
+            Upsample,
+            LensProgramCount
+        };
 
-        Float2 InputSize;
-        float InputAspect;
-        float GrainAmount;
+        enum FlareProgram
+        {
+            Bokeh,
+            Reflections,
+            FlareProgramCount
+        };
 
-        float GrainTime;
-        float GrainParticleSize;
-        int32 Ghosts;
-        float HaloWidth;
+        struct FilterData
+        {
+            Float2 TexelSize;
+            float  Threshold;
+            float  SoftKnee;
+            float  Scatter;
+            float  Padding;
+            Int2   OutputSize;
+        };
 
-        float HaloIntensity;
-        float Distortion;
-        float GhostDispersal;
-        float LensFlareIntensity;
+        struct BokehData
+        {
+            Float2 TexelSize;
+            float  KernelSize;
+            float  Threshold;
+            Int2   InputSize;
+            float  InverseArea;
+            int32  UseShape;
+        };
 
-        Float2 LensInputDistortion;
-        float LensScale;
-        float LensBias;
+        struct FlareData
+        {
+            Float4 Tint;
+            Float4 Tints[8];
+        };
 
-        Float2 InvInputSize;
-        float ChromaticDistortion;
-        float Time;
+        struct CompositeData
+        {
+            Float3 BloomTint;
+            float  BloomIntensity;
+            Float3 VignetteTint;
+            float  VignetteIntensity;
+            Float2 DirtUVScale;
+            float  DirtIntensity;
+            float  FlareIntensity;
+            float  InputAspect;
+            float  VignetteSmoothness;
+            float  VignetteRoundness;
+            float  ChromaticIntensity;
+            float  ChromaticStartRadius;
+            float  UseLocalEV;
+            float  GrainAmount;
+            float  GrainTime;
+            Float2 InputSize;
+            float  GrainParticleSize;
+            float  OutputDithering;
+        };
 
-        float OutputDithering;
-        float Padding;
-        float VignetteIntensity;
-        float LensDirtIntensity;
+        void        OnShaderReloading(Asset* pAsset);
+        void        OnLensShaderReloading(Asset* pAsset);
+        bool        PrepareComposite(bool volumeLUT);
+        bool        PrepareLensResources(bool singleFrame);
+        GPUTexture* GetLensMask(Texture* pTexture, const Char* pName);
+        GPUTexture* FilterLensLight(GPUContext* pContext, LensProgram program, FilterData& data, GPUTexture* pSource, GPUTexture* pAuxiliary, int32 width, int32 height);
+        GPUTexture* RenderBloom(GPUContext* pContext, GPUTexture* pScene, GPUTexture* pExposure, const PostProcessSettings& settings, GPUTexture*& flare);
+        GPUTexture* RenderFlare(GPUContext* pContext, GPUTexture* pHighlights, const LensFlareSettings& settings, int32 width, int32 height);
 
-        Matrix LensFlareStarMat;
-        });
-
-    GES_PACK_STRUCT(struct GaussianBlurData {
-        Float2 Size;
-        float Dummy3;
-        float Dummy4;
-        Float4 GaussianBlurCache[GB_KERNEL_SIZE]; // x-weight, y-offset
-        });
-
-    // Post Processing
-    AssetRef<Shader>  m_Shader = nullptr;
-    GPUPipelineState* m_PSOThreshold = nullptr;
-    GPUPipelineState* m_PSOScale     = nullptr;
-    GPUPipelineState* m_PSOBlurH     = nullptr;
-    GPUPipelineState* m_PSOBlurV     = nullptr;
-    GPUPipelineState* m_PSOGenGhosts = nullptr;
-    GPUPipelineState* m_PSOComposite = nullptr;
-
-    ShaderProgramInstance* m_SPThreshold = nullptr;
-    ShaderProgramInstance* m_SPScale = nullptr;
-    ShaderProgramInstance* m_SPBlurH = nullptr;
-    ShaderProgramInstance* m_SPBlurV = nullptr;
-    ShaderProgramInstance* m_SPGenGhosts = nullptr;
-    ShaderProgramInstance* m_SPComposite = nullptr;
-
-    GPUConstantBuffer* m_DataBuffer         = nullptr;
-    GPUConstantBuffer* m_GaussianBlurBuffer = nullptr;
-
-    GaussianBlurData _gbData;
-    Float4 GaussianBlurCacheH[GB_KERNEL_SIZE];
-    Float4 GaussianBlurCacheV[GB_KERNEL_SIZE];
-
-    AssetRef<Texture> _defaultLensColor = nullptr;
-    AssetRef<Texture> _defaultLensStar = nullptr;
-    AssetRef<Texture> _defaultLensDirt = nullptr;
-
-public:
-
-    /// <summary>
-    /// Init
-    /// </summary>
-    PostProcessingPass() = default;
-
-    // [RendererPass]
-    String ToString() const override;
-    bool Init() override;
-    void Dispose() override;
-
-public:
-    /// <summary>
-    /// Queue the view's HDR post processing and SDR output transform on the render thread.
-    /// </summary>
-    /// <param name="renderContext">The rendering context.</param>
-    /// <param name="pInput">Borrowed scene-linear HDR input, kept alive through submission by the caller.</param>
-    /// <param name="pOutput">Borrowed target receiving the processed frame. Copies pInput unchanged if post processing is unavailable.</param>
-    void Render(RenderContext& renderContext, GPUTexture* pInput, GPUTexture* pOutput);
-
-private:
-
-    GPUTexture* GetCustomOrDefault(Texture* customTexture, AssetRef<Texture>& defaultTexture, const Char* defaultName);
-
-    /// <summary>
-    /// Calculates the Gaussian blur filter kernel. This implementation is
-    /// ported from the original Java code appearing in chapter 16 of
-    /// "Filthy Rich Clients: Developing Animated and Graphical Effects for Desktop Java".
-    /// </summary>
-    /// <param name="sigma">Gaussian Blur sigma parameter</param>
-    /// <param name="width">Texture to blur width in pixels</param>
-    /// <param name="height">Texture to blur height in pixels</param>
-    void GB_ComputeKernel(float sigma, float width, float height);
-
-    void OnShaderReloading(Asset* pAsset);
-
-protected:
-
-    // [RendererPass]
-    bool SetupResources() override;
-};
-
-} // SE
+        AssetRef<Shader>       m_Shader;
+        AssetRef<Shader>       m_LensShader;
+        VertexFactoryLayout    m_FlareLayout;
+        GPUPipelineState*      m_CompositeStates[2]               = {};
+        ShaderProgramInstance* m_CompositePrograms[2]             = {};
+        ShaderProgramInstance* m_LensPrograms[LensProgramCount]   = {};
+        GPUPipelineState*      m_FlareStates[FlareProgramCount]   = {};
+        ShaderProgramInstance* m_FlarePrograms[FlareProgramCount] = {};
+        GPUSampler*            m_LensSampler                      = nullptr;
+    };
+} // namespace SE

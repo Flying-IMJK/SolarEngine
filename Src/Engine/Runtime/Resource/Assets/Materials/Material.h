@@ -2,6 +2,7 @@
 
 #include <Runtime/Resource/Assets/Materials/IShaderAsset.h>
 #include <Runtime/Resource/Assets/Materials/MaterialBase.h>
+#include <Runtime/ShaderCompilation/Slang/ShaderVariantPlanner.h>
 
 namespace SE
 {
@@ -19,13 +20,21 @@ namespace SE
         SE_DEFINE_CLASS(Material, MaterialBase);
         ASSET_HEADER(Material);
         friend class MaterialGenerator;
+        friend class MaterialInstance;
     private:
-        MaterialShader* m_MaterialShader = nullptr;
+        MaterialShader*       m_MaterialShader = nullptr;
         ShaderStorage::Header m_ShaderHeader;
+        List<ShaderMacroGroup> m_VariantGroups;
+        ShaderVariants         m_Variants;
 
     public:
         ~Material() override;
+        
 
+        String GetVariantSelection(const StringView& group) const override;
+        bool SetVariantSelection(const StringView& group, const StringView& member) override;
+        List<ShaderMacroGroup>& GetVariantGroups() override { return m_VariantGroups; };
+        
         bool IsGraphShader() const override { return m_ShaderHeader.Material.GraphVersion != -1; }
 
         uint32 GetSerializedVersion() const override;
@@ -60,7 +69,6 @@ namespace SE
         ShaderProgramInstance* GetProgram() override;
 
     private:
-        bool BuildMaterialInfo(const List<MaterialParameterDeclaration>& declarations, MaterialInfo& info, String& error) const;
         void SyncShaderParameters(const List<MaterialParameterDeclaration>& declarations);
 
     protected:

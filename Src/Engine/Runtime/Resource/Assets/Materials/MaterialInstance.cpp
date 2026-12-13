@@ -1,11 +1,17 @@
 
-#include "MaterialInstance.h"
+#include <Runtime/Resource/Assets/Materials/MaterialInstance.h>
 
-#include "Runtime/Utilities/Variant.h"
-#include "Runtime/Resource/Factories/BinaryAssetFactory.h"
-#include "Runtime/Core/Serialization/MemoryReadStream.h"
-#include "Runtime/Core/Serialization/MemoryWriteStream.h"
-#include "Runtime/Core/Thread/Threading.h"
+#include <Runtime/Core/Serialization/Json.h>
+#include <Runtime/Core/Serialization/MemoryReadStream.h>
+#include <Runtime/Core/Serialization/MemoryWriteStream.h>
+#include <Runtime/Core/Thread/Threading.h>
+#include <Runtime/Resource/Assets/Materials/Material.h>
+#include <Runtime/Resource/Factories/BinaryAssetFactory.h>
+#include <Runtime/Utilities/Variant.h>
+
+#if SE_EDITOR
+#include <Runtime/Core/Serialization/JsonWriters.hpp>
+#endif
 
 namespace SE
 {
@@ -13,6 +19,89 @@ namespace SE
 
     MaterialInstance::MaterialInstance(const SpawnParams& params, const AssetInfo* info) : MaterialBase(params, info)
     {
+    }
+
+    Material* MaterialInstance::GetVariantSource() const
+    {
+        if (!IsReady())
+        {
+            return nullptr;
+        }
+        MaterialBase* parent = m_BaseMaterial;
+        while (parent->IsMaterialInstance())
+        {
+            parent = static_cast<MaterialInstance*>(parent)->GetBaseMaterial();
+        }
+        return parent->IsGraphShader() ? nullptr : static_cast<Material*>(parent);
+    }
+
+    String MaterialInstance::GetVariantSelection(const StringView& group) const
+    {
+        Material* root = GetVariantSource();
+        if (!root)
+        {
+            return String::Empty;
+        }
+
+        {
+            Threading::ScopeLock lock(root->Locker);
+            for (const MaterialBase* current = this; current != root;)
+            {
+                const auto* instance = static_cast<const MaterialInstance*>(current);
+                if (const String* value = instance->m_VariantOverrides.TryGet(group))
+                {
+                    return *value;
+                }
+                current = instance->m_BaseMaterial;
+            }
+        }
+        return root->GetVariantSelection(group);
+    }
+
+    bool MaterialInstance::SetVariantSelection(const StringView& group, const StringView& member)
+    {
+        Material* root = GetVariantSource();
+        if (!root)
+        {
+            return false;
+        }
+
+        // Material::Bind reads the entire override chain under the root material's lock.
+        Threading::ScopeLock lock(root->Locker);
+        for (const ShaderMacroGroup& declaration : root->m_VariantGroups)
+        {
+            if (declaration.Name != group || !declaration.Members.Contains(member))
+            {
+                continue;
+            }
+            m_VariantOverrides[declaration.Name] = String(member);
+            return true;
+        }
+        return false;
+    }
+
+    bool MaterialInstance::IsVariantOverridden(const StringView& group) const
+    {
+        Material* root = GetVariantSource();
+        if (!root)
+        {
+            return false;
+        }
+
+        Threading::ScopeLock lock(root->Locker);
+        return m_VariantOverrides.ContainsKey(group);
+    }
+
+    bool MaterialInstance::ClearVariantOverride(const StringView& group)
+    {
+        Material* root = GetVariantSource();
+        if (!root)
+        {
+            return false;
+        }
+
+        Threading::ScopeLock lock(root->Locker);
+        return m_VariantOverrides.Remove(group);
     }
 
     void MaterialInstance::OnBaseSet()
@@ -187,7 +276,8 @@ namespace SE
 
         auto lastLink = params.paramsLink;
         MaterialParamsLink link;
-        link.This = &Params;
+        link.This             = &Params;
+        link.VariantOverrides = &m_VariantOverrides;
         if (lastLink)
         {
             while (lastLink->Down)
@@ -230,6 +320,34 @@ namespace SE
         if (Params.Load(&headerStream))
             return LoadResult::InvalidData;
 
+        m_VariantOverrides.Clear();
+        if (const StorageChunk* chunk = GetChunk(1))
+        {
+            if (!chunk->IsValid())
+            {
+                return LoadResult::MissingDataChunk;
+            }
+            Json::Document overrides;
+            overrides.Parse(reinterpret_cast<const char*>(chunk->Get()), chunk->Size());
+            if (overrides.HasParseError() || !overrides.IsObject())
+            {
+                return LoadResult::InvalidData;
+            }
+            for (auto entry = overrides.MemberBegin(); entry != overrides.MemberEnd(); ++entry)
+            {
+                if (!entry->value.IsString() || entry->name.GetStringLength() == 0 || entry->value.GetStringLength() == 0)
+                {
+                    return LoadResult::InvalidData;
+                }
+                const String group = entry->name.GetText();
+                if (m_VariantOverrides.ContainsKey(group))
+                {
+                    return LoadResult::InvalidData;
+                }
+                m_VariantOverrides.Add(group, entry->value.GetText());
+            }
+        }
+
         if (baseMaterial && baseMaterial->WaitForLoaded())
         {
             m_BaseMaterial = baseMaterial;
@@ -253,12 +371,13 @@ namespace SE
             OnBaseUnset();
             m_BaseMaterial = nullptr;
         }
+        m_VariantOverrides.Clear();
         Params.Dispose();
     }
 
     AssetChunksFlag MaterialInstance::GetChunksToPreload() const
     {
-        return GET_CHUNK_FLAG(0);
+        return GET_CHUNK_FLAG(0) | GET_CHUNK_FLAG(1);
     }
 
     void MaterialInstance::SetBaseMaterial(MaterialBase* baseMaterial)
@@ -286,7 +405,8 @@ namespace SE
             mi = TypeCast<MaterialInstance>(mi->GetBaseMaterial());
         }
 
-        // Release previous parameters
+        // A different parent owns a different set of parameter and variant declarations.
+        m_VariantOverrides.Clear();
         Params.Dispose();
 
         // Set new value
@@ -333,6 +453,26 @@ namespace SE
             Params.Save(&stream);
         }
         SetChunk(0, ToSpan(stream.GetHandle(), stream.GetPosition()));
+
+        // Write an empty object when clearing the last override so an old chunk cannot restore it.
+        if (m_VariantOverrides.HasItems() || HasChunk(1))
+        {
+            Json::StringBuffer selections;
+            CompactJsonWriter selectionsWriter(selections);
+            JsonWriter& writer = selectionsWriter;
+            writer.StartObject();
+            for (const auto& selection : m_VariantOverrides)
+            {
+                writer.Key(selection.Key);
+                writer.String(selection.Value);
+            }
+            writer.EndObject();
+            SetChunk(1, ToSpan(reinterpret_cast<const byte*>(selections.GetString()), static_cast<int32>(selections.GetSize())));
+            if (!HasChunkLoaded(1))
+            {
+                return false;
+            }
+        }
 
         // Setup asset data
         AssetInitData data;

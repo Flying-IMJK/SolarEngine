@@ -23,7 +23,9 @@
 #include <Runtime/Render/RenderPass/FXAA.h>
 #include <Runtime/Render/RenderPass/ForwardPass.h>
 #include <Runtime/Render/RenderPass/GBufferPass.h>
+#include <Runtime/Render/RenderPass/GizmosPass.h>
 #include <Runtime/Render/RenderPass/LightPass.h>
+#include <Runtime/Render/RenderPass/LocalExposurePass.h>
 #include <Runtime/Render/RenderPass/PostProcessingPass.h>
 #include <Runtime/Render/RenderPass/ShadowPass.h>
 #include <Runtime/Render/RenderTask.h>
@@ -33,15 +35,18 @@
 namespace SE
 {
 
-	struct RendererData
-	{
-		List<RendererPassBase*> PassList = List<RendererPassBase*>(64);
-		SkyAtmospherePreCompute AtmospherePreCompute;
-        PhysicalSky Sky;
-        SkyLightRender SkyLight;
-        ExponentialHeightFogRender HeightFog;
+	namespace
+    {
+        struct RendererData
+        {
+            List<RendererPassBase*>    PassList = List<RendererPassBase*>(64);
+            SkyAtmospherePreCompute    AtmospherePreCompute;
+            PhysicalSky                Sky;
+            SkyLightRender             SkyLight;
+            ExponentialHeightFogRender HeightFog;
 
-	} *rendererData;
+        } *rendererData;
+    }
 
 	class RendererSystem : public ISystem
 	{
@@ -49,6 +54,7 @@ namespace SE
 	public:
         RendererSystem() : ISystem(SE_TEXT("Renderer"), 20) {}
 
+	protected:
         bool OnInit() override;
 		void OnDispose() override;
 	};
@@ -59,7 +65,7 @@ namespace SE
 	{
 		GPUDevice* device = GPUDevice::instance;
 
-        const FormatSupport sceneRequired = FormatSupport::Texture2D | FormatSupport::RenderTarget | FormatSupport::Blendable | FormatSupport::ShaderSample;
+        constexpr FormatSupport sceneRequired = FormatSupport::Texture2D | FormatSupport::RenderTarget | FormatSupport::Blendable | FormatSupport::ShaderSample;
         if ((device->GetPixelFormatFeatures(PixelFormat::R32G32B32A32_Float).Support & sceneRequired) != sceneRequired)
         {
             LOG_ERROR("Render", "Physical scene lighting requires blendable/sampleable RGBA32F render targets.");
@@ -80,16 +86,20 @@ namespace SE
 		rendererData->PassList.Add(&LightPass::Instance());
 		rendererData->PassList.Add(&ForwardPass::Instance());
         rendererData->PassList.Add(&AutoExposurePass::Instance());
+        rendererData->PassList.Add(&LocalExposurePass::Instance());
         rendererData->PassList.Add(&ColorGradingPass::Instance());
         rendererData->PassList.Add(&PostProcessingPass::Instance());
 		rendererData->PassList.Add(&FXAA::Instance());
+#if SE_EDITOR
+        rendererData->PassList.Add(&GizmosPass::Instance());
+#endif
 
 		// Init child services
 		for (int32 i = 0; i < rendererData->PassList.Count(); i++)
 		{
 			if (!rendererData->PassList[i]->Init())
 			{
-				// LOG_FATAL("Render", "Cannot init {0}. Please see a log file for more info.", rendererData->PassList[i]->ToString());
+				LOG_FATAL("Render", "Cannot init {0}. Please see a log file for more info.", rendererData->PassList[i]->ToString());
 				return false;
 			}
 		}
@@ -99,7 +109,11 @@ namespace SE
 
 	void RendererSystem::OnDispose()
 	{
-        AutoExposurePass::Instance().Dispose();
+	    for (int32 i = 0; i < rendererData->PassList.Count(); i++)
+	    {
+	        rendererData->PassList[i]->Dispose();
+	    }
+
         Delete(rendererData);
         ISystem::OnDispose();
 	}
@@ -156,6 +170,9 @@ namespace SE
 		RenderContext renderContext(task);
 		renderContext.list = RenderList::GetFromPool();
 		renderContext.gpuContext = context;
+		task->CollectPostFxVolumes(renderContext);
+		renderContext.list->BlendSettings();
+
 		RenderContextBatch renderContextBatch(task);
 		renderContextBatch.Contexts.Add(renderContext);
 
@@ -289,10 +306,10 @@ namespace SE
         // follow before the GUI presents the view. An unavailable post process copies its input.
         RenderAntiAliasingPass(renderContext, frameBuffer, outputView, outputViewport);
 
+#if SE_EDITOR
         if (view.DrawGizmos)
-        {
-            // Editor primitive composition belongs after the scene's display transform.
-        }
+            GizmosPass::Instance().Render(renderContext, outputView, outputViewport);
+#endif
 
         RenderTargetPool::Release(tempBuffer);
         RenderTargetPool::Release(frameBuffer);

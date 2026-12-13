@@ -1,320 +1,174 @@
-
-
 #include <Runtime/Render/RenderPass/GizmosPass.h>
 
-#include <Runtime/Core/Profiler/Profiler.h>
-#include <Runtime/Graphics/DynamicBuffer.h>
+#if SE_EDITOR
+#include <Runtime/Core/Thread/Threading.h>
+#include <Runtime/Graphics/Base/GPUBuffer.h>
+#include <Runtime/Graphics/Base/RenderGeometry.h>
 #include <Runtime/Graphics/GPUContext.h>
 #include <Runtime/Graphics/GPUDevice.h>
-#include <Runtime/Graphics/Base/GPUPipelineState.h>
+#include <Runtime/Graphics/Shaders/ShaderProgramInstance.h>
 #include <Runtime/Graphics/Textures/GPUTexture.h>
-#include <Runtime/Render/RenderContext.h>
+#include <Runtime/Level/Level.h>
+#include <Runtime/Level/Scene/Scene.h>
+#include <Runtime/Render/RenderBuffers.h>
+#include <Runtime/Render/RenderList.h>
+#include <Runtime/Render/RenderTask.h>
+#include <Runtime/Resource/Assets/Materials/Shader.h>
 
 namespace SE
 {
+    bool GizmosPass::Init()
+    {
+        m_Shader = AssetContent::LoadAsyncInternal<Shader>(SE_TEXT("Shaders/Editor/ActorGizmos"));
+        if (m_Shader.HasReference())
+            m_Shader->OnReloadingEvent.Bind<GizmosPass, &GizmosPass::OnShaderReloading>(this);
 
+        using Vertex = ActorDebugDraw::Vertex;
+        const List<VertexFactoryBufferBinding> bindings = {{0, sizeof(Vertex), VertexFactoryInputRate::PerVertex, 0}};
+        const List<VertexFactoryInputElement> elements = {
+            {SE_TEXT("POSITION"), 0, PixelFormat::R32G32B32A32_Float, 0, OFFSET_OF(Vertex, Position)},
+            {SE_TEXT("COLOR"), 0, PixelFormat::R32G32B32A32_Float, 0, OFFSET_OF(Vertex, Color)},
+            {SE_TEXT("TEXCOORD"), 0, PixelFormat::R32_Float, 0, OFFSET_OF(Vertex, OccludedOpacity)}
+        };
+        return VertexFactoryLayout::Create(bindings, elements, m_Layout);
+    }
 
+    void GizmosPass::OnShaderReloading(Asset* pAsset)
+    {
+        DeleteObjectSafe(m_Pipeline);
+        DeleteObjectSafe(m_Program);
+        InvalidateResources();
+    }
 
-	/*String GizmosPass::ToString() const
-	{
-		return RendererPass<GizmosPass>::ToString();
-	}
+    void GizmosPass::CollectActor(RenderContext& Context, ActorDebugDraw& Draw, Actor* pActor)
+    {
+        if (!pActor || !pActor->IsActiveInHierarchy())
+        {
+            return;
+        }
 
-	bool GizmosPass::Init()
-	{
-		m_Shader = AssetContent::LoadAsyncInternal<Shader>(SE_TEXT("Shaders/Discard/Gizmos"));
+        if (Context.view.RenderLayersMask.HasLayer(pActor->GetLayer()))
+        {
+            Draw.Face = -1;
+            Draw.Selected = Context.list->GizmoSelection.TryGet(pActor->GetID(), Draw.Face);
+            pActor->OnDebugDraw(Draw);
+            if (Draw.Selected)
+            {
+                pActor->OnDebugDrawSelected(Draw);
+            }
+        }
+        for (int32 i = 0; i < pActor->GetChildrenCount(); i++)
+        {
+            CollectActor(Context, Draw, pActor->GetChild(i));
+        }
+    }
 
-		if (m_Shader == nullptr)
-		{
-			return false;
-		}
+    bool GizmosPass::SetupResources()
+    {
+        if (!m_Shader.HasReference() || !m_Shader->IsLoaded())
+        {
+            return false;
+        }
+        GPUShaderProgram* program = nullptr;
+        if (!m_Shader->SelectProgram(SE_TEXT("ActorGizmos"), {}, program))
+        {
+            return false;
+        }
 
-		m_LinerPSO = GPUDevice::instance->CreatePipelineState();
-		m_PointPSO = GPUDevice::instance->CreatePipelineState();
-		m_PrimitivePSO = GPUDevice::instance->CreatePipelineState();
-		m_TextPSO = GPUDevice::instance->CreatePipelineState();
+        auto desc = GPUPipelineState::Description::DefaultNoDepth;
+        desc.DepthClipEnable = true;
+        desc.CullMode = CullMode::TwoSided;
+        desc.BlendMode = BlendingMode::AlphaBlend;
+        m_Pipeline = GPUDevice::instance->CreatePipelineState();
+        m_Program = New<ShaderProgramInstance>();
+        if (!m_Pipeline || !m_Program->Initialize(program) || !m_Pipeline->Init(desc, program))
+        {
+            DeleteObjectSafe(m_Pipeline);
+            DeleteObjectSafe(m_Program);
+            return false;
+        }
+        return true;
+    }
 
-		m_LinerDepthPSO = GPUDevice::instance->CreatePipelineState();
-		m_PointDepthPSO = GPUDevice::instance->CreatePipelineState();
-		m_TextDepthPSO = GPUDevice::instance->CreatePipelineState();
-		m_PrimitiveDepthPSO = GPUDevice::instance->CreatePipelineState();
+    void GizmosPass::Dispose()
+    {
+        if (m_Shader.HasReference())
+        {
+            m_Shader->OnReloadingEvent.Unbind<GizmosPass, &GizmosPass::OnShaderReloading>(this);
+        }
+        DeleteObjectSafe(m_VertexBuffer);
+        DeleteObjectSafe(m_Pipeline);
+        DeleteObjectSafe(m_Program);
+        m_Shader = nullptr;
+        RendererPass::Dispose();
+    }
 
-		m_ViewBuffer = GPUDevice::instance->CreateConstantBuffer(sizeof(GizmosViewData), SE_TEXT("GizmosViewData"));
-		m_PointVertexBuffer = New<DynamicVertexBuffer>(m_MaxPointsPerDrawCall, sizeof(Gizmos::PointCommand), SE_TEXT("PointVertexBuffer"));
-		m_LineVertexBuffer = New<DynamicVertexBuffer>(m_MaxLinesPerDrawCall, sizeof(Gizmos::LineCommand), SE_TEXT("LineVertexBuffer"));
-		m_PrimitiveVertexBuffer = New<DynamicVertexBuffer>(m_MaxTrianglesPerDrawCall, sizeof(Gizmos::TriangleCommand), SE_TEXT("PrimitiveVertexBuffer"));
+    void GizmosPass::Render(RenderContext& context, GPUTextureView* pOutput, const Viewport& viewport)
+    {
+        if (viewport.Width <= 0 || viewport.Height <= 0 || CheckIfSkipPass())
+        {
+            return;
+        }
 
-		return true;
-	}
+        ActorDebugDraw draw{context, viewport};
+        const auto* task = context.task;
+        
+        if (EnumHasAllFlags(task->ActorsSource, ActorsSources::Scenes))
+        {
+            Threading::ScopeLock lock(Level::GetScenesLock());
+            for (Scene* scene : Level::Scenes)
+            {
+                CollectActor(context, draw, scene);
+            }
+        }
+        if (EnumHasAllFlags(task->ActorsSource, ActorsSources::CustomScenes))
+        {
+            for (Scene* scene : task->CustomScenes)
+            {
+                CollectActor(context, draw, scene);
+            }
+        }
+        if (EnumHasAllFlags(task->ActorsSource, ActorsSources::CustomActors))
+        {
+            for (RenderActor* actor : task->CustomActors)
+            {
+                CollectActor(context, draw, actor);
+            }
+        }
 
-	void GizmosPass::Dispose()
-	{
+        const int32 count = draw.Vertices.Count();
+        if (!count)
+        {
+            return;
+        }
+        if (!m_VertexBuffer)
+        {
+            m_VertexBuffer = GPUDevice::instance->CreateBuffer(SE_TEXT("ActorGizmos.VB"));
+        }
+        const uint32 stride = sizeof(ActorDebugDraw::Vertex);
+        const uint32 bytes = count * stride;
+        if (!m_VertexBuffer || (m_VertexBuffer->GetSize() < bytes &&
+            !m_VertexBuffer->Init(GPUBufferDescription::Vertex(stride, Math::AlignUp<int32>(count, 256), GPUResourceUsage::Dynamic))))
+        {
+            return;
+        }
 
-	}
+        auto* gpu = context.gpuContext;
+        gpu->UpdateBuffer(m_VertexBuffer, draw.Vertices.Get(), bytes);
+        const Float4 mapping(context.buffers->GetWidth() / viewport.Width, context.buffers->GetHeight() / viewport.Height, viewport.X, viewport.Y);
+        m_Program->SetConstantBuffer(SE_TEXT("gizmoView"), &mapping, sizeof(mapping));
+        m_Program->SetTexture(SE_TEXT("SceneDepth"), context.buffers->DepthBuffer->View());
 
-	bool GizmosPass::SetupResources()
-	{
-		if (!m_Shader->IsLoaded() && !m_Shader->WaitForLoaded())
-		{
-			return false;
-		}
-
-		const auto shader = m_Shader->GetShader();
-		GPUPipelineState::Description desc = GPUPipelineState::Description::Default;
-		desc.BlendMode = BlendingMode::Additive;
-		desc.CullMode = CullMode::TwoSided;
-
-		if (!InitPso(desc, shader, m_LinerPSO, m_PointPSO, m_TextPSO, m_PrimitivePSO))
-		{
-			return false;
-		}
-
-		desc.DepthEnable = true;
-		desc.DepthWriteEnable =  false;
-		desc.DepthClipEnable =  false;
-		if (!InitPso(desc, shader, m_LinerDepthPSO, m_PointDepthPSO, m_TextDepthPSO, m_PrimitiveDepthPSO))
-		{
-			return false;
-		}
-
-		return true;
-	}
-
-	bool GizmosPass::InitPso(GPUPipelineState::Description desc, GPUShader* shader,
-		GPUPipelineState* & linerPso, GPUPipelineState* & pointPso, GPUPipelineState* & textPso, GPUPipelineState* & primitivePso)
-	{
-		// Linear
-		if (!linerPso->IsValid())
-		{
-			desc.PrimitiveTopology = PrimitiveTopologyType::Line;
-
-			desc.VS = shader->GetVS(SE_TEXT("Lines_VS"));
-			desc.GS = shader->GetGS(SE_TEXT("Lines_GS"));
-			desc.PS = shader->GetPS(SE_TEXT("Lines_PS"));
-			if (!linerPso->Init(desc))
-			{
-				return false;
-			}
-		}
-
-		// Point
-		if (!pointPso->IsValid())
-		{
-			desc.VS = shader->GetVS(SE_TEXT("Point_VS"));
-			desc.GS = shader->GetGS(SE_TEXT("Point_GS"));
-			desc.PS = shader->GetPS(SE_TEXT("Point_PS"));
-			desc.PrimitiveTopology = PrimitiveTopologyType::Point;
-
-			if (!pointPso->Init(desc))
-			{
-				return false;
-			}
-		}
-
-		// Primitive
-		if (!primitivePso->IsValid())
-		{
-			desc.VS = shader->GetVS(SE_TEXT("Triangles_VS"));
-			desc.PS = shader->GetPS(SE_TEXT("Triangles_PS"));
-			desc.GS = nullptr;
-			desc.PrimitiveTopology = PrimitiveTopologyType::Triangle;
-
-			if (!primitivePso->Init(desc))
-			{
-				return false;
-			}
-		}
-
-		if (!textPso->IsValid())
-		{
-			if (!textPso->Init(desc))
-			{
-				return false;
-			}
-		}
-
-		return true;
-	}
-
-	void GizmosPass::DrawPoints(RenderContext const& renderContext, List<Gizmos::PointCommand> const& commands)
-	{
-		//-------------------------------------------------------------------------
-		GPUContext* gpuContext = renderContext.gpuContext;
-
-		m_PointVertexBuffer->Clear();
-		int32 const numPoints = commands.Count();
-		if ( numPoints > 0 )
-		{
-			// Fill the points vertex buffer
-			uint32 const numDrawCalls = Math::Ceil((float) numPoints / m_MaxPointsPerDrawCall);
-			for ( auto i = 0u; i < numDrawCalls; i++ )
-			{
-				uint32 const drawRangeStart = i * m_MaxPointsPerDrawCall;
-				uint32 const drawRangeEnd = drawRangeStart + Math::Min(numPoints - i* m_MaxPointsPerDrawCall, m_MaxPointsPerDrawCall);
-				uint32 const drawRangeLength = drawRangeEnd - drawRangeStart;
-				uint32 const drawCommandMemorySize = drawRangeLength * sizeof(Gizmos::PointCommand);
-
-				Gizmos::PointCommand* pData = m_PointVertexBuffer->WriteReserve<Gizmos::PointCommand>(drawRangeLength);
-				Platform::MemoryCopy(pData, &commands[drawRangeStart], drawCommandMemorySize);
-
-				m_PointVertexBuffer->Flush(gpuContext);
-
-				gpuContext->BindVB(m_PointVertexBuffer->GetBuffer());
-				gpuContext->Draw(0,drawRangeLength);
-			}
-		}
-	}
-
-	void GizmosPass::DrawLines(RenderContext const& renderContext, List<Gizmos::LineCommand> const& commands)
-	{
-		//-------------------------------------------------------------------------
-		GPUContext* gpuContext = renderContext.gpuContext;
-
-		m_LineVertexBuffer->Clear();
-		int32 const numLines = commands.Count();
-		if ( numLines > 0 )
-		{
-			// Fill the lines vertex buffer
-			uint32 const numDrawCalls = Math::Ceil( (float) numLines / m_MaxLinesPerDrawCall);
-			for ( auto i = 0u; i < numDrawCalls; i++ )
-			{
-				uint32 const drawRangeStart = i * m_MaxLinesPerDrawCall;
-				uint32 const drawRangeEnd = drawRangeStart + Math::Min(numLines - i * m_MaxLinesPerDrawCall, m_MaxLinesPerDrawCall );
-				uint32 const drawRangeLength = drawRangeEnd - drawRangeStart;
-				uint32 const drawCommandMemorySize = drawRangeLength * sizeof(Gizmos::LineCommand);
-
-
-				Gizmos::LineCommand* pData = m_LineVertexBuffer->WriteReserve<Gizmos::LineCommand>(drawRangeLength);
-				Platform::MemoryCopy(pData, &commands[drawRangeStart], drawCommandMemorySize);
-
-				m_LineVertexBuffer->Flush(gpuContext);
-
-				gpuContext->BindVB(m_LineVertexBuffer->GetBuffer());
-				gpuContext->Draw(0, drawRangeLength * 2);
-			}
-		}
-	}
-
-	void GizmosPass::DrawTriangles(RenderContext const& renderContext, List<Gizmos::TriangleCommand> const& commands)
-	{
-		//-------------------------------------------------------------------------
-		GPUContext* gpuContext = renderContext.gpuContext;
-
-		m_PrimitiveVertexBuffer->Clear();
-		int32 const numTriangles = commands.Count();
-		if ( numTriangles > 0 )
-		{
-			// Fill the lines vertex buffer
-			uint32 const numDrawCalls = Math::Ceil( (float)numTriangles / m_MaxTrianglesPerDrawCall);
-			for ( auto i = 0u; i < numDrawCalls; i++ )
-			{
-				uint32 const drawRangeStart = ( i * m_MaxTrianglesPerDrawCall );
-				uint32 const drawRangeEnd = drawRangeStart + Math::Min( numTriangles - i * m_MaxTrianglesPerDrawCall, m_MaxTrianglesPerDrawCall);
-				uint32 const drawRangeLength = ( drawRangeEnd - drawRangeStart );
-				uint32 const drawCommandMemorySize = drawRangeLength * sizeof(Gizmos::TriangleCommand);
-
-				Gizmos::TriangleCommand* pData = m_PrimitiveVertexBuffer->WriteReserve<Gizmos::TriangleCommand>(drawRangeLength);
-				Platform::MemoryCopy(pData, &commands[drawRangeStart], drawCommandMemorySize);
-
-				m_PrimitiveVertexBuffer->Flush(gpuContext);
-
-				gpuContext->BindVB(m_PrimitiveVertexBuffer->GetBuffer());
-				gpuContext->Draw(0, drawRangeLength * 3);
-			}
-		}
-	}
-
-	void GizmosPass::DrawText(RenderContext const& renderContext, List<Gizmos::TextCommand> const& commands, IntRange cmdRange)
-	{
-	}
-
-	void GizmosPass::Draw(RenderContext& renderContext, GPUTexture* input)
-	{
-		if (!IsReady())
-		{
-			return;
-		}
-
-		PROFILE_GPU_CPU("Gizmos");
-
-		GPUContext* gpuContext = renderContext.gpuContext;
-
-		m_DrawCommands.Clear();
-		GetFrameCommandBuffer(m_DrawCommands);
-
-		GizmosViewData viewData;
-		viewData.viewMatrix = renderContext.view.View;
-		viewData.projectionMatrix = renderContext.view.Projection;
-		viewData.viewProjectionMatrix = renderContext.view.MainViewProjection;
-		viewData.viewport = renderContext.view.ScreenSize;
-		viewData.cameraPosition = renderContext.view.WorldPosition;
-
-		gpuContext->BindCB(0, m_ViewBuffer);
-		gpuContext->SetRenderTarget(input->View());
-
-		gpuContext->UpdateCB(m_ViewBuffer, &viewData);
-
-		//-------------------------------------------------------------------------
-		// Draw Points
-		//-------------------------------------------------------------------------
-
-		{
-		    gpuContext->SetState(m_PointPSO);
-		    DrawPoints( renderContext, m_DrawCommands.opaqueDepthOn.pointCommands );
-		    DrawPoints( renderContext, m_DrawCommands.opaqueDepthOff.pointCommands );
-
-		    //-------------------------------------------------------------------------
-
-			gpuContext->SetState(m_PointDepthPSO);
-		    DrawPoints( renderContext, m_DrawCommands.transparentDepthOn.pointCommands );
-		    DrawPoints( renderContext, m_DrawCommands.transparentDepthOff.pointCommands );
-		}
-
-		//-------------------------------------------------------------------------
-		// Draw Lines
-		//-------------------------------------------------------------------------
-
-		{
-			gpuContext->SetState(m_LinerPSO);
-		    DrawLines( renderContext, m_DrawCommands.opaqueDepthOn.lineCommands );
-		    DrawLines( renderContext, m_DrawCommands.opaqueDepthOff.lineCommands );
-
-		    //-------------------------------------------------------------------------
-			gpuContext->SetState(m_LinerDepthPSO);
-		    DrawLines( renderContext, m_DrawCommands.transparentDepthOn.lineCommands );
-		    DrawLines( renderContext, m_DrawCommands.transparentDepthOff.lineCommands );
-		}
-
-		//-------------------------------------------------------------------------
-		// Draw Primitives
-		//-------------------------------------------------------------------------
-
-		{
-			gpuContext->SetState(m_PrimitivePSO);
-		    DrawTriangles( renderContext, m_DrawCommands.opaqueDepthOn.triangleCommands );
-		    DrawTriangles( renderContext, m_DrawCommands.opaqueDepthOff.triangleCommands );
-
-		    //-------------------------------------------------------------------------
-			gpuContext->SetState(m_PrimitiveDepthPSO);
-		    DrawTriangles( renderContext, m_DrawCommands.transparentDepthOn.triangleCommands );
-		    DrawTriangles( renderContext, m_DrawCommands.transparentDepthOff.triangleCommands );
-		}
-
-		//-------------------------------------------------------------------------
-		// Draw text
-		//-------------------------------------------------------------------------
-
-		{
-			/*gpuContext->SetState(m_PrimitivePSO);
-		    auto textRenderfunc = [this] ( RenderContext const& renderContext, Viewport const& viewport, TVector<TextCommand> const& commands, IntRange cmdRange ) { DebugRenderer::DrawText( renderContext, viewport, commands, cmdRange ); };
-
-		    renderContext.SetDepthTestMode( DepthTestMode::On );
-		    DrawTextCommands( m_DrawCommands.opaqueDepthOn.m_textCommands, renderContext, viewport, textRenderfunc );
-		    DrawTextCommands( m_DrawCommands.transparentDepthOn.m_textCommands, renderContext, viewport, textRenderfunc );
-
-		    renderContext.SetDepthTestMode( DepthTestMode::Off );
-		    DrawTextCommands( m_DrawCommands.opaqueDepthOff.m_textCommands, renderContext, viewport, textRenderfunc );
-		    DrawTextCommands( m_DrawCommands.transparentDepthOff.m_textCommands, renderContext, viewport, textRenderfunc );#1#
-		}
-	}*/
-} // SE
+        RenderGeometry geometry;
+        geometry.Layout = &m_Layout;
+        geometry.VertexBuffers = {{0, m_VertexBuffer}};
+        gpu->SetViewportAndScissors(viewport);
+        gpu->SetRenderTarget(pOutput);
+        gpu->SetState(m_Pipeline);
+        if (gpu->BindRenderGeometry(geometry))
+        {
+            gpu->DrawInstanced(m_Program, count, 1);
+        }
+    }
+} // namespace SE
+#endif

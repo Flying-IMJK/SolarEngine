@@ -22,10 +22,10 @@ namespace SE
 	{
 	    enum class ShaderParamFlags : uint32
         {
-            ShadeColorParam = 1 << 0,
-            ShadeParam = 1 << 1,
+            ShaderColorParam = 1 << 0,
+            ShaderParam = 1 << 1,
 
-            ShadeReadOnly = 1 << 2,
+            ShaderReadOnly = 1 << 2,
             MAX = 1 << 3,
             None = 1 << 31,
         };
@@ -35,14 +35,14 @@ namespace SE
         const char* GetShaderParamAttributeChar(ShaderParamFlags flag)
         {
             switch (flag) {
-                case ShaderParamFlags::ShadeColorParam:
-                    return "ShadeColorParam";
+                case ShaderParamFlags::ShaderColorParam:
+                    return "ShaderColorParam";
                     break;
-                case ShaderParamFlags::ShadeParam:
-                    return "ShadeParam";
+                case ShaderParamFlags::ShaderParam:
+                    return "ShaderParam";
                     break;
-                case ShaderParamFlags::ShadeReadOnly:
-                    return "ShadeReadOnly";
+                case ShaderParamFlags::ShaderReadOnly:
+                    return "ShaderReadOnly";
                     break;
                 default: return "";
             }
@@ -118,20 +118,8 @@ namespace SE
             parameter.ShaderName = StringID(path);
             parameter.ParentPath = parentPath;
             parameter.Name       = String(pVariable->getName());
-            parameter.IsReadOnly = inheritedReadOnly || EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShadeReadOnly);
-            bool isColor         = EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShadeColorParam);
-            for (uint32 index = 0; index < pVariable->getUserAttributeCount(); index++)
-            {
-                slang::Attribute* attribute = pVariable->getUserAttributeByIndex(index);
-                if (ShaderArtifactUtil::IsAttribute(attribute, "ShadeParam") || ShaderArtifactUtil::IsAttribute(attribute, "ShadeColorParam"))
-                {
-                    if (attribute->getArgumentCount() != 1 || !ShaderArtifactUtil::ReadAttributeString(attribute, 0, parameter.Name))
-                    {
-                        error = SE_TEXT("Material parameter requires one display name: ") + path;
-                        return false;
-                    }
-                }
-            }
+            parameter.IsReadOnly = inheritedReadOnly || EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShaderReadOnly);
+            bool isColor         = EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShaderColorParam);
 
             slang::TypeReflection*      type = pVariable->getType();
             const auto                  kind = type->getKind();
@@ -410,6 +398,127 @@ namespace SE
 			}
 			group.DefaultMember = group.Members.Count() > 0 ? group.Members[0] : String::Empty;
 		}
+
+        bool DiscoverMaterial(slang::IModule* pModule, ShaderCompileMaterial& material, String& error)
+        {
+            slang::DeclReflection* declarations = pModule->getModuleReflection();
+            for (uint32 index = 0; index < declarations->getChildrenCount(); index++)
+            {
+                slang::DeclReflection* declaration = declarations->getChild(index);
+                if (!declaration || declaration->getKind() != slang::DeclReflection::Kind::Struct)
+                {
+                    continue;
+                }
+                slang::TypeReflection* type = declaration->getType();
+                if (!ShaderArtifactUtil::HasAttribute(type, "ShadeMaterial"))
+                {
+                    continue;
+                }
+
+                const char* names[] = {"ShadeMaterialDomain", "ShadeMaterialBlendMode", "ShadeMaterialShadingModel", "ShadeMaterialCullMode"};
+                const int32 maximum[] = {7, 3, 3, 2};
+                int32 values[4] = {};
+                bool found[4] = {};
+                for (uint32 attributeIndex = 0; attributeIndex < type->getUserAttributeCount(); attributeIndex++)
+                {
+                    slang::Attribute* attribute = type->getUserAttributeByIndex(attributeIndex);
+                    for (int32 field = 0; field < 4; field++)
+                    {
+                        if (!ShaderArtifactUtil::IsAttribute(attribute, names[field]))
+                        {
+                            continue;
+                        }
+                        if (found[field] || attribute->getArgumentCount() != 1 || !ShaderArtifactUtil::ReadAttributeInt(attribute, 0, values[field]) || values[field] < 0 || values[field] > maximum[field])
+                        {
+                            error = String::Format(SE_TEXT("Invalid or duplicated material attribute: {0}"), StringAnsiView(names[field]));
+                            return false;
+                        }
+                        found[field] = true;
+                    }
+                    if (ShaderArtifactUtil::IsAttribute(attribute, "ShaderMaterialMacroGroup"))
+                    {
+                        ShaderMacroGroup group;
+                        String members;
+                        if (attribute->getArgumentCount() != 2 || !ShaderArtifactUtil::ReadAttributeString(attribute, 0, group.Name) || !ShaderArtifactUtil::ReadAttributeString(attribute, 1, members))
+                        {
+                            error = SE_TEXT("MAT_VARIANT requires a group name and member list.");
+                            return false;
+                        }
+                        SplitMacroGroup(StringAnsi(members), group);
+                        if (group.Name == SE_TEXT("INSTANCING"))
+                        {
+                            error = SE_TEXT("INSTANCING is controlled by the renderer and cannot be exposed by MAT_VARIANT.");
+                            return false;
+                        }
+                        material.MaterialVariantGroups.Add(group);
+                    }
+                }
+                for (int32 field = 0; field < 4; field++)
+                {
+                    if (!found[field])
+                    {
+                        error = String::Format(SE_TEXT("Missing required material attribute: {0}"), StringAnsiView(names[field]));
+                        return false;
+                    }
+                }
+                material.Domain = static_cast<MaterialDomain>(values[0]);
+                material.BlendMode = static_cast<MaterialBlendMode>(values[1]);
+                material.ShadingModel = static_cast<MaterialShadingModel>(values[2]);
+                material.CullMode = static_cast<CullMode>(values[3]);
+                if (!ShaderVariantPlanner::ValidateGroups(material.MaterialVariantGroups, error))
+                {
+                    return false;
+                }
+                
+                return true;
+            }
+            return false;
+        }
+
+        bool ValidateMaterialDeclaration(const ShaderCompileMaterial& first, slang::IModule* pModule, String& error)
+        {
+            ShaderCompileMaterial validMaterial;
+
+            if (!DiscoverMaterial(pModule, validMaterial, error))
+            {
+                return false;
+            }
+
+            if (first.Domain != validMaterial.Domain ||
+                first.BlendMode != validMaterial.BlendMode ||
+                first.ShadingModel != validMaterial.ShadingModel ||
+                first.CullMode != validMaterial.CullMode ||
+                first.MaterialVariantGroups.Count() != validMaterial.MaterialVariantGroups.Count())
+            {
+                return false;
+            }
+            
+            // Variant identity is group=member. Declaration order may differ under variant macros.
+            for (const ShaderMacroGroup& group : first.MaterialVariantGroups)
+            {
+                const ShaderMacroGroup* match = nullptr;
+                for (const ShaderMacroGroup& candidate : validMaterial.MaterialVariantGroups)
+                {
+                    if (candidate.Name == group.Name)
+                    {
+                        match = &candidate;
+                        break;
+                    }
+                }
+                if (!match || match->Members.Count() != group.Members.Count())
+                {
+                    return false;
+                }
+                for (const String& member : group.Members)
+                {
+                    if (!match->Members.Contains(member))
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
 
 		bool HasStage(const ShaderProgramDeclaration& program, const ShaderStage stage)
 		{
@@ -824,8 +933,7 @@ namespace SE
 		}
 
 		Slang::ComPtr<slang::IBlob> baselineDiagnostics;
-		slang::IModule* baselineModule = baselineSession->loadModuleFromSourceString("SolarShaderModule", sourcePath.Get(), sourceCode.Get(), baselineDiagnostics.writeRef());
-		    LoadModule(baselineSession, sourcePath, sourceCode, baselineDiagnostics);
+		slang::IModule* baselineModule = LoadModule(baselineSession, sourcePath, sourceCode, baselineDiagnostics);
 		AddSlangDiagnostics(baselineDiagnostics);
 		if (baselineModule == nullptr)
 		{
@@ -833,6 +941,7 @@ namespace SE
 			return failedCompilation();
 		}
 
+	    ShaderCompileMaterial materialInfo;
         if (request.CompileMaterialParameter)
         {
             slang::DeclReflection* declarations = baselineModule->getModuleReflection();
@@ -848,7 +957,7 @@ namespace SE
 
                 ShaderParamFlags currentFlags = GetVariableFlags(variable);
 
-                if (!EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShadeParam | ShaderParamFlags::ShadeColorParam))
+                if (!EnumHasAnyFlags(currentFlags, ShaderParamFlags::ShaderParam | ShaderParamFlags::ShaderColorParam))
                 {
                     continue;
                 }
@@ -860,6 +969,12 @@ namespace SE
                     return failedCompilation();
                 }
             }
+            
+            if (!DiscoverMaterial(baselineModule, materialInfo, error))
+            {
+                AddDiagnostic(error);
+                return failedCompilation();
+            }
         }
 
 		List<ShaderProgramDeclaration> baselinePrograms;
@@ -868,9 +983,10 @@ namespace SE
 			AddDiagnostic(error);
 			return failedCompilation();
 		}
-
+	    
 		ShaderArtifact artifact;
-        artifact.CompilerBuildTag = String::Format(SE_TEXT("SolarSlangCompiler/1;Slang/{0};SLC2/{1}"), StringAnsiView(SLANG_TAG_VERSION), StringUtils::ToString(7));
+
+        artifact.CompilerBuildTag = String::Format(SE_TEXT("SolarSlangCompiler/1;Slang/{0};SLC2/{1}"), StringAnsiView(SLANG_TAG_VERSION), StringUtils::ToString(artifact.Version));
 
         List<ShaderVariantPlan> variants;
         for (const ShaderProgramDeclaration& baselineProgram : baselinePrograms)
@@ -922,6 +1038,12 @@ namespace SE
 						AddDiagnostic(String::Format(SE_TEXT("Failed to load Slang module for variant: {0}"), variant.VariantID.ToString()));
 						return failedCompilation();
 					}
+				    
+				    if (request.CompileMaterialParameter && !ValidateMaterialDeclaration(materialInfo, module, error))
+				    {
+				        AddDiagnostic(SE_TEXT("Variant-controlled material configuration or variant member sets are not allowed."));
+				        return failedCompilation();
+				    }    
 
 					List<ShaderProgramDeclaration> variantPrograms;
 					// Variant 环境会重新加载 Module，但不允许宏改变 Program 声明形状，只允许改变 shader 实现代码。
@@ -1104,6 +1226,7 @@ namespace SE
                 result.SourceDependencies.Add(mainSource);
             }
         }
+	    result.MaterialInfo = materialInfo;
         result.Success        = true;
         result.CompileMessage = m_Diagnostics;
 		return result;

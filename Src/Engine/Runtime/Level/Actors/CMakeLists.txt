@@ -19,4 +19,6 @@ RUNTIME_ADD(
     SkyLight.cpp
     ExponentialHeightFog.h
     ExponentialHeightFog.cpp
+    PostFxVolume.h
+    PostFxVolume.cpp
 )

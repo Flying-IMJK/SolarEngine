@@ -4,6 +4,7 @@
 #include "Runtime/Render/Assets/Material/MaterialParams.h"
 
 #include "Runtime//Resource/BinaryAsset.h"
+#include "Runtime/ShaderCompilation/Slang/ShaderVariantPlanner.h"
 
 namespace SE
 {
@@ -52,6 +53,19 @@ namespace SE
         }
 
     public:
+        SE_FUNCTION(API())
+        virtual String GetVariantSelection(const StringView& group) const = 0;
+        SE_FUNCTION(API())
+        virtual bool SetVariantSelection(const StringView& group, const StringView& member) = 0;
+
+        virtual List<ShaderMacroGroup>& GetVariantGroups() = 0;
+        
+        SE_FUNCTION(API())
+        FORCE_INLINE List<ShaderMacroGroup> VariantGroups()
+        {
+            return GetVariantGroups();
+        };
+        
         /// <summary>
         /// Gets the material parameters collection.
         /// </summary>

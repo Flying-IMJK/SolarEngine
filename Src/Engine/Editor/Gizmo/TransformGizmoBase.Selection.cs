@@ -44,6 +44,10 @@ namespace SE.Editor.Gizmo
 
             for (int i = 0; i < s_HandleBoxes.Length; i++)
             {
+                if (TranslationAxis != Axis.None && s_Handles[i] != TranslationAxis)
+                {
+                    continue;
+                }
                 if (s_HandleBoxes[i].Intersects(ref localRay, out float distance) && distance < closest)
                 {
                     closest = distance;

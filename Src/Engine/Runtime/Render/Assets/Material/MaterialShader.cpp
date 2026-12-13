@@ -145,6 +145,11 @@ namespace SE
 
     ShaderProgramInstance* MaterialShader::GetProgram() { return m_SelectedProgram; }
 
+    void MaterialShader::SetVariants(const ShaderVariants& variants)
+    {
+        m_Variants = variants;
+    }
+
     GPUPipelineState::Description MaterialShader::GetSurfacePipelineDescription(const BindParameters& params) const
     {
         auto        description      = GPUPipelineState::Description::Default;
@@ -187,10 +192,37 @@ namespace SE
             return false;
         }
 
+        // The declaration order is fixed for this shader. Resolve each group from the nearest instance
+        // without copying strings or building a new variant key on every draw.
+        List<const String*, InlinedAllocation<8>> members;
+        for (int32 index = 0; index < m_Variants.Count(); index++)
+        {
+            const ShaderVariant& selection = m_Variants[index];
+            const String*        member    = &selection.value;
+            for (const MaterialParamsLink* link = params.paramsLink; link && link->VariantOverrides; link = link->Down)
+            {
+                if (const String* value = link->VariantOverrides->TryGet(selection.name))
+                {
+                    member = value;
+                    break;
+                }
+            }
+            members.Add(member);
+        }
+
         ProgramState* selected = nullptr;
         for (ProgramState& state : m_Programs)
         {
-            if (state.Name == programName && state.Instanced == params.UseInstancing)
+            if (state.Name != programName || state.Instanced != params.UseInstancing || state.VariantMembers.Count() != members.Count())
+            {
+                continue;
+            }
+            int32 index = 0;
+            while (index < members.Count() && state.VariantMembers[index] == *members[index])
+            {
+                index++;
+            }
+            if (index == members.Count())
             {
                 selected = &state;
                 break;
@@ -199,13 +231,18 @@ namespace SE
 
         if (!selected)
         {
+            ProgramState   state;
             ShaderVariants defines;
+            for (int32 index = 0; index < members.Count(); index++)
+            {
+                state.VariantMembers.Add(*members[index]);
+                defines.Add(ShaderVariant(m_Variants[index].name, *members[index]));
+            }
             if (params.UseInstancing)
             {
                 defines.Add(ShaderVariant(SE_TEXT("INSTANCING"), SE_TEXT("USE_INSTANCING")));
             }
 
-            ProgramState state;
             state.Name        = programName;
             state.Instanced   = params.UseInstancing;
             state.Description = description;

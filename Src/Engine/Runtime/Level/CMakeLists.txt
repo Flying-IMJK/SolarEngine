@@ -16,6 +16,9 @@ RUNTIME_ADD(
     SceneQuery.h
     SceneQuery.cpp
 
+    ActorGizmos.h
+    ActorGizmos.cpp
+        
     Level.h
     Level.cpp
 

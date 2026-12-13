@@ -1,5 +1,8 @@
 #pragma once
 
+#include "Runtime/Core/Platform/Base/WindowBase.h"
+#include "Runtime/Core/Scripting/ScriptingObject.h"
+
 #include "Runtime/API.h"
 #include "Runtime/Core/Types/Collections/List.h"
 #include "Runtime/Core/Types/Strings/String.h"
@@ -9,11 +12,24 @@ namespace SE
 {
     struct ShaderVariants;
 
-    struct SE_API_RUNTIME ShaderMacroGroup
+    SE_CLASS(API(NoSpawn))
+    class SE_API_RUNTIME ShaderMacroGroup : public ScriptingObject
 	{
+        SCRIPTING_TYPE_NO_SPAWN(ShaderMacroGroup)
+        
+        SE_FIELD(API())
         String       Name;
         List<String> Members;
+        SE_FIELD(API())
         String       DefaultMember;
+        
+        ShaderMacroGroup() : ScriptingObject(SpawnParams(UID::New(), TypeInitializer))
+        {
+            
+        }
+        
+        SE_FUNCTION(API())
+        FORCE_INLINE List<String> GetMembers() { return Members; }
 	};
 
 	struct SE_API_RUNTIME ShaderVariantPlan

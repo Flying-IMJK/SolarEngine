@@ -36,17 +36,6 @@ enum __MaterialCullMode : int
     TwoSided = 2,
 };
 
-enum __MaterialUsage
-{
-    UseMask = 1,
-    UseEmissive = 2,
-    UsePositionOffset = 3,
-    UseVertexColor = 4,
-    UseNormal = 5,
-    UseDisplacement = 6,
-    UseRefraction = 7,
-};
-
 [__AttributeUsage(_AttributeTargets.Struct)]
 struct ShadeMaterialAttribute
 {
@@ -74,7 +63,7 @@ struct ShadeMaterialShadingModelAttribute
 [__AttributeUsage(_AttributeTargets.Struct)]
 struct ShadeMaterialCullModeAttribute
 {
-	__MaterialCullMode shadingModel;
+	__MaterialCullMode cullMode;
 };
 
 [__AttributeUsage(_AttributeTargets.Struct)]
@@ -85,10 +74,10 @@ struct ShaderMaterialMacroGroupAttribute
 };
 
 #define SHADER_MATERIAL(...) [ShadeMaterial, __VA_ARGS__] struct ShaderMaterial {};
-#define MAT_DOMAIN(domain) ShadeMaterialDomain(domain);
-#define MAT_BLEND_MODE(blendMode) ShadeMaterialBlendMode(blendMode);
-#define MAT_SHADING_MODE(shadingMode) ShadeMaterialShadingMode(shadingMode);
-#define MAT_CULL_MODE(cullMode) ShadeMaterialCullMode(cullMode);
-#define MAT_VARIANT(name, ...) ShaderMaterialMacroGroup(#name, #__VA_ARGS__);
+#define MAT_DOMAIN(domain) ShadeMaterialDomain(domain)
+#define MAT_BLEND_MODE(blendMode) ShadeMaterialBlendMode(blendMode)
+#define MAT_SHADING_MODE(shadingMode) ShadeMaterialShadingModel(shadingMode)
+#define MAT_CULL_MODE(cullMode) ShadeMaterialCullMode(cullMode)
+#define MAT_VARIANT(name, ...) ShaderMaterialMacroGroup(#name, #__VA_ARGS__)
 
 #endif

@@ -5,6 +5,7 @@
 #include <Runtime/Core/Platform/FileSystem.h>
 #include <Runtime/Core/Serialization/MemoryReadStream.h>
 #include <Runtime/Core/Serialization/MemoryWriteStream.h>
+#include <Runtime/Core/Serialization/Json.h>
 #include <Runtime/Core/Thread/Threading.h>
 
 #include <Runtime/Graphics/Base/GPUUtils.h>
@@ -36,6 +37,50 @@ namespace SE
     uint32 Material::GetSerializedVersion() const { return ShaderStorage::Header::Version; }
 
     bool Material::IsMaterialInstance() const { return false; }
+
+    String Material::GetVariantSelection(const StringView& group) const
+    {
+        Threading::ScopeLock lock(Locker);
+        if (IsLoaded() && !IsGraphShader())
+        {
+            for (int32 index = 0; index < m_Variants.Count(); index++)
+            {
+                if (m_Variants[index].name == group)
+                {
+                    return m_Variants[index].value;
+                }
+            }
+        }
+        return String::Empty;
+    }
+
+    bool Material::SetVariantSelection(const StringView& group, const StringView& member)
+    {
+        Threading::ScopeLock lock(Locker);
+        if (!IsLoaded() || !IsReady() || IsGraphShader())
+        {
+            return false;
+        }
+        
+        for (const ShaderMacroGroup& declaration : m_VariantGroups)
+        {
+            if (declaration.Name != group || !declaration.Members.Contains(member))
+            {
+                continue;
+            }
+            
+            for (int32 index = 0; index < m_Variants.Count(); index++)
+            {
+                if (m_Variants[index].name == group)
+                {
+                    m_Variants[index].value = String(member);
+                    m_MaterialShader->SetVariants(m_Variants);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     const MaterialInfo& Material::GetInfo() const
     {
@@ -76,6 +121,8 @@ namespace SE
 
     void Material::Bind(BindParameters& params)
     {
+        // Editor selection changes and render binding share this owner's lock; cached Programs stay alive.
+        Threading::ScopeLock lock(Locker);
         if (!IsReady())
         {
             return;
@@ -125,112 +172,6 @@ namespace SE
 
 #endif
 
-    bool Material::BuildMaterialInfo(const List<MaterialParameterDeclaration>& declarations, MaterialInfo& info, String& error) const
-    {
-        const MaterialParameterDeclaration* root = nullptr;
-        for (const MaterialParameterDeclaration& declaration : declarations)
-        {
-            if (declaration.TypeName == SE_TEXT("MaterialInfo"))
-            {
-                if (root || declaration.Type != ShaderParameterType::Struct || !declaration.ParentPath.IsEmpty() || !declaration.IsReadOnly)
-                {
-                    error = SE_TEXT("A file material requires one read-only root MaterialInfo parameter.");
-                    return false;
-                }
-                root = &declaration;
-            }
-        }
-
-        if (!root)
-        {
-            error = SE_TEXT("Missing exported MaterialInfo variable.");
-            return false;
-        }
-
-        const Char*  names[]          = {SE_TEXT("Domain"),
-                                         SE_TEXT("BlendMode"),
-                                         SE_TEXT("ShadingModel"),
-                                         SE_TEXT("UsageFlags"),
-                                         SE_TEXT("FeaturesFlags"),
-                                         SE_TEXT("DecalBlendingMode"),
-                                         SE_TEXT("TransparentLightingMode"),
-                                         SE_TEXT("CullMode"),
-                                         SE_TEXT("MaskThreshold"),
-                                         SE_TEXT("OpacityThreshold"),
-                                         SE_TEXT("TessellationMode"),
-                                         SE_TEXT("MaxTessellationFactor")};
-        const Char*  types[]          = {SE_TEXT("MaterialDomain"),
-                                         SE_TEXT("MaterialBlendMode"),
-                                         SE_TEXT("MaterialShadingModel"),
-                                         SE_TEXT("MaterialUsage"),
-                                         SE_TEXT("MaterialFeatures"),
-                                         SE_TEXT("MaterialDecalBlendingMode"),
-                                         SE_TEXT("MaterialTransparentLightingMode"),
-                                         SE_TEXT("CullMode"),
-                                         SE_TEXT("float"),
-                                         SE_TEXT("float"),
-                                         SE_TEXT("TessellationMethod"),
-                                         SE_TEXT("int")};
-        uint32       values[12]       = {};
-        float        maskThreshold    = 0;
-        float        opacityThreshold = 0;
-        bool         found[12]        = {};
-        const String rootPath(root->ShaderName.ToString());
-        for (const MaterialParameterDeclaration& declaration : declarations)
-        {
-            if (declaration.ParentPath != rootPath)
-            {
-                continue;
-            }
-            int32 field = -1;
-            for (int32 index = 0; index < 12; index++)
-            {
-                if (declaration.ShaderName.ToString() == rootPath + SE_TEXT(".") + names[index])
-                {
-                    field = index;
-                }
-            }
-            const ShaderParameterType expected = field == 8 || field == 9 ? ShaderParameterType::Float : field == 11 ? ShaderParameterType::Integer : field == 3 || field == 4 ? ShaderParameterType::Flags : ShaderParameterType::Enum;
-            if (field == -1 || found[field] || declaration.Type != expected || declaration.TypeName != types[field] || !declaration.IsReadOnly || declaration.DefaultValue.Length() != sizeof(uint32))
-            {
-                error = String::Format(SE_TEXT("Invalid MaterialInfo field declaration: {0}"), declaration.ShaderName.ToString());
-                return false;
-            }
-            found[field] = true;
-            Platform::MemoryCopy(&values[field], declaration.DefaultValue.Get(), sizeof(uint32));
-            if (field == 8)
-                Platform::MemoryCopy(&maskThreshold, declaration.DefaultValue.Get(), sizeof(float));
-            if (field == 9)
-                Platform::MemoryCopy(&opacityThreshold, declaration.DefaultValue.Get(), sizeof(float));
-        }
-        for (bool present : found)
-            if (!present)
-            {
-                error = SE_TEXT("MaterialInfo fields are incomplete.");
-                return false;
-            }
-        if ((values[0] != static_cast<uint32>(MaterialDomain::Surface) && values[0] != static_cast<uint32>(MaterialDomain::GUI)) || values[1] > 3 || values[2] > 3 || (values[3] & ~0x7fu) || (values[4] & ~0xffeu) || values[5] > 3 ||
-            values[6] > 1 || values[7] > 2 || values[10] > 3 || values[11] > 64 || !(maskThreshold >= 0 && maskThreshold <= 1) || !(opacityThreshold >= 0 && opacityThreshold <= 1) ||
-            (values[10] != 0 && (values[11] == 0 || (GPUDevice::instance && !GPUUtils::CanSupportTessellation(GPUDevice::instance->GetShaderProfile())))))
-        {
-            error = SE_TEXT("Unsupported or invalid MaterialInfo configuration.");
-            return false;
-        }
-        info.Domain                  = static_cast<MaterialDomain>(values[0]);
-        info.BlendMode               = static_cast<MaterialBlendMode>(values[1]);
-        info.ShadingModel            = static_cast<MaterialShadingModel>(values[2]);
-        info.UsageFlags              = static_cast<MaterialUsage>(values[3]);
-        info.FeaturesFlags           = static_cast<MaterialFeatures>(values[4]);
-        info.DecalBlendingMode       = static_cast<MaterialDecalBlendingMode>(values[5]);
-        info.TransparentLightingMode = static_cast<MaterialTransparentLightingMode>(values[6]);
-        info.CullMode                = static_cast<CullMode>(values[7]);
-        info.MaskThreshold           = maskThreshold;
-        info.OpacityThreshold        = opacityThreshold;
-        info.TessellationMode        = static_cast<TessellationMethod>(values[10]);
-        info.MaxTessellationFactor   = static_cast<int32>(values[11]);
-        return true;
-    }
-
     void Material::SyncShaderParameters(const List<MaterialParameterDeclaration>& declarations)
     {
         MaterialParams previous;
@@ -238,24 +179,9 @@ namespace SE
         Params.Resize(0);
         Params.Resize(declarations.Count(), false);
 
-        String materialInfoPath;
-        for (const MaterialParameterDeclaration& declaration : declarations)
-        {
-            if (declaration.TypeName == SE_TEXT("MaterialInfo") && declaration.ParentPath.IsEmpty())
-            {
-                materialInfoPath = declaration.ShaderName.ToString();
-                break;
-            }
-        }
-
         int32 parameterIndex = 0;
         for (const MaterialParameterDeclaration& declaration : declarations)
         {
-            const String path(declaration.ShaderName.ToString());
-            // CPU configuration never becomes an editable Shader parameter, including its numeric fields.
-            if (path == materialInfoPath || path.StartsWith(materialInfoPath + SE_TEXT(".")))
-                continue;
-
             MaterialParameterType type;
             switch (declaration.Type)
             {
@@ -352,6 +278,61 @@ namespace SE
 
         if (!IsGraphShader())
         {
+            m_Variants.Clear();
+            m_VariantGroups.Clear();
+            if (HasChunk(SHADER_FILE_CHUNK_MATERIAL_VARIANTS))
+            {
+                if (!LoadChunks(GET_CHUNK_FLAG(SHADER_FILE_CHUNK_MATERIAL_VARIANTS)))
+                {
+                    return LoadResult::MissingDataChunk;
+                }
+                const StorageChunk* chunk = GetChunk(SHADER_FILE_CHUNK_MATERIAL_VARIANTS);
+                Json::Document settings;
+                settings.Parse(reinterpret_cast<const char*>(chunk->Get()), chunk->Size());
+                if (settings.HasParseError() || !settings.IsObject())
+                {
+                    return LoadResult::InvalidData;
+                }
+                const auto groups = settings.FindMember("groups");
+                const auto selections = settings.FindMember("selections");
+                if (groups == settings.MemberEnd() || !groups->value.IsObject() || selections == settings.MemberEnd() || !selections->value.IsObject())
+                {
+                    return LoadResult::InvalidData;
+                }
+                for (auto entry = groups->value.MemberBegin(); entry != groups->value.MemberEnd(); ++entry)
+                {
+                    if (!entry->value.IsArray())
+                    {
+                        return LoadResult::InvalidData;
+                    }
+                    ShaderMacroGroup group;
+                    group.Name = entry->name.GetText();
+                    for (auto member = entry->value.Begin(); member != entry->value.End(); ++member)
+                    {
+                        if (!member->IsString())
+                        {
+                            return LoadResult::InvalidData;
+                        }
+                        group.Members.Add(member->GetText());
+                    }
+                    group.DefaultMember = group.Members.HasItems() ? group.Members[0] : String::Empty;
+                    m_VariantGroups.Add(group);
+                }
+                String error;
+                if (!ShaderVariantPlanner::ValidateGroups(m_VariantGroups, error))
+                {
+                    LOG_ERROR("Resource", "{0}: invalid material variant settings. {1}", ToString(), error);
+                    return LoadResult::InvalidData;
+                }
+                for (auto selection = selections->value.MemberBegin(); selection != selections->value.MemberEnd(); ++selection)
+                {
+                    if (!selection->value.IsString())
+                    {
+                        return LoadResult::InvalidData;
+                    }
+                    m_Variants.Add(ShaderVariant(selection->name.GetText(), selection->value.GetText()));
+                }
+            }
             Params.Dispose();
             if (HasChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS))
             {
@@ -584,18 +565,33 @@ namespace SE
         }
 #endif
 
-        if (!IsGraphShader() && shaderCache.reCompilation)
+        if (!IsGraphShader())
         {
-            // Compile declarations generate CPU configuration; cache loads use the saved material header.
-            MaterialInfo info;
-            String       error;
-            if (!BuildMaterialInfo(shaderCache.Parameters, info, error))
+            if (shaderCache.reCompilation)
             {
-                LOG_ERROR("Resource", "{0}: {1}", ToString(), error);
-                return LoadResult::InvalidData;
+                m_ShaderHeader.Material.Info.Domain = shaderCache.MaterialInfo.Domain;
+                m_ShaderHeader.Material.Info.BlendMode = shaderCache.MaterialInfo.BlendMode;
+                m_ShaderHeader.Material.Info.ShadingModel = shaderCache.MaterialInfo.ShadingModel;
+                m_ShaderHeader.Material.Info.CullMode = shaderCache.MaterialInfo.CullMode;
+                m_VariantGroups = MoveTemp(shaderCache.MaterialInfo.MaterialVariantGroups);
+                SyncShaderParameters(shaderCache.Parameters);
             }
-            SyncShaderParameters(shaderCache.Parameters);
-            m_ShaderHeader.Material.Info = info;
+            
+            ShaderVariants currentSelections;
+            for (const ShaderMacroGroup& group : m_VariantGroups)
+            {
+                String member = group.DefaultMember;
+                for (int32 index = 0; index < m_Variants.Count(); index++)
+                {
+                    if (m_Variants[index].name == group.Name)
+                    {
+                        member = m_Variants[index].value;
+                        break;
+                    }
+                }
+                currentSelections.Add(ShaderVariant(group.Name, member));
+            }
+            m_Variants = MoveTemp(currentSelections);
         }
 
         MemoryReadStream shaderCacheStream(shaderCache.Data.Get(), shaderCache.Data.Length());
@@ -610,6 +606,7 @@ namespace SE
             LOG_WARNING("Resource", "Cannot load material.");
             return LoadResult::Failed;
         }
+        materialShader->SetVariants(m_Variants);
 
 #if SE_EDITOR
         bool saved = true;
@@ -639,6 +636,8 @@ namespace SE
         UnregisterForShaderReloads(this);
         Delete(m_MaterialShader);
         m_MaterialShader = nullptr;
+        m_VariantGroups.Clear();
+        m_Variants.Clear();
         Params.Dispose();
     }
 
@@ -652,6 +651,10 @@ namespace SE
         }
 
         result |= GET_CHUNK_FLAG(SHADER_FILE_CHUNK_MATERIAL_PARAMS);
+        if (!IsGraphShader())
+        {
+            result |= GET_CHUNK_FLAG(SHADER_FILE_CHUNK_MATERIAL_VARIANTS);
+        }
         return result;
     }
 
@@ -792,6 +795,38 @@ namespace SE
         MemoryWriteStream parameters(16);
         Params.Save(&parameters);
         SetChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS, ToSpan(parameters.GetHandle(), parameters.GetPosition()));
+
+        if (!IsGraphShader())
+        {
+            Json::StringBuffer selections;
+            CompactJsonWriter selectionsWriter(selections);
+            JsonWriter& writer = selectionsWriter;
+            writer.StartObject();
+            writer.Key(SE_TEXT("groups"));
+            writer.StartObject();
+            for (const ShaderMacroGroup& group : m_VariantGroups)
+            {
+                writer.Key(group.Name);
+                writer.StartArray();
+                for (const String& member : group.Members)
+                {
+                    writer.String(member);
+                }
+                writer.EndArray(group.Members.Count());
+            }
+            writer.EndObject();
+            writer.Key(SE_TEXT("selections"));
+            writer.StartObject();
+            for (int32 index = 0; index < m_Variants.Count(); index++)
+            {
+                const ShaderVariant& selection = m_Variants[index];
+                writer.Key(selection.name);
+                writer.String(selection.value);
+            }
+            writer.EndObject();
+            writer.EndObject();
+            SetChunk(SHADER_FILE_CHUNK_MATERIAL_VARIANTS, ToSpan(reinterpret_cast<const byte*>(selections.GetString()), static_cast<int32>(selections.GetSize())));
+        }
 
         return parent->SaveAsset(data);
     }

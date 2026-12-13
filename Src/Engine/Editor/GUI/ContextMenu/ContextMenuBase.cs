@@ -18,6 +18,7 @@ namespace SE.Editor.GUI
         private ContextMenuDirection m_Direction;
         private ContextMenuBase m_ParentCM;
         private ContextMenuBase m_ChildCM;
+        private ContextMenuBase m_ChildToHide;
         private bool m_IsSubMenu;
         private SE.Window m_Window;
         private Control m_PreviouslyFocused;
@@ -63,6 +64,11 @@ namespace SE.Editor.GUI
         public List<SE.Window> ExternalPopups = new List<SE.Window>();
 
         /// <summary>
+        /// Set to false before showing the popup to manage its visibility explicitly with Hide().
+        /// </summary>
+        public bool UseVisibilityControl = true;
+
+        /// <summary>
         /// Shows the empty menu popup o na screen.
         /// </summary>
         /// <param name="control">The target control.</param>
@@ -100,8 +106,7 @@ namespace SE.Editor.GUI
                 return;
             }
 
-            // Check if show menu inside the other menu - then link as a child to prevent closing the calling menu
-            // window on lost focus
+            // Link nested popups so the root menu can track the whole window hierarchy.
             if (m_ParentCM == null && parentWin.ChildrenCount == 1)
             {
                 if (parentWin.Children[0] is ContextMenuBase parentCM)
@@ -192,8 +197,11 @@ namespace SE.Editor.GUI
             desc.HasSizingFrame = false;
             OnWindowCreating(desc);
             m_Window = SE.Window.Create(desc);
-            m_Window.GetFocus += OnWindowGotFocus;
-            m_Window.LostFocus += OnWindowLostFocus;
+            if (UseVisibilityControl)
+            {
+                m_Window.GetFocus += OnWindowGotFocus;
+                m_Window.LostFocus += OnWindowLostFocus;
+            }
 
             // Attach to the window
             m_ParentCM = parent as ContextMenuBase;
@@ -207,9 +215,27 @@ namespace SE.Editor.GUI
             }
             m_Window.Show();
             PerformLayout();
-            m_PreviouslyFocused = parentWin.GetFocusedControl();
-            Focus();
-            OnShow();
+            if (UseVisibilityControl)
+            {
+                m_PreviouslyFocused = parentWin.GetFocusedControl();
+                Focus();
+                OnShow();
+            }
+        }
+
+        private static void ForceDefocus(ContainerControl container)
+        {
+            foreach (Control child in container.Children)
+            {
+                if (child.ContainsFocus)
+                {
+                    child.Defocus();
+                }
+                if (child is ContainerControl childContainer)
+                {
+                    ForceDefocus(childContainer);
+                }
+            }
         }
 
         /// <summary>
@@ -227,6 +253,9 @@ namespace SE.Editor.GUI
 
             // Close child
             HideChild();
+            m_ChildToHide = null;
+
+            ForceDefocus(this);
 
             // Unlink from window
             Parent = null;
@@ -242,6 +271,7 @@ namespace SE.Editor.GUI
             // Unlink from parent
             if (m_ParentCM != null)
             {
+                m_ParentCM.m_ChildToHide = null;
                 m_ParentCM.m_ChildCM = null;
                 m_ParentCM = null;
             }
@@ -249,12 +279,8 @@ namespace SE.Editor.GUI
             // Return focus
             if (m_PreviouslyFocused != null)
             {
-                if (m_PreviouslyFocused.RootWindow() != null)
-                {
-                    m_PreviouslyFocused.RootWindow().Focus();
-                }
-
-                m_PreviouslyFocused.Focus();
+                m_PreviouslyFocused.RootWindow()?.Focus();
+                m_PreviouslyFocused?.Focus();
                 m_PreviouslyFocused = null;
             }
 
@@ -293,6 +319,77 @@ namespace SE.Editor.GUI
             {
                 m_ChildCM.Hide();
                 m_ChildCM = null;
+            }
+        }
+
+        /// <summary>
+        /// Gets whether this menu, a child menu or an associated popup is in the foreground.
+        /// </summary>
+        protected virtual bool IsForeground
+        {
+            get
+            {
+                foreach (SE.Window externalPopup in ExternalPopups)
+                {
+                    if (externalPopup != null && externalPopup.IsForegroundWindow)
+                    {
+                        return true;
+                    }
+                }
+
+                for (ContextMenuBase menu = this; menu != null; menu = menu.m_ChildCM)
+                {
+                    if (menu.m_Window != null && menu.m_Window.IsForegroundWindow)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        private void OnWindowGotFocus()
+        {
+            if (m_ChildCM != null && m_Window != null && m_Window.IsForegroundWindow)
+            {
+                // Let the child finish processing its focus loss before closing it in Update.
+                m_ChildToHide = m_ChildCM;
+            }
+        }
+
+        private void OnWindowLostFocus()
+        {
+            if (m_ChildCM != null || m_ParentCM == null)
+            {
+                return;
+            }
+
+            Float2 mouse = m_ParentCM.PointFromScreen(Input.MouseScreenPosition);
+            if (m_ParentCM.ContainsPoint(mouse))
+            {
+                m_ParentCM.m_Window.Focus();
+            }
+        }
+
+        /// <inheritdoc />
+        public override void Update(float deltaTime)
+        {
+            base.Update(deltaTime);
+
+            if (m_ParentCM == null && UseVisibilityControl && !IsForeground)
+            {
+                Hide();
+                return;
+            }
+
+            if (m_ChildToHide != null)
+            {
+                ContextMenuBase child = m_ChildToHide;
+                m_ChildToHide = null;
+                if (child == m_ChildCM)
+                {
+                    HideChild();
+                }
             }
         }
 
@@ -390,66 +487,6 @@ namespace SE.Editor.GUI
         protected virtual void OnHide()
         {
             // Nothing to do
-        }
-
-        private void OnWindowGotFocus()
-        {
-        }
-
-        private void OnWindowLostFocus()
-        {
-            // Skip for parent menus (child should handle lost of focus)
-            if (m_ChildCM != null)
-            {
-                return;
-            }
-
-            if (m_ParentCM != null)
-            {
-                if (IsMouseOver)
-                {
-                    return;
-                }
-
-                foreach (SE.Window externalPopup in ExternalPopups)
-                {
-                    if (externalPopup != null && externalPopup.IsFocused)
-                    {
-                        return;
-                    }
-                }
-
-                // Check if mouse is over any of the parents
-                ContextMenuBase focusCM = null;
-                ContextMenuBase cm = m_ParentCM;
-                while (cm != null)
-                {
-                    if (cm.IsMouseOver)
-                    {
-                        focusCM = cm;
-                    }
-                    cm = cm.m_ParentCM;
-                }
-
-                if (focusCM != null)
-                {
-                    // Focus on the clicked parent and hide any open sub-menus
-                    focusCM.HideChild();
-                    if (focusCM.m_Window != null)
-                    {
-                        focusCM.m_Window.Show();
-                    }
-                }
-                else
-                {
-                    // User clicked outside the context menus, hide the whole context menu tree
-                    TopmostCM.Hide();
-                }
-            }
-            else if (!IsMouseOver)
-            {
-                Hide();
-            }
         }
 
         private ContextMenuBase GetTopmostCM()

@@ -4,6 +4,7 @@
 #include <Runtime/Core/Math/Vector3.h>
 #include <Runtime/Core/Scripting/ScriptingObject.h>
 #include <Runtime/Core/Types/Collections/DataContainer.h>
+#include <Runtime/Core/Types/Collections/Dictionary.h>
 #include <Runtime/Core/Types/Object.h>
 #include <Runtime/Core/Types/Strings/String.h>
 #include <Runtime/Core/Types/Strings/StringID.h>
@@ -29,9 +30,10 @@ namespace SE
 
     struct MaterialParamsLink
     {
-        MaterialParams* This;
-        MaterialParamsLink* Up;
-        MaterialParamsLink* Down;
+        MaterialParams*                   This;
+        MaterialParamsLink*               Up;
+        MaterialParamsLink*               Down;
+        const Dictionary<String, String>* VariantOverrides = nullptr;
     };
 
     /// <summary>

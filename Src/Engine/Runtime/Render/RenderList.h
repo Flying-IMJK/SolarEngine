@@ -12,11 +12,13 @@
 
 #include "Assets/Material/IMaterial.h"
 
+#include <Runtime/Core/Types/Collections/Dictionary.h>
 #include <Runtime/Render/Assets/Texture/CubeTexture.h>
 #include <Runtime/Resource/AssetRef.h>
 
 namespace SE
 {
+    class PostFxVolume;
     class SceneRendering;
     struct RenderContextBatch;
     struct BoundingSphere;
@@ -324,6 +326,11 @@ namespace SE
         /// </summary>
         List<SceneRendering*> Scenes;
 
+#if SE_EDITOR
+        // Selection belongs to this view only. -1 selects the actor itself.
+        Dictionary<UID, int32> GizmoSelection;
+#endif
+
         /// <summary>
         /// Draw calls list (for all draw passes).
         /// </summary>
@@ -414,22 +421,8 @@ namespace SE
         SE_FIELD(API())
         PostProcessSettings PostSettings;
 
-        // struct SE_API_RUNTIME BlendableSettings
-        // {
-        //     IPostFxSettingsProvider* Provider;
-        //     float Weight;
-        //     int32 Priority;
-        //     float VolumeSizeSqr;
-        //
-        //     bool operator<(const BlendableSettings& other) const;
-        // };
-
-        /// <summary>
-        /// The blendable postFx volumes collected during frame draw calls gather pass.
-        /// </summary>
-        // List<BlendableSettings> Blendable;
-
-        // void AddSettingsBlend(IPostFxSettingsProvider* provider, float weight, int32 priority, float volumeSizeSqr);
+        // Borrows the volume until BlendSettings consumes this view's candidates before PreRender.
+        void AddSettingsBlend(const PostFxVolume* pVolume, float weight, float sizeSquared);
 
         /// <summary>
         /// Camera frustum corners in World Space
@@ -600,6 +593,15 @@ namespace SE
 
 
     private:
+        struct VolumeBlend
+        {
+            const PostFxVolume* Volume;
+            float Weight;
+            int32 Priority;
+            float SizeSquared;
+        };
+
+        List<VolumeBlend> m_VolumeBlends;
         DynamicVertexBuffer m_InstanceBuffer;
 
         struct DrawSubmitContext

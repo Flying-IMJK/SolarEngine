@@ -116,6 +116,11 @@ namespace SE.Editor.SceneGraph
             return null;
         }
 
+        public override float RayCastSelf(EditorGizmoViewport viewport, Ray ray)
+        {
+            return m_Actor != null ? GizmoRenderer.RayCast(m_Actor, ray) : -1.0f;
+        }
+
         public override SE.Object GetEditableObject()
         {
             return m_Actor;

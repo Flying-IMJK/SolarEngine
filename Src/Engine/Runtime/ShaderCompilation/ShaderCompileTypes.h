@@ -7,6 +7,8 @@
 #include <Runtime/Core/Types/Strings/StringID.h>
 #include <Runtime/API.h>
 #include <Runtime/Graphics/Base/GPUEnums.h>
+#include <Runtime/Render/Assets/Material/MaterialInfo.h>
+#include <Runtime/ShaderCompilation/Slang/ShaderVariantPlanner.h>
 
 namespace SE
 {
@@ -115,6 +117,17 @@ namespace SE
         List<ShaderVariants> VariantSelections;
 	};
 
+    
+    struct SE_API_RUNTIME ShaderCompileMaterial
+    {
+        MaterialDomain Domain;
+        MaterialBlendMode BlendMode;
+        MaterialShadingModel ShadingModel;
+        CullMode CullMode;
+        
+        List<ShaderMacroGroup> MaterialVariantGroups;
+    };
+    
     struct SE_API_RUNTIME ShaderCompileResult
     {
         bool            Success = false;
@@ -122,5 +135,7 @@ namespace SE
         List<String>    SourceDependencies = {};
         List<byte>                         ShaderData         = {};
         List<MaterialParameterDeclaration> Parameters = {};
+        
+        ShaderCompileMaterial MaterialInfo;
     };
 }

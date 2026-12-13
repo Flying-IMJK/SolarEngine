@@ -92,9 +92,7 @@ namespace SE
 
     public:
 #if SE_EDITOR
-        /*void OnDebugDraw() override;
-        void OnDebugDrawSelected() override;
-        void DrawLightsDebug(RenderView& view) override;*/
+        void OnDebugDrawSelected(ActorDebugDraw& draw) const override;
 #endif
         void OnLayerChanged() override;
         void Serialize(SerializeContext& context) override;

@@ -10,11 +10,12 @@
 #include "Runtime/Core/Platform/Window.h"
 #include "Runtime/Core/Profiler/Profiler.h"
 
-#include "Runtime/Engine.h"
-#include "Runtime/Graphics/GPUDevice.h"
-#include "Runtime/Graphics/GPUSwapChain.h"
-#include "Runtime/Level/Level.h"
-#include "Runtime/Render/RenderBuffers.h"
+#include <Runtime/Engine.h>
+#include <Runtime/Graphics/GPUDevice.h>
+#include <Runtime/Graphics/GPUSwapChain.h>
+#include <Runtime/Level/Actors/PostFxVolume.h>
+#include <Runtime/Level/Level.h>
+#include <Runtime/Render/RenderBuffers.h>
 
 
 namespace SE
@@ -217,19 +218,27 @@ namespace SE
     void SceneRenderTask::CollectPostFxVolumes(RenderContext& renderContext)
     {
         // Cache WorldPosition used for PostFx volumes blending (RenderView caches it later on)
-        /*renderContext.View.WorldPosition = renderContext.View.Origin + renderContext.View.Position;
+        renderContext.view.WorldPosition = renderContext.view.Origin + renderContext.view.Position;
 
         if (EnumHasAllFlags(ActorsSource, ActorsSources::Scenes))
         {
-            Level::CollectPostFxVolumes(renderContext);
+            Threading::ScopeLock lock(Level::GetScenesLock());
+            for (Scene* scene : Level::Scenes)
+            {
+                if (scene && scene->IsActiveInHierarchy())
+                {
+                    scene->Rendering.CollectPostFxVolumes(renderContext);
+                }
+            }
         }
         if (EnumHasAllFlags(ActorsSource, ActorsSources::CustomActors))
         {
-            for (Actor* a : CustomActors)
+            for (Actor* actor : CustomActors)
             {
-                auto* postFxVolume = dynamic_cast<PostFxVolume*>(a);
-                if (postFxVolume && a->GetIsActive())
-                    postFxVolume->Collect(renderContext);
+                if (auto* volume = TypeTryCast<PostFxVolume>(actor))
+                {
+                    volume->Collect(renderContext);
+                }
             }
         }
         if (EnumHasAllFlags(ActorsSource, ActorsSources::CustomScenes))
@@ -237,9 +246,11 @@ namespace SE
             for (Scene* scene : CustomScenes)
             {
                 if (scene && scene->IsActiveInHierarchy())
+                {
                     scene->Rendering.CollectPostFxVolumes(renderContext);
+                }
             }
-        }*/
+        }
     }
 
     void AddActorToSceneRendering(SceneRendering* s, RenderActor* a)

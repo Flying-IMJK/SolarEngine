@@ -248,6 +248,19 @@ namespace SE.Editor.GUI
             return true;
         }
 
+        protected override void ApplyPostSettings(ref PostProcessSettings settings)
+        {
+            base.ApplyPostSettings(ref settings);
+
+            // Asset windows and thumbnails share this preview and inherit the scene defaults each frame.
+            settings.Bloom.Intensity = 0.0f;
+            settings.LensFlare.Intensity = 0.0f;
+            settings.LensFlare.DirtIntensity = 0.0f;
+            settings.Vignette.Intensity = 0.0f;
+            settings.ChromaticAberration.Intensity = 0.0f;
+            settings.LocalExposure.Enabled = false;
+        }
+
         private void OnPreviewRenderBegin(RenderTask task, GPUContext context)
         {
             // Tilt the light 45 degrees down from the camera's local view direction.

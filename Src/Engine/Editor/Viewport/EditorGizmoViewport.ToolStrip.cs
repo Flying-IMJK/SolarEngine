@@ -8,13 +8,11 @@ namespace SE.Editor
 {
     public partial class EditorGizmoViewport
     {
-        private ViewportWidgetButton m_FocusSelectionButton;
         private ViewportWidgetButton m_MoveButton;
         private ViewportWidgetButton m_RotateButton;
         private ViewportWidgetButton m_ScaleButton;
         private ViewportWidgetButton m_SpaceButton;
         private ViewportWidgetButton m_PivotButton;
-        private ViewportWidgetButton m_TranslationSnapButton;
         private ViewportWidgetButton m_RotationSnapButton;
         private ViewportWidgetButton m_ScaleSnapButton;
         private ViewportWidgetButton m_TranslationStepButton;
@@ -24,14 +22,59 @@ namespace SE.Editor
         private void BuildToolStrip(ToolStrip toolStrip)
         {
             ArgumentNullException.ThrowIfNull(toolStrip);
-            // Append gizmo controls after the common viewport controls.
-            m_ToolStripItems.Add(toolStrip.AddSeparator());
-
-            m_FocusSelectionButton = new ViewportWidgetButton(string.Empty, EditorIcons.CenterView64)
+            // The scene view groups projection with its other view settings. Previews keep the standalone button.
+            _orthographicModeButton.Visible = false;
+            ContextMenu viewMenu = new ContextMenu { MinimumWidth = 200 };
+            ContextMenuButton projection = viewMenu.AddButton("Perspective", button =>
             {
-                Parent = toolStrip, Tag = this, TooltipText = "Focus selected objects",
+                OnOrthographicModeToggled(button);
+                Focus();
+            });
+            ContextMenuButton focusSelection = viewMenu.AddButton("Focus Selection", () =>
+            {
+                FocusSelection();
+                Focus();
+            });
+            focusSelection.Icon = EditorIcons.CenterView64;
+            viewMenu.AddSeparator();
+
+            ContextMenuButton actorGizmos = viewMenu.AddButton("Gizmos", button =>
+            {
+                RenderView view = m_Task.View;
+                view.DrawGizmos = button.Checked;
+                m_Task.View = view;
+                Focus();
+            }).SetAutoCheck(true);
+            actorGizmos.Icon = EditorIcons.Gizmos32;
+            actorGizmos.CheckOnRight = true;
+
+            ContextMenuButton translationSnap = viewMenu.AddButton("Translation Snapping", button =>
+            {
+                TransformGizmo.TranslationSnapEnable = button.Checked;
+                Focus();
+            }).SetAutoCheck(true);
+            translationSnap.Icon = EditorIcons.Grid32;
+            translationSnap.CheckOnRight = true;
+            translationSnap.TooltipText = "Ctrl temporarily enables snapping.";
+
+            viewMenu.VisibleChanged += control =>
+            {
+                if (!viewMenu.Visible)
+                {
+                    return;
+                }
+                projection.Text = UseOrthographicProjection ? "Orthographic" : "Perspective";
+                projection.Icon = UseOrthographicProjection ? EditorIcons.Orthographic32 : EditorIcons.Perspective32;
+                projection.TooltipText = UseOrthographicProjection ? "Switch to perspective" : "Switch to orthographic";
+                focusSelection.Enabled = TransformGizmo.SelectedParents.Count > 0 && !TransformGizmo.IsTransforming;
+                actorGizmos.Checked = m_Task.View.DrawGizmos;
+                translationSnap.Checked = TransformGizmo.TranslationSnapEnable;
             };
-            m_FocusSelectionButton.Clicked += button => { FocusSelection(); Focus(); };
+            m_ToolStripMenus.Add(viewMenu);
+            m_ToolStripItems.Add(new ViewportWidgetButton(string.Empty, EditorIcons.ViewSetting32, viewMenu)
+            {
+                Parent = toolStrip, Tag = this, TooltipText = "View Setting",
+            });
             m_ToolStripItems.Add(toolStrip.AddSeparator());
 
             m_MoveButton = new ViewportWidgetButton(string.Empty, EditorIcons.Translate32)
@@ -90,15 +133,6 @@ namespace SE.Editor
             };
             m_ToolStripItems.Add(toolStrip.AddSeparator());
 
-            m_TranslationSnapButton = new ViewportWidgetButton(string.Empty, EditorIcons.Grid32, autoCheck: true)
-            {
-                Parent = toolStrip, Tag = this, TooltipText = "Toggle translation snapping. Ctrl temporarily enables snapping.",
-            };
-            m_TranslationSnapButton.Toggled += button =>
-            {
-                TransformGizmo.TranslationSnapEnable = button.Checked;
-                Focus();
-            };
             ContextMenu translationMenu = new ContextMenu();
             foreach (float step in new float[] { 1, 5, 10, 25, 50, 100 })
             {
@@ -187,16 +221,14 @@ namespace SE.Editor
             };
             m_ToolStripItems.AddRange(new Control[]
             {
-                m_FocusSelectionButton, m_MoveButton, m_RotateButton, m_ScaleButton, m_SpaceButton, m_PivotButton,
-                m_TranslationSnapButton, m_TranslationStepButton, m_RotationSnapButton,
-                m_RotationStepButton, m_ScaleSnapButton, m_ScaleStepButton
+                m_MoveButton, m_RotateButton, m_ScaleButton, m_SpaceButton, m_PivotButton,
+                m_TranslationStepButton, m_RotationSnapButton, m_RotationStepButton, m_ScaleSnapButton, m_ScaleStepButton
             });
             UpdateToolStrip();
         }
 
         private void UpdateToolStrip()
         {
-            m_FocusSelectionButton.Enabled = TransformGizmo.SelectedParents.Count > 0 && !TransformGizmo.IsTransforming;
             m_MoveButton.Checked = TransformGizmo.ActiveMode == TransformGizmoBase.Mode.Translate;
             m_RotateButton.Checked = TransformGizmo.ActiveMode == TransformGizmoBase.Mode.Rotate;
             m_ScaleButton.Checked = TransformGizmo.ActiveMode == TransformGizmoBase.Mode.Scale;
@@ -218,7 +250,6 @@ namespace SE.Editor
                     m_PivotButton.TooltipText = "Pivot: world origin (P)";
                     break;
             }
-            m_TranslationSnapButton.Checked = TransformGizmo.TranslationSnapEnable;
             m_RotationSnapButton.Checked = TransformGizmo.RotationSnapEnabled;
             m_ScaleSnapButton.Checked = TransformGizmo.ScaleSnapEnabled;
             string translation = TransformGizmo.TranslationSnapValue.ToString("0.##", CultureInfo.InvariantCulture);

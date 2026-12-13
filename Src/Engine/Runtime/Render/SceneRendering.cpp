@@ -1,11 +1,12 @@
 
 #include "SceneRendering.h"
 
-#include "RenderList.h"
-#include "Runtime/Core/Profiler/ProfilerCPU.h"
-#include "Runtime/Core/Thread/JobSystem.h"
-#include "Runtime/Core/Thread/Threading.h"
-#include "Runtime/Level/Actor.h"
+#include <Runtime/Render/RenderList.h>
+#include <Runtime/Core/Profiler/ProfilerCPU.h>
+#include <Runtime/Core/Thread/JobSystem.h>
+#include <Runtime/Core/Thread/Threading.h>
+#include <Runtime/Level/Actor.h>
+#include <Runtime/Level/Actors/PostFxVolume.h>
 
 namespace SE
 {
@@ -111,6 +112,7 @@ namespace SE
 			listener->_scenes.Remove(this);
 		}
 		m_Listeners.Clear();
+        m_PostFxVolumes.Clear();
 		for (auto& e : Actors)
 		{
 			e.Clear();
@@ -120,6 +122,27 @@ namespace SE
             e.Clear();
         }
 	}
+
+    void SceneRendering::AddPostFxVolume(PostFxVolume* pVolume)
+    {
+        Threading::ScopeLock lock(Locker);
+        m_PostFxVolumes.AddUnique(pVolume);
+    }
+
+    void SceneRendering::RemovePostFxVolume(PostFxVolume* pVolume)
+    {
+        Threading::ScopeLock lock(Locker);
+        m_PostFxVolumes.RemoveKeepOrder(pVolume);
+    }
+
+    void SceneRendering::CollectPostFxVolumes(RenderContext& renderContext)
+    {
+        Threading::ScopeLock lock(Locker);
+        for (const auto* volume : m_PostFxVolumes)
+        {
+            volume->Collect(renderContext);
+        }
+    }
 
 	void SceneRendering::AddRender(RenderActor* render, int32& key)
 	{

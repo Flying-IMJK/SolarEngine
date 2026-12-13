@@ -1,9 +1,9 @@
 #pragma once
 
 
+#include "Runtime/Core/Math/Vector3.h"
 #include "Runtime/Core/Math/Vector4.h"
 #include "Runtime/Core/Serialization/ISerializable.h"
-#include "Runtime/Core/TypeSystem/IType.h"
 
 #include "Runtime/API.h"
 #include "Runtime/Render/Assets/Texture/Texture.h"
@@ -280,6 +280,153 @@ namespace SE
         float SpeedDown = 1.0f;
     };
 
+    SE_STRUCT(API())
+    struct SE_API_RUNTIME BloomSettings
+    {
+        SCRIPTING_TYPE_MIN(BloomSettings);
+
+        SE_FIELD(API())
+        float Intensity = 0.675f;
+
+        /// Globally exposed linear luminance.
+        SE_FIELD(API())
+        float Threshold = 1.0f;
+
+        /// Half-width of the soft threshold in the same luminance units.
+        SE_FIELD(API())
+        float SoftKnee = 0.5f;
+
+        SE_FIELD(API())
+        float Scatter = 0.7f;
+
+        SE_FIELD(API())
+        Float3 Tint = Float3::One;
+    };
+
+    SE_STRUCT(API())
+    struct SE_API_RUNTIME VignetteSettings
+    {
+        SCRIPTING_TYPE_MIN(VignetteSettings);
+
+        SE_FIELD(API())
+        float Intensity = 0.0f;
+
+        SE_FIELD(API())
+        Float3 Tint = Float3::Zero;
+
+        SE_FIELD(API())
+        float Smoothness = 0.5f;
+
+        SE_FIELD(API())
+        float Roundness = 1.0f;
+    };
+
+    SE_STRUCT(API())
+    struct SE_API_RUNTIME ChromaticAberrationSettings
+    {
+        SCRIPTING_TYPE_MIN(ChromaticAberrationSettings);
+
+        SE_FIELD(API())
+        float Intensity = 0.0f;
+
+        /// Normalized radius from the image center to a corner.
+        SE_FIELD(API())
+        float StartRadius = 0.25f;
+    };
+
+    /// RGB colors each reflection. W positions it along the source-to-center axis, mirrored below 0.5.
+    SE_STRUCT(API())
+    struct SE_API_RUNTIME LensFlareTints
+    {
+        SCRIPTING_TYPE_MIN(LensFlareTints);
+
+        SE_FIELD(API())
+        Float4 Tint0 = Float4(1.0f, 0.8f, 0.4f, 0.60f);
+
+        SE_FIELD(API())
+        Float4 Tint1 = Float4(1.0f, 1.0f, 0.6f, 0.53f);
+
+        SE_FIELD(API())
+        Float4 Tint2 = Float4(0.8f, 0.8f, 1.0f, 0.46f);
+
+        SE_FIELD(API())
+        Float4 Tint3 = Float4(0.5f, 1.0f, 0.4f, 0.39f);
+
+        SE_FIELD(API())
+        Float4 Tint4 = Float4(0.5f, 0.8f, 1.0f, 0.31f);
+
+        SE_FIELD(API())
+        Float4 Tint5 = Float4(0.9f, 1.0f, 0.8f, 0.27f);
+
+        SE_FIELD(API())
+        Float4 Tint6 = Float4(1.0f, 0.8f, 0.4f, 0.22f);
+
+        SE_FIELD(API())
+        Float4 Tint7 = Float4(0.9f, 0.7f, 0.7f, 0.15f);
+
+        static LensFlareTints Lerp(const LensFlareTints& start, const LensFlareTints& end, float weight);
+    };
+
+    SE_STRUCT(API())
+    struct SE_API_RUNTIME LensFlareSettings
+    {
+        SCRIPTING_TYPE_MIN(LensFlareSettings);
+
+        /// Multiplied by Bloom.Intensity during HDR composition.
+        SE_FIELD(API())
+        float Intensity = 1.0f;
+
+        /// Minimum RGB sum at the downsampled highlight, after edge attenuation.
+        SE_FIELD(API())
+        float Threshold = 8.0f;
+
+        SE_FIELD(API())
+        Float3 Tint = Float3::One;
+
+        /// Aperture diameter as a percentage of the view width.
+        SE_FIELD(API(Attributes = "Limit(0, 32, 0.1f)"))
+        float BokehSize = 3.0f;
+
+        /// Optional linear aperture texture. An unassigned shape uses a soft circular aperture.
+        SE_FIELD(API())
+        SoftAssetRef<Texture> BokehShape;
+
+        SE_FIELD(API())
+        LensFlareTints Tints;
+
+        SE_FIELD(API())
+        float DirtIntensity = 0.0f;
+
+        /// Optional linear 2D mask, shared by Bloom and Lens Flare.
+        SE_FIELD(API())
+        SoftAssetRef<Texture> DirtTexture;
+    };
+
+    SE_STRUCT(API())
+    struct SE_API_RUNTIME LocalExposureSettings
+    {
+        SCRIPTING_TYPE_MIN(LocalExposureSettings);
+
+        SE_FIELD(API())
+        bool Enabled = false;
+
+        SE_FIELD(API())
+        float HighlightContrast = 1.0f;
+
+        SE_FIELD(API())
+        float ShadowContrast = 1.0f;
+
+        SE_FIELD(API())
+        float DetailStrength = 1.0f;
+
+        /// Spatial grid cell width as a fraction of the shorter image dimension.
+        SE_FIELD(API())
+        float SpatialRange = 0.025f;
+
+        SE_FIELD(API())
+        float MaxCorrectionEV = 3.0f;
+    };
+
     // <summary>
     /// Contains settings for rendering advanced visual effects and post effects.
     /// </summary>
@@ -302,8 +449,8 @@ namespace SE
         /// <summary>
         /// The bloom effect settings.
         /// </summary>
-        // SE_PROPERTY(API(Attributes="EditorDisplay(\"Bloom\"), EditorOrder(200)"))
-        // BloomSettings Bloom;
+        SE_FIELD(API())
+        BloomSettings Bloom;
 
         /// <summary>
         /// The tone mapping effect settings.
@@ -317,21 +464,21 @@ namespace SE
         SE_FIELD(API(Attributes="EditorDisplay(\"Color Grading\"), EditorOrder(400)"))
         ColorGradingSettings ColorGrading;
 
-        /// Automatic exposure applied after scene HDR compositing.
+        /// Global exposure derived from the original scene HDR input.
         SE_FIELD(API(Attributes="EditorDisplay(\"Auto Exposure\"), EditorOrder(500)"))
         AutoExposureSettings AutoExposure;
 
-        /// <summary>
-        /// The camera artifacts effect settings.
-        /// </summary>
-        // SE_PROPERTY(API(Attributes="EditorDisplay(\"Camera Artifacts\"), EditorOrder(600)"))
-        // CameraArtifactsSettings CameraArtifacts;
+        SE_FIELD(API(Attributes="EditorDisplay(\"Vignette\"), EditorOrder(600)"))
+        VignetteSettings Vignette;
 
-        /// <summary>
-        /// The lens flares effect settings.
-        /// </summary>
-        // SE_PROPERTY(API(Attributes="EditorDisplay(\"Lens Flares\"), EditorOrder(700)"))
-        // LensFlaresSettings LensFlares;
+        SE_FIELD(API(Attributes="EditorDisplay(\"Chromatic Aberration\"), EditorOrder(700)"))
+        ChromaticAberrationSettings ChromaticAberration;
+
+        SE_FIELD(API(Attributes="EditorDisplay(\"Lens Flare\"), EditorOrder(800)"))
+        LensFlareSettings LensFlare;
+
+        SE_FIELD(API(Attributes="EditorDisplay(\"Local Exposure\"), EditorOrder(900)"))
+        LocalExposureSettings LocalExposure;
 
         /// <summary>
         /// The depth of field effect settings.

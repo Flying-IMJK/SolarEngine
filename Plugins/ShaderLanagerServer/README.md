@@ -49,15 +49,26 @@ Header additions, removals, renames, and saves detected by Rider reload the serv
 ## Build and development
 
 Requires **JDK 25**, **Rider 2026.3**, and internet access for the first build. Gradle Wrapper is included.
-To use a local Rider installation, create `local.properties`:
+Double-click [Build.bat](Build.bat). It uses Windows PowerShell to find Rider through the current user's and
+the public Start menu shortcuts. It checks `product-info.json` for a Rider build in the **263** series and
+the bundled `jbr/release` for JDK 25, including both `java.exe` and `javac.exe`; the installation folder name
+does not determine the version. Shortcuts pointing to the same installation are deduplicated.
+
+To select an installation explicitly, create `local.properties` (this takes priority over shortcut discovery):
 
 ```properties
 riderPath=F:/SoftWare/JetBrains Rider 2026.3
 ```
 
-Double-click [Build.bat](Build.bat). It uses `JAVA_HOME`, or the configured Rider's `jbr` directory when `JAVA_HOME` is unset.
-The JDK must contain both `java.exe` and `javac.exe`. Without a configured `riderPath`, Gradle downloads Rider 2026.3.
+If no compatible installation is found, or several are found, the script stops and asks for `riderPath`.
+Portable installations without Start menu shortcuts also require this setting. The script does not write
+`local.properties` automatically.
+
+The selected installation is passed to Gradle as `riderPath`. The script uses `JAVA_HOME` when set, or the
+selected Rider's `jbr` directory otherwise. An explicit `JAVA_HOME` must also contain JDK 25 with both
+`java.exe` and `javac.exe`; an invalid value stops the build and is not replaced automatically.
 
 - Build from the command line: `.\gradlew.bat buildPlugin --no-daemon` (set `JAVA_HOME` first).
+  Calling Gradle directly does not perform shortcut discovery; without `riderPath`, it downloads Rider 2026.3.
 - Plugin ZIP output: `build/distributions/`.
 - Launch an isolated development Rider: `.\gradlew.bat runIde`.

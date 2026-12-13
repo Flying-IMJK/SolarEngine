@@ -28,6 +28,7 @@ namespace SE.Editor.SceneGraph
         public ScenesGraphFactory()
         {
             RegisterActorNode<SE.Scene, SceneGraphNode>(actor => new SceneGraphNode(this, (SE.Scene)actor));
+            RegisterActorNode<SE.PostFxVolume, PostFxVolumeGraphNode>(actor => new PostFxVolumeGraphNode(this, (SE.PostFxVolume)actor));
             RegisterActorNode<SE.Camera, CameraGraphNode>(actor => new CameraGraphNode(this, actor));
             RegisterActorNode<SE.StaticModel, StaticModelGraphNode>(actor => new StaticModelGraphNode(this, actor));
             RegisterActorNode<SE.Sky, SkyGraphNode>(actor => new SkyGraphNode(this, actor));

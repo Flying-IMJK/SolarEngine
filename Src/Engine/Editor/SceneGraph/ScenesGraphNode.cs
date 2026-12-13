@@ -88,6 +88,9 @@ namespace SE.Editor.SceneGraph
 
         public abstract SE.Object GetEditableObject();
 
+        /// <summary>Returns the pick distance from the ray origin, or -1 for a miss.</summary>
+        public virtual float RayCastSelf(EditorGizmoViewport viewport, Ray ray) => -1.0f;
+
         /// <summary>
         /// Adds node-specific commands to the hierarchy menu for a single selected node.
         /// </summary>

@@ -10,7 +10,11 @@ namespace SE.Editor.Gizmo
                 return;
             }
             Transform drawingTransform = m_GizmoWorld;
-            if (IsTransforming && ActiveMode == Mode.Translate)
+            if (TranslationAxis != Axis.None)
+            {
+                drawingTransform.Translation = GetSelectedTransform(0).Translation;
+            }
+            else if (IsTransforming && ActiveMode == Mode.Translate)
             {
                 drawingTransform.Translation += m_LastTranslation;
             }
@@ -19,6 +23,15 @@ namespace SE.Editor.Gizmo
             Color y = new Color(0.30f, 0.85f, 0.22f);
             Color z = new Color(0.20f, 0.45f, 1.0f);
             Color focus = new Color(1.0f, 0.85f, 0.15f);
+
+            if (TranslationAxis != Axis.None)
+            {
+                Matrix axis = TranslationAxis == Axis.X ? world : TranslationAxis == Axis.Y
+                    ? Matrix.RotationZ(Mathf.PiOverTwo) * world : Matrix.RotationY(-Mathf.PiOverTwo) * world;
+                Color color = TranslationAxis == Axis.X ? x : TranslationAxis == Axis.Y ? y : z;
+                Owner.Renderer.Draw(Owner.RenderTask, context, 0, axis, ActiveAxis == TranslationAxis ? focus : color);
+                return;
+            }
 
             if (ActiveMode != Mode.Rotate)
             {

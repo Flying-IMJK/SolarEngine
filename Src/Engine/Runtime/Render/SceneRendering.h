@@ -6,6 +6,7 @@
 
 namespace SE
 {
+    class PostFxVolume;
     class RenderActor;
 
     class SE_API_RUNTIME IRender
@@ -77,7 +78,6 @@ namespace SE
 
 		List<RenderDraw> Actors[MAX];
 		List<int32> FreeActors[MAX];
-		// List<IPostFxSettingsProvider*> PostFxProviders;
 		CriticalSection Locker;
 	public:
 		/// <summary>
@@ -92,6 +92,10 @@ namespace SE
 		/// </summary>
 		void Clear();
 
+        void AddPostFxVolume(PostFxVolume* pVolume);
+        void RemovePostFxVolume(PostFxVolume* pVolume);
+        void CollectPostFxVolumes(RenderContext& renderContext);
+
 		void AddRender(RenderActor* render, int32& key);
         void UpdateRender(RenderActor* render, int32& key);
         void RemoveRender(RenderActor* render, int32& key);
@@ -101,6 +105,7 @@ namespace SE
 		// Listener - some rendering systems cache state of the scene (eg. in RenderBuffers::CustomBuffer), this extensions allows those systems to invalidate cache and handle scene changes
 		friend class ISceneRenderingListener;
 		List<ISceneRenderingListener*, InlinedAllocation<8>> m_Listeners;
+        List<PostFxVolume*> m_PostFxVolumes;
 
 		List<BoundingFrustum> m_DrawFrustumsData;
 		RenderDraw* m_DrawListData = nullptr;

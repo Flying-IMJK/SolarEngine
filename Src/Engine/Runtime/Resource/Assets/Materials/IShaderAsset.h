@@ -32,6 +32,7 @@ namespace SE
             BytesContainer                     Data;
             List<String>                       Includes;
             List<MaterialParameterDeclaration> Parameters;
+            ShaderCompileMaterial              MaterialInfo;
             bool                               reCompilation = false;
         };
 

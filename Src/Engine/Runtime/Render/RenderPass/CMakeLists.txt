@@ -12,6 +12,8 @@ RUNTIME_ADD(
     ColorGradingPass.cpp
     AutoExposurePass.h
     AutoExposurePass.cpp
+    LocalExposurePass.h
+    LocalExposurePass.cpp
     PostProcessingPass.h
     PostProcessingPass.cpp
 

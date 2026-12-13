@@ -227,7 +227,7 @@ namespace SE
             result.Size = Float2(1280, 720);
         }
 
-        return _viewport;
+        return result;
 
         /*Viewport result = Viewport(Float2::Zero);
 
@@ -279,7 +279,8 @@ namespace SE
         }
         else
         {
-            Matrix::Ortho(viewport.Width * _orthoScale, viewport.Height * _orthoScale, _near, _far, projection);
+            const float width = _customAspectRatio > 0.0f ? viewport.Height * _customAspectRatio : viewport.Width;
+            Matrix::Ortho(width * _orthoScale, viewport.Height * _orthoScale, _near, _far, projection);
         }
 
         // Create view matrix
@@ -366,16 +367,26 @@ namespace SE
         }#1#
     }*/
 
-/*#include "Engine/Debug/DebugDraw.h"
-
-    void Camera::OnDebugDrawSelected()
+    void Camera::OnDebugDrawSelected(ActorDebugDraw& draw) const
     {
-        DEBUG_DRAW_WIRE_FRUSTUM(_frustum, Color::White, 0, true);
-
-        // Base
-        Actor::OnDebugDrawSelected();
-    }*/
-
+        Matrix view, projection;
+        GetMatrices(view, projection);
+        // Use the actual projection scales and explicit clip distances to avoid far-plane inversion error.
+        Float3 corners[8];
+        for (int32 i = 0; i < 2; i++)
+        {
+            const float depth = i == 0 ? _near : _far;
+            const float scale = _usePerspective ? depth : 1.0f;
+            const Float3 center = GetPosition() + GetForward() * depth;
+            const Float3 right = GetTransform().GetRight() * (scale / projection.M11);
+            const Float3 up = GetTransform().GetUp() * (scale / projection.M22);
+            corners[i * 4] = center + right + up;
+            corners[i * 4 + 1] = center - right + up;
+            corners[i * 4 + 2] = center - right - up;
+            corners[i * 4 + 3] = center + right - up;
+        }
+        draw.WireBox(corners, Float4(0.86f, 0.92f, 1.0f, 1.0f), 1.5f);
+    }
 #endif
 
     void Camera::UpdateCache()

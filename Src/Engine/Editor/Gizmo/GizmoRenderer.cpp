@@ -5,6 +5,7 @@
 #include <Runtime/Graphics/GPUDevice.h>
 #include <Runtime/Graphics/Textures/GPUTexture.h>
 #include <Runtime/Level/Actor.h>
+#include <Runtime/Render/RenderList.h>
 #include <Runtime/Render/RenderTask.h>
 
 namespace SE::Editor
@@ -49,6 +50,12 @@ namespace SE::Editor
 #if COMPILE_WITH_DEV_ENV
     void GizmoRenderer::OnShaderReloading(Asset* pAsset) { ReleaseResources(); }
 #endif
+
+    void GizmoRenderer::SelectActor(RenderList* pList, Actor* pActor, int32 face)
+    {
+        if (pList && pActor)
+            pList->GizmoSelection[pActor->GetID()] = face;
+    }
 
     float GizmoRenderer::RayCast(Actor* pActor, const Ray& ray)
     {

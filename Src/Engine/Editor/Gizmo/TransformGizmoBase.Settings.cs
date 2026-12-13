@@ -22,9 +22,12 @@ namespace SE.Editor.Gizmo
 
         public Axis ActiveAxis { get; protected set; }
 
+        // A constrained control temporarily uses local translation without changing the user's tool.
+        protected virtual Axis TranslationAxis => Axis.None;
+
         public Mode ActiveMode
         {
-            get => m_ActiveMode;
+            get => TranslationAxis == Axis.None ? m_ActiveMode : Mode.Translate;
             set
             {
                 if (m_ActiveMode != value)
@@ -39,7 +42,7 @@ namespace SE.Editor.Gizmo
 
         public TransformSpace ActiveTransformSpace
         {
-            get => m_ActiveTransformSpace;
+            get => TranslationAxis == Axis.None ? m_ActiveTransformSpace : TransformSpace.Local;
             set
             {
                 if (m_ActiveTransformSpace != value)
@@ -54,7 +57,7 @@ namespace SE.Editor.Gizmo
 
         public PivotType ActivePivot
         {
-            get => m_ActivePivot;
+            get => TranslationAxis == Axis.None ? m_ActivePivot : PivotType.ObjectCenter;
             set
             {
                 if (m_ActivePivot != value)

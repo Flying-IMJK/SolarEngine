@@ -61,6 +61,10 @@ namespace SE.Editor
             Gizmos.SetActiveMode<TransformGizmoMode>();
 
             m_Scene.SelectionChanged += OnSelectionChanged;
+            RenderView view = m_Task.View;
+            view.DrawGizmos = true;
+            m_Task.View = view;
+            m_Task.PreRender += OnCollectActorGizmos;
             m_Task.End += OnDrawGizmos;
             OnSelectionChanged();
 
@@ -98,6 +102,14 @@ namespace SE.Editor
                 ScenesGraphNode node = nodes[i];
                 if (node.IsDisposed)
                 {
+                    continue;
+                }
+                if (node is PostFxVolumeGraphNode.FaceNode face)
+                {
+                    if (m_Scene.Selection.Contains(face))
+                    {
+                        bounds = BoundingBox.Merge(bounds, face.Owner.Volume.Box);
+                    }
                     continue;
                 }
                 if (node is ActorGraphNode actorNode && actorNode.Actor != null)
@@ -172,7 +184,8 @@ namespace SE.Editor
             base.OnLeftMouseButtonDown();
             m_ClickPosition = m_ViewMousePos;
             m_CanPick = !m_WaitForGizmoMouseRelease && !m_Input.GetIsControllingMouse() && IsPointerOverScene;
-            if (m_CanPick && Gizmos.Active == TransformGizmo && TransformGizmo.StartTransforming())
+            if (m_CanPick && Gizmos.Active == TransformGizmo &&
+                (TransformGizmo.TryPickFace() || TransformGizmo.StartTransforming()))
             {
                 m_CanPick = false;
             }
@@ -247,6 +260,29 @@ namespace SE.Editor
             base.OnEndMouseCapture();
         }
 
+        private void OnCollectActorGizmos(ref RenderContext context)
+        {
+            if (!context.view.DrawGizmos)
+            {
+                return;
+            }
+            foreach (ScenesGraphNode node in m_Scene.Selection)
+            {
+                if (node.IsDisposed)
+                {
+                    continue;
+                }
+                if (node is PostFxVolumeGraphNode.FaceNode face)
+                {
+                    GizmoRenderer.SelectActor(context.list, face.Owner.Volume, face.Index);
+                }
+                else if (node is ActorGraphNode actor)
+                {
+                    GizmoRenderer.SelectActor(context.list, actor.Actor, -1);
+                }
+            }
+        }
+
         private void OnDrawGizmos(RenderTask task, GPUContext context)
         {
             foreach (GizmoBase gizmo in Gizmos)
@@ -275,7 +311,11 @@ namespace SE.Editor
             TransformGizmo.PivotChanged -= UpdateToolStrip;
             TransformGizmo.TransformingEnded -= OnTransformingEnded;
             m_Scene.SelectionChanged -= OnSelectionChanged;
+            m_Task.PreRender -= OnCollectActorGizmos;
             m_Task.End -= OnDrawGizmos;
+            RenderView view = m_Task.View;
+            view.DrawGizmos = false;
+            m_Task.View = view;
             // Renderer.TransformRestored -= OnTransformRestored;
             Gizmos.Clear();
             Object.DestroyNow(Renderer);

@@ -54,6 +54,7 @@ namespace SE.Editor
             m_Tree.SelectedChanged += TreeOnSelectedChanged;
             m_Tree.RightClick += OnTreeRightClick;
             m_Tree.Name = "SceneHierarchyWindow-Tree";
+            editor.Scene.SelectionChanged += OnSelectionChanged;
         }
 
         public void ScrollingOnSceneTreeView(bool enabled)
@@ -81,6 +82,7 @@ namespace SE.Editor
         public override void OnInit()
         {
             m_ActorCreateMenus.Add(("Camera", typeof(SE.Camera)));
+            m_ActorCreateMenus.Add(("Rendering/Post Process Volume", typeof(SE.PostFxVolume)));
             m_ActorCreateMenus.Add(("Light/Direction", typeof(SE.DirectionalLight)));
             m_ActorCreateMenus.Add(("Light/Point", typeof(SE.PointLight)));
             m_ActorCreateMenus.Add(("Light/Sky Light", typeof(SE.SkyLight)));
@@ -146,6 +148,7 @@ namespace SE.Editor
 
         public override void OnDestroy()
         {
+            Editor.Scene.SelectionChanged -= OnSelectionChanged;
             m_SearchBox.TextChanged -= OnSearchBoxTextChanged;
             m_Tree.SelectedChanged -= TreeOnSelectedChanged;
             m_Tree.RightClick -= OnTreeRightClick;
@@ -265,7 +268,8 @@ namespace SE.Editor
                 List<TreeNode> nodes = new(selection.Count);
                 foreach (ScenesGraphNode selected in selection)
                 {
-                    if (selected is ActorGraphNode node)
+                    ScenesGraphNode target = selected is ActorChildNode ? selected.ParentNode : selected;
+                    if (target is ActorGraphNode node && !nodes.Contains(node.TreeNode))
                     {
                         nodes.Add(node.TreeNode);
                     }
