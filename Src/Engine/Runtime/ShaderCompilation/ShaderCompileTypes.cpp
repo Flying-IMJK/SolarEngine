@@ -11,7 +11,6 @@ namespace SE
             case ShaderParameterType::Bool:
             case ShaderParameterType::Integer:
             case ShaderParameterType::Enum:
-            case ShaderParameterType::Flags:
             case ShaderParameterType::Float:
                 return 4;
             case ShaderParameterType::Vector2:
@@ -26,18 +25,6 @@ namespace SE
             default:
                 return 0;
         }
-    }
-
-    bool MaterialParameterDeclaration::IsEnumValueValid(uint32 value) const
-    {
-        uint32 mask = 0;
-        for (uint32 option : EnumValues)
-        {
-            if (Type == ShaderParameterType::Enum && option == value)
-                return true;
-            mask |= option;
-        }
-        return Type == ShaderParameterType::Flags && (value & ~mask) == 0;
     }
 
     void ShaderVariants::Add(const ShaderVariant& variant)

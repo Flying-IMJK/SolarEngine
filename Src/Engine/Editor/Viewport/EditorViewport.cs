@@ -95,6 +95,55 @@ namespace SE.Editor
             }
         }
 
+        private sealed class CameraSettingsButton : ViewportWidgetButton
+        {
+            private const float IconSize = ViewportWidgetsContainer.WidgetsIconSize;
+            private const float ArrowX = 4 + IconSize + 4;
+            private const float SpeedIconX = ArrowX + 8 + 8;
+            private const float SpeedTextX = SpeedIconX + IconSize + 4;
+
+            public CameraSettingsButton(ContextMenu menu, float speed)
+                : base(string.Empty, EditorIcons.Camera64, menu)
+            {
+                Text = speed.ToString("0.##", CultureInfo.InvariantCulture);
+            }
+
+            public override void PerformLayout(bool force = false)
+            {
+                Style style = Style.Current;
+                if (style != null && style.FontMedium != null)
+                {
+                    float textWidth = style.FontMedium.MeasureText(Text, TextLayoutOptions.Default).X;
+                    Width = SpeedTextX + Mathf.Max(18.0f, textWidth) + 4;
+                }
+            }
+
+            public override void Draw()
+            {
+                Style style = Style.Current;
+                Color iconColor = style.ForegroundViewport;
+                Color textColor = style.Foreground;
+                if (!EnabledInHierarchy)
+                {
+                    iconColor = style.ForegroundDisabled;
+                    textColor = style.ForegroundDisabled;
+                }
+                else if (IsMouseOver)
+                {
+                    Render2D.FillRectangle(new Rectangle(Float2.Zero, Size), style.BackgroundHighlighted);
+                }
+
+                float centerY = Height * 0.5f;
+                float iconY = centerY - IconSize * 0.5f;
+                Render2D.DrawSprite(Icon, new Rectangle(4, iconY, IconSize, IconSize), iconColor);
+                Render2D.DrawSprite(EditorIcons.ArrowDown12, new Rectangle(ArrowX, centerY - 4, 8, 8), iconColor);
+                Render2D.DrawSprite(EditorIcons.CamSpeed32, new Rectangle(SpeedIconX, iconY, IconSize, IconSize), iconColor);
+
+                Rectangle textRect = new Rectangle(SpeedTextX, 0, Width - SpeedTextX - 4, Height);
+                Render2D.RenderText(style.FontMedium, Text, textRect, textColor, TextAlignment.Near, TextAlignment.Center);
+            }
+        }
+
         /// <summary>
         /// The FPS camera filtering frames count, used to calculate the average delta.
         /// </summary>
@@ -162,6 +211,10 @@ namespace SE.Editor
             set
             {
                 m_MovementSpeed = value;
+                if (_cameraButton != null)
+                {
+                    _cameraButton.Text = value.ToString("0.##", CultureInfo.InvariantCulture);
+                }
             }
         }
 
@@ -398,20 +451,17 @@ namespace SE.Editor
                 const string largestText = "Relative Panning";
                 Float2 textSize = Style.Current.FontMedium.MeasureText(largestText, TextLayoutOptions.Default);
                 float xLocationForExtras = textSize.X + 5;
-                float cameraSpeedTextWidth = Style.Current.FontMedium.MeasureText("0.00", TextLayoutOptions.Default).X;
 
                 ContextMenu cameraCM = new ContextMenu();
                 m_ToolStripMenus.Add(cameraCM);
-                _cameraButton = new ViewportWidgetButton(
-                    string.Format(GetMovementSpeedTextFormat(), m_MovementSpeed),
-                    EditorIcons.Camera64, cameraCM, false, cameraSpeedTextWidth);
+                _cameraButton = new CameraSettingsButton(cameraCM, MovementSpeed);
                 _cameraButton.Tag = this;
                 _cameraButton.TooltipText = "Camera Settings";
                 _cameraButton.Parent = toolStrip;
                 m_ToolStripItems.Add(_cameraButton);
 
                 _orthographicModeButton = new ViewportWidgetButton(
-                    string.Empty, EditorIcons.CamSpeed32, null, true);
+                    string.Empty, EditorIcons.Perspective32, null, true);
                 _orthographicModeButton.Checked = !UseOrthographicProjection;
                 _orthographicModeButton.TooltipText = "Toggle Orthographic/Perspective Mode";
                 _orthographicModeButton.Parent = toolStrip;
@@ -789,25 +839,6 @@ namespace SE.Editor
 
             // Link for task event
             task.Begin += OnRenderBegin;
-        }
-
-        /// <summary>Format of the text for the camera move speed.</summary>
-        protected string GetMovementSpeedTextFormat()
-        {
-            if (Mathf.Abs(m_MovementSpeed - m_MaxMovementSpeed) < Mathf.Epsilon ||
-                Mathf.Abs(m_MovementSpeed - m_MinMovementSpeed) < Mathf.Epsilon)
-            {
-                return "{0}";
-            }
-            if (m_MovementSpeed < 10.0f)
-            {
-                return "{0:2f}";
-            }
-            if (m_MovementSpeed < 100.0f)
-            {
-                return "{0:1f}";
-            }
-            return "{0}";
         }
 
         public void OnMovementSpeedChanged(FloatValueBox control)
@@ -1329,14 +1360,9 @@ namespace SE.Editor
 
         private void UpdateCameraToolStrip()
         {
-            if (_cameraButton == null)
+            if (_orthographicModeButton == null)
             {
                 return;
-            }
-            string speedText = MovementSpeed.ToString("0.##", CultureInfo.InvariantCulture);
-            if (_cameraButton.Text != speedText)
-            {
-                _cameraButton.Text = speedText;
             }
             _orthographicModeButton.Checked = !UseOrthographicProjection;
             _orthographicModeButton.Icon = UseOrthographicProjection ? EditorIcons.Orthographic32 : EditorIcons.Perspective32;
@@ -1570,7 +1596,6 @@ namespace SE.Editor
             m_MinMovementSpeed = 0.1f;
             m_MaxMovementSpeed = 100.0f;
             m_MouseSensitivity = 1;
-            m_MovementSpeed = 1;
             FieldOfView = 60.0f;
             MovementSpeed = 1;
             /*var options = Editor.Instance.Options.Options;

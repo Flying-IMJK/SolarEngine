@@ -27,26 +27,22 @@ namespace SE
         Texture,
         CubeTexture,
         Enum,
-        Flags,
-        Struct,
     };
 
-    // A preorder collection preserves aggregate nodes and their parent paths independently of GPU layout.
+    // Only leaf parameters are exported. ShaderName retains the full path through nested structs.
     struct SE_API_RUNTIME MaterialParameterDeclaration
     {
         String              Name;
+        String              Group;
         StringID            ShaderName;
         ShaderParameterType Type = ShaderParameterType::Invalid;
         String              TypeName;
-        String              ParentPath;
         bool                IsReadOnly = false;
-        bool                IsUnsigned = false;
         List<String>        EnumNames;
-        List<uint32>        EnumValues;
+        List<int32>         EnumValues;
         BytesContainer      DefaultValue;
 
         uint32 GetValueSize() const;
-        bool   IsEnumValueValid(uint32 value) const;
     };
 
     SE_STRUCT(API())

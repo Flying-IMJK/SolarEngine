@@ -15,32 +15,32 @@ SHADER_MATERIAL(
 
 ParameterBlock<PreObjectData> ObjectData;
 
-[ShaderColorParam("Base Color")]
+[ShaderColorParam("Base Color", "Surface")]
 float4 BaseColor = float4(1, 1, 1, 1);
-[ShaderParam("Metallic")]
+[ShaderParam("Metallic", "Surface")]
 float Metallic = 1;
-[ShaderParam("Roughness")]
+[ShaderParam("Roughness", "Surface")]
 float Roughness = 1;
-[ShaderParam("AO Strength")]
+[ShaderParam("AO Strength", "Surface")]
 float AOStrength = 1;
-[ShaderParam("Normal Strength")]
+[ShaderParam("Normal Strength", "Surface")]
 float NormalStrength = 1;
-[ShaderParam("UV Scale")]
+[ShaderParam("UV Scale", "UV")]
 float2 UVScale = float2(1, 1);
-[ShaderParam("UV Offset")]
+[ShaderParam("UV Offset", "UV")]
 float2 UVOffset = float2(0, 0);
-[ShaderColorParam("Emissive Color")]
+[ShaderColorParam("Emissive Color", "Emissive")]
 float4 EmissiveColor = float4(1, 1, 1, 1);
-[ShaderParam("Emissive Strength")]
+[ShaderParam("Emissive Strength", "Emissive")]
 float EmissiveStrength = 1;
 
-[ShaderParam("Base Color Texture")]
+[ShaderParam("Base Color Texture", "Textures")]
 Texture2D BaseColorTexture;
-[ShaderParam("Normal Texture")]
+[ShaderParam("Normal Texture", "Textures")]
 Texture2D NormalTexture;
-[ShaderParam("ORM Texture")]
+[ShaderParam("ORM Texture", "Textures")]
 Texture2D ORMTexture;
-[ShaderParam("Emissive Texture")]
+[ShaderParam("Emissive Texture", "Textures")]
 Texture2D EmissiveTexture;
 
 struct VertexOutput

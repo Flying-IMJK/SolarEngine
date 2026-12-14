@@ -5,7 +5,7 @@
 #include <Runtime/Core/Scripting/ScriptingObject.h>
 #include <Runtime/Core/Types/Collections/DataContainer.h>
 #include <Runtime/Core/Types/Collections/Dictionary.h>
-#include <Runtime/Core/Types/Object.h>
+#include <Runtime/Core/Types/Collections/List.h>
 #include <Runtime/Core/Types/Strings/String.h>
 #include <Runtime/Core/Types/Strings/StringID.h>
 #include <Runtime/Core/Types/UID.h>
@@ -146,12 +146,6 @@ namespace SE
         /// The Global SDF (textures and constants).
         /// </summary>
         GlobalSDF = 20,
-
-        Enum      = 21,
-
-        Flags     = 22,
-
-        Struct    = 23,
     };
 
     SE_ENUM(API())
@@ -209,8 +203,11 @@ namespace SE
         UID m_ParamId;
         MaterialParameterType m_Type = MaterialParameterType::Invalid;
         String                m_Name;
+        String                m_Group;
         StringID              m_ShaderName;
         String                m_TypeName;
+        List<String>          m_EnumNames;
+        List<int32>           m_EnumValues;
         bool m_IsPublic = false;
         bool m_Override = false;
 
@@ -226,7 +223,6 @@ namespace SE
         };
 
         AssetRef<Asset> m_AsAsset;
-        // 代码创建的 GPUTexture 只在运行时使用，MaterialParameter 不参与其生命周期管理。
         GPUTexture* m_AsGPUTexture = nullptr;
 
     public:
@@ -277,6 +273,17 @@ namespace SE
         /// </summary>
         SE_FUNCTION(API(Prop))
         FORCE_INLINE const String& GetName() const { return m_Name; }
+
+        /// Empty for parameters displayed directly under Parameters.
+        SE_FUNCTION(API(Prop))
+        FORCE_INLINE const String& GetGroup() const { return m_Group; }
+
+        /// Enum names and signed values share declaration order. Other parameters have no entries.
+        SE_FUNCTION(API())
+        FORCE_INLINE const List<String>& GetEnumNames() const { return m_EnumNames; }
+
+        SE_FUNCTION(API())
+        FORCE_INLINE const List<int32>& GetEnumValues() const { return m_EnumValues; }
 
         /// <summary>
         /// Returns true is parameter is public visible.

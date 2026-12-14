@@ -7,6 +7,7 @@
 #include <Runtime/Core/Serialization/MemoryWriteStream.h>
 #include <Runtime/Core/Serialization/Json.h>
 #include <Runtime/Core/Thread/Threading.h>
+#include <Runtime/Core/Types/Collections/Dictionary.h>
 
 #include <Runtime/Graphics/Base/GPUUtils.h>
 #include <Runtime/Graphics/GPUDevice.h>
@@ -177,9 +178,8 @@ namespace SE
         MaterialParams previous;
         Params.Clone(previous);
         Params.Resize(0);
-        Params.Resize(declarations.Count(), false);
+        Params.EnsureCapacity(declarations.Count(), false);
 
-        int32 parameterIndex = 0;
         for (const MaterialParameterDeclaration& declaration : declarations)
         {
             MaterialParameterType type;
@@ -189,6 +189,7 @@ namespace SE
                     type = MaterialParameterType::Bool;
                     break;
                 case ShaderParameterType::Integer:
+                case ShaderParameterType::Enum:
                     type = MaterialParameterType::Integer;
                     break;
                 case ShaderParameterType::Float:
@@ -216,15 +217,18 @@ namespace SE
                     type = MaterialParameterType::CubeTexture;
                     break;
                 default:
-                    // Struct nodes and Enum/Flags remain compile reflection data for this iteration.
+                    ENGINE_UNREACHABLE_CODE();
                     continue;
             }
 
-            MaterialParameter& parameter = Params[parameterIndex++];
+            MaterialParameter& parameter = Params.AddOne();
             parameter.m_Type             = type;
             parameter.m_Name             = declaration.Name;
+            parameter.m_Group            = declaration.Group;
             parameter.m_ShaderName       = declaration.ShaderName;
             parameter.m_TypeName         = declaration.TypeName;
+            parameter.m_EnumNames        = declaration.EnumNames;
+            parameter.m_EnumValues       = declaration.EnumValues;
             parameter.m_IsPublic         = true;
             parameter.m_Override         = true;
             if (type == MaterialParameterType::Bool)
@@ -241,13 +245,19 @@ namespace SE
                 if (old.m_ShaderName == declaration.ShaderName && old.m_Type == type && old.m_TypeName == declaration.TypeName)
                 {
                     parameter.m_ParamId = old.m_ParamId;
-                    if (parameter.TrySetValue(old.GetValue()) == MaterialParameterSetResult::Success)
+                    const MaterialParameterSetResult result = parameter.TrySetValue(old.GetValue());
+                    if (result == MaterialParameterSetResult::Success)
+                    {
                         parameter.m_Override = old.m_Override;
+                    }
+                    else if (result == MaterialParameterSetResult::InvalidEnumValue)
+                    {
+                        LOG_WARNING("Resource", "Removed enum value for '{0}' in '{1}', using the shader default.", parameter.GetName(), ToString());
+                    }
                     break;
                 }
             }
         }
-        Params.Resize(parameterIndex);
         Params.UpdateHash();
     }
 
@@ -276,8 +286,32 @@ namespace SE
         UnregisterForShaderReloads(this);
 #endif
 
+        bool needsParameterImport = false;
         if (!IsGraphShader())
         {
+            Dictionary<StringID, MaterialParameter*> parametersByPath;
+            Params.Dispose();
+            if (HasChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS))
+            {
+                if (!LoadChunks(GET_CHUNK_FLAG(SHADER_FILE_CHUNK_MATERIAL_PARAMS)))
+                {
+                    return LoadResult::MissingDataChunk;
+                }
+                const StorageChunk* chunk = GetChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS);
+                MemoryReadStream    stream(chunk->Get(), chunk->Size());
+                if (Params.Load(&stream))
+                {
+                    LOG_ERROR("Resource", "Invalid file material parameters; reimport '{0}'.", ToString());
+                    return LoadResult::InvalidData;
+                }
+                // Reimport retains IDs and values until recompilation supplies the new declarations.
+                needsParameterImport = Params.HasItems();
+                for (MaterialParameter& parameter : Params)
+                {
+                    parametersByPath.Add(parameter.m_ShaderName, &parameter);
+                }
+            }
+
             m_Variants.Clear();
             m_VariantGroups.Clear();
             if (HasChunk(SHADER_FILE_CHUNK_MATERIAL_VARIANTS))
@@ -332,20 +366,54 @@ namespace SE
                     }
                     m_Variants.Add(ShaderVariant(selection->name.GetText(), selection->value.GetText()));
                 }
-            }
-            Params.Dispose();
-            if (HasChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS))
-            {
-                if (!LoadChunks(GET_CHUNK_FLAG(SHADER_FILE_CHUNK_MATERIAL_PARAMS)))
+                const auto savedGroups = settings.FindMember("parameterGroups");
+                if (savedGroups != settings.MemberEnd())
                 {
-                    return LoadResult::MissingDataChunk;
+                    if (!savedGroups->value.IsObject())
+                    {
+                        return LoadResult::InvalidData;
+                    }
+                    needsParameterImport = false;
+                    for (auto entry = savedGroups->value.MemberBegin(); entry != savedGroups->value.MemberEnd(); ++entry)
+                    {
+                        MaterialParameter* parameter = nullptr;
+                        if (!entry->value.IsString() || !parametersByPath.TryGet(StringID(entry->name.GetText()), parameter) || !parameter->m_Group.IsEmpty())
+                        {
+                            return LoadResult::InvalidData;
+                        }
+                        parameter->m_Group = entry->value.GetText();
+                    }
                 }
-                const StorageChunk* chunk = GetChunk(SHADER_FILE_CHUNK_MATERIAL_PARAMS);
-                MemoryReadStream    stream(chunk->Get(), chunk->Size());
-                if (Params.Load(&stream))
+                const auto enums = settings.FindMember("parameterEnums");
+                if (enums != settings.MemberEnd())
                 {
-                    LOG_ERROR("Resource", "Invalid file material parameters; reimport '{0}'.", ToString());
-                    return LoadResult::InvalidData;
+                    if (!enums->value.IsObject())
+                    {
+                        return LoadResult::InvalidData;
+                    }
+                    for (auto entry = enums->value.MemberBegin(); entry != enums->value.MemberEnd(); ++entry)
+                    {
+                        MaterialParameter* parameter = nullptr;
+                        if (!entry->value.IsObject() || !parametersByPath.TryGet(StringID(entry->name.GetText()), parameter) ||
+                            parameter->m_Type != MaterialParameterType::Integer || parameter->m_EnumValues.HasItems())
+                        {
+                            return LoadResult::InvalidData;
+                        }
+                        for (auto option = entry->value.MemberBegin(); option != entry->value.MemberEnd(); ++option)
+                        {
+                            if (!option->value.IsInt())
+                            {
+                                return LoadResult::InvalidData;
+                            }
+                            parameter->m_EnumNames.Add(option->name.GetText());
+                            parameter->m_EnumValues.Add(option->value.GetInt());
+                        }
+                        if (!parameter->m_EnumValues.Contains(parameter->_asInteger))
+                        {
+                            LOG_ERROR("Resource", "Invalid saved enum value for '{0}' in '{1}'.", parameter->GetName(), ToString());
+                            return LoadResult::InvalidData;
+                        }
+                    }
                 }
             }
         }
@@ -353,6 +421,11 @@ namespace SE
         // Special case for Null renderer
         if (IsNullRenderer())
         {
+            if (needsParameterImport)
+            {
+                LOG_ERROR("Resource", "Missing material parameter groups; reimport '{0}' with rendering enabled.", ToString());
+                return LoadResult::InvalidData;
+            }
             // Hack loading
             MemoryReadStream shaderCacheStream(nullptr, 0);
             m_MaterialShader = MaterialShader::CreateDummy(shaderCacheStream, m_ShaderHeader.Material.Info);
@@ -576,7 +649,12 @@ namespace SE
                 m_VariantGroups = MoveTemp(shaderCache.MaterialInfo.MaterialVariantGroups);
                 SyncShaderParameters(shaderCache.Parameters);
             }
-            
+            else if (needsParameterImport)
+            {
+                LOG_ERROR("Resource", "Missing material parameter groups; reimport '{0}'.", ToString());
+                return LoadResult::InvalidData;
+            }
+
             ShaderVariants currentSelections;
             for (const ShaderMacroGroup& group : m_VariantGroups)
             {
@@ -822,6 +900,35 @@ namespace SE
                 const ShaderVariant& selection = m_Variants[index];
                 writer.Key(selection.name);
                 writer.String(selection.value);
+            }
+            writer.EndObject();
+            writer.Key(SE_TEXT("parameterGroups"));
+            writer.StartObject();
+            for (const MaterialParameter& parameter : Params)
+            {
+                if (!parameter.m_Group.IsEmpty())
+                {
+                    writer.Key(parameter.GetShaderName());
+                    writer.String(parameter.m_Group);
+                }
+            }
+            writer.EndObject();
+            writer.Key(SE_TEXT("parameterEnums"));
+            writer.StartObject();
+            for (const MaterialParameter& parameter : Params)
+            {
+                if (parameter.m_EnumValues.IsEmpty())
+                {
+                    continue;
+                }
+                writer.Key(parameter.GetShaderName());
+                writer.StartObject();
+                for (int32 index = 0; index < parameter.m_EnumValues.Count(); index++)
+                {
+                    writer.Key(parameter.m_EnumNames[index]);
+                    writer.Int(parameter.m_EnumValues[index]);
+                }
+                writer.EndObject();
             }
             writer.EndObject();
             writer.EndObject();

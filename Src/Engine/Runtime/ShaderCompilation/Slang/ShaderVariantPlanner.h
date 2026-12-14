@@ -29,7 +29,7 @@ namespace SE
         }
         
         SE_FUNCTION(API())
-        FORCE_INLINE List<String> GetMembers() { return Members; }
+        FORCE_INLINE List<String>& GetMembers() { return Members; }
 	};
 
 	struct SE_API_RUNTIME ShaderVariantPlan

@@ -89,6 +89,43 @@ namespace SE.Editor
             public override void Set(ValueContainer instanceValues) => Set(instanceValues, this[0]);
         }
 
+        private sealed class ParameterEnumEditor : CustomEditor
+        {
+            private readonly string[] m_Names;
+            private readonly int[] m_Values;
+            private ComboBox m_Selector;
+
+            public ParameterEnumEditor(string[] names, int[] values)
+            {
+                m_Names = names;
+                m_Values = values;
+            }
+
+            public override DisplayStyle Style => DisplayStyle.Inline;
+
+            public override void Initialize(LayoutElementsContainer layout)
+            {
+                m_Selector = layout.Custom<ComboBox>().CustomControl;
+                m_Selector.Items.AddRange(m_Names);
+                m_Selector.SelectedIndexChanged += selector =>
+                {
+                    if (selector.SelectedIndex >= 0)
+                    {
+                        SetValue(m_Values[selector.SelectedIndex]);
+                    }
+                };
+            }
+
+            public override void Refresh()
+            {
+                base.Refresh();
+                if (Values[0] is int value)
+                {
+                    m_Selector.SelectedIndex = Array.IndexOf(m_Values, value);
+                }
+            }
+        }
+
         private sealed class PropertiesEditor : GenericEditor
         {
             private MaterialWindow m_Window;
@@ -177,12 +214,24 @@ namespace SE.Editor
                     }
                 }
                 layout.Header("Parameters");
-                foreach ((Guid id, string name, MaterialParameterType type, bool isPublic, string typeName) in m_Window.m_Parameters)
+                Dictionary<string, GroupElement> parameterGroups = new();
+                foreach ((Guid id, string name, string groupName, MaterialParameterType type, bool isPublic, string typeName, string[] enumNames, int[] enumValues) in m_Window.m_Parameters)
                 {
                     if (!isPublic)
                     {
                         continue;
                     }
+                    LayoutElementsContainer parameterLayout = layout;
+                    if (!string.IsNullOrEmpty(groupName))
+                    {
+                        if (!parameterGroups.TryGetValue(groupName, out GroupElement group))
+                        {
+                            group = layout.Group(groupName);
+                            parameterGroups.Add(groupName, group);
+                        }
+                        parameterLayout = group;
+                    }
+
                     MaterialParameter parameter = m_Window.Asset.GetParameter(id);
                     Type valueType = type switch
                     {
@@ -201,12 +250,12 @@ namespace SE.Editor
                     };
                     if (valueType == null)
                     {
-                        layout.Label(name + " (unsupported parameter type)");
+                        parameterLayout.Label(name + " (unsupported parameter type)");
                         continue;
                     }
                     ParameterValues values = new ParameterValues(m_Window, id, valueType);
                     CheckablePropertyNameLabel label = null;
-                    if (m_Window.Asset is MaterialInstance)
+                    if (m_Window.Asset.IsMaterialInstance())
                     {
                         label = new CheckablePropertyNameLabel(name);
                         label.CheckBox.Checked = parameter.IsOverride;
@@ -227,13 +276,18 @@ namespace SE.Editor
                         label.UpdateStyle();
                     }
 
+                    CustomEditor editor = null;
+                    if (enumValues.Length > 0)
+                    {
+                        editor = new ParameterEnumEditor(enumNames, enumValues);
+                    }
                     if (label == null)
                     {
-                        layout.Property(name, values);
+                        parameterLayout.Property(name, values, editor);
                     }
                     else
                     {
-                        layout.AddPropertyItem(label).Property(name, values);
+                        parameterLayout.AddPropertyItem(label).Property(name, values, editor);
                     }
                 }
             }
@@ -279,20 +333,20 @@ namespace SE.Editor
             }
         }
 
-        private readonly List<(Guid Id, string Name, MaterialParameterType Type, bool IsPublic, string TypeName)> m_Parameters = new();
+        private readonly List<(Guid Id, string Name, string Group, MaterialParameterType Type, bool IsPublic, string TypeName,
+            string[] EnumNames, int[] EnumValues)> m_Parameters = new();
         private ShaderMacroGroup[] m_VariantGroups = Array.Empty<ShaderMacroGroup>();
         private readonly CustomEditorPresenter m_Presenter;
         private readonly PropertiesProxy m_Properties;
         private readonly MaterialPreview m_Preview;
         private readonly Label m_Status;
-        private readonly Label m_Source;
         private readonly ToolStripButton m_Save;
         private readonly ToolStripButton m_Reimport;
         private bool m_WasReady;
         private string m_Error;
 
         private bool CanEditMaterial => m_Asset != null && m_Asset.IsLoaded() && m_Asset.IsReady() &&
-            (m_Asset is MaterialInstance || !m_Asset.IsGraphShader()) && !m_IsImporting && !m_IsWaitingForLoaded;
+            (m_Asset.IsMaterialInstance() || !m_Asset.IsGraphShader()) && !m_IsImporting && !m_IsWaitingForLoaded;
 
         public MaterialWindow(Editor editor, AssetItem item) : base(editor, item)
         {
@@ -334,18 +388,10 @@ namespace SE.Editor
                 HorizontalAlignment = TextAlignment.Near,
                 Parent = split.Panel2,
             };
-            m_Source = new Label
-            {
-                AnchorPreset = AnchorPresets.HorizontalStretchTop,
-                Offsets = new Margin(4, 4, 56, 48),
-                Wrapping = TextWrapping.WrapWords,
-                HorizontalAlignment = TextAlignment.Near,
-                Parent = split.Panel2,
-            };
             Panel properties = new Panel(ScrollBars.Vertical)
             {
                 AnchorPreset = AnchorPresets.StretchAll,
-                Offsets = new Margin(0, 0, 108, 0),
+                Offsets = new Margin(0, 0, 60, 0),
                 Parent = split.Panel2,
             };
             m_Properties = new PropertiesProxy { Window = this };
@@ -373,7 +419,12 @@ namespace SE.Editor
                     for (int i = 0; i < m_Parameters.Count; i++)
                     {
                         MaterialParameter parameter = m_Asset.GetParameter(i);
-                        if (parameter == null || m_Parameters[i] != (parameter.ParameterID, parameter.Name, parameter.ParameterType, parameter.IsPublic, parameter.TypeName))
+                        if (parameter == null || m_Parameters[i].Id != parameter.ParameterID || m_Parameters[i].Name != parameter.Name ||
+                            m_Parameters[i].Group != parameter.Group || m_Parameters[i].Type != parameter.ParameterType ||
+                            m_Parameters[i].IsPublic != parameter.IsPublic || m_Parameters[i].TypeName != parameter.TypeName ||
+                            (parameter.ParameterType == MaterialParameterType.Integer &&
+                             (!m_Parameters[i].EnumNames.AsSpan().SequenceEqual(parameter.GetEnumNames()) ||
+                              !m_Parameters[i].EnumValues.AsSpan().SequenceEqual(parameter.GetEnumValues()))))
                         {
                             changed = true;
                             break;
@@ -389,7 +440,15 @@ namespace SE.Editor
                         MaterialParameter parameter = m_Asset.GetParameter(i);
                         if (parameter != null)
                         {
-                            m_Parameters.Add((parameter.ParameterID, parameter.Name, parameter.ParameterType, parameter.IsPublic, parameter.TypeName));
+                            string[] enumNames = Array.Empty<string>();
+                            int[] enumValues = Array.Empty<int>();
+                            if (parameter.ParameterType == MaterialParameterType.Integer)
+                            {
+                                enumNames = parameter.GetEnumNames() ?? Array.Empty<string>();
+                                enumValues = parameter.GetEnumValues() ?? Array.Empty<int>();
+                            }
+                            m_Parameters.Add((parameter.ParameterID, parameter.Name, parameter.Group, parameter.ParameterType, parameter.IsPublic,
+                                parameter.TypeName, enumNames, enumValues));
                         }
                     }
                     m_Presenter.Deselect();
@@ -402,17 +461,39 @@ namespace SE.Editor
             }
             m_Preview.Material = ready ? m_Asset : null;
             m_WasReady = ready;
-            bool isInstance = m_Asset is MaterialInstance;
+            bool isInstance = m_Asset != null && m_Asset.IsMaterialInstance();
             string sourcePath = isInstance ? null : m_Asset?.GetImportPath();
-            m_Source.Text = isInstance ? "Unchecked parameters inherit from the parent Material." :
-                "Source: " + (string.IsNullOrEmpty(sourcePath) ? "Unavailable" : sourcePath);
-            m_Source.TooltipText = sourcePath ?? string.Empty;
+
             m_Reimport.Visible = !isInstance;
             m_Reimport.Enabled = !isInstance && !m_IsImporting && !string.IsNullOrEmpty(sourcePath);
-            m_Status.Text = m_Error ?? (m_Asset == null ? "Loading material..." : m_Asset.LastLoadFailed() ? "Material load failed. See the output log." :
-                m_Asset is MaterialInstance orphan && orphan.IsLoaded() && orphan.GetBaseMaterial() == null ? "The parent Material is unavailable." :
-                m_Asset is Material && m_Asset.IsLoaded() && m_Asset.IsGraphShader() ? "Only file materials can be edited here." :
-                ready ? isInstance ? "Material Instance" : "Material" : "Loading material...");
+            if (m_Error != null)
+            {
+                m_Status.Text = m_Error;
+            }
+            else if (m_Asset == null)
+            {
+                m_Status.Text = "Loading material...";
+            }
+            else if (m_Asset.LastLoadFailed())
+            {
+                m_Status.Text = "Material load failed. See the output log.";
+            }
+            else if (m_Asset is MaterialInstance orphan && orphan.IsLoaded() && orphan.GetBaseMaterial() == null)
+            {
+                m_Status.Text = "The parent Material is unavailable.";
+            }
+            else if (m_Asset is Material && m_Asset.IsLoaded() && m_Asset.IsGraphShader())
+            {
+                m_Status.Text = "Only file materials can be edited here.";
+            }
+            else if (ready)
+            {
+                m_Status.Text = isInstance ? "Material Instance" : "Material";
+            }
+            else
+            {
+                m_Status.Text = "Loading material...";
+            }
         }
 
         public override void Save()

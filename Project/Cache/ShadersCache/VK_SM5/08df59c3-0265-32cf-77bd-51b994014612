@@ -1,0 +1,1973 @@
+{
+	"format": "SLC2",
+	"version": 7,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/7",
+	"programs": [
+		{
+			"programId": "Bokeh",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "8554cd18888296cd47afb6e290f773a64cc1e60bc4675d992a02c895409e53da",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 8,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 1,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 2,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 3,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 8,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 4,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 5,
+										"kind": "Basic",
+										"name": "int",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 6,
+										"kind": "Struct",
+										"name": "BokehData",
+										"uniformByteSize": 32,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "TexelSize",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "KernelSize",
+												"typeId": 1,
+												"uniformOffset": 8,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Threshold",
+												"typeId": 2,
+												"uniformOffset": 12,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "InputSize",
+												"typeId": 3,
+												"uniformOffset": 16,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "InverseArea",
+												"typeId": 4,
+												"uniformOffset": 24,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "UseShape",
+												"typeId": 5,
+												"uniformOffset": 28,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": []
+									},
+									{
+										"id": 7,
+										"kind": "ParameterBlock",
+										"name": "ConstantBuffer",
+										"uniformByteSize": 0,
+										"elementTypeId": 6,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "ParameterBlock",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 8,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 9,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 10,
+										"kind": "Resource",
+										"name": "SamplerState",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Sampler",
+										"shape": "0",
+										"access": "0",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Sampler",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 11,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "bokehData",
+												"typeId": 7,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "BokehShape",
+												"typeId": 8,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Input0",
+												"typeId": 9,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "LensSampler",
+												"typeId": 10,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 3,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 2
+											},
+											{
+												"resourceKind": "Sampler",
+												"count": 1,
+												"baseIndex": 3
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 11,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "constantBuffer",
+												"subBlockId": 1,
+												"descriptorRanges": []
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 2,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "ps",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 4,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "vs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 3,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 8,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Sampler",
+														"stageMask": "vs|ps",
+														"flags": []
+													}
+												]
+											}
+										]
+									},
+									{
+										"id": 1,
+										"name": "bokehData",
+										"elementTypeId": 6,
+										"uniformByteSize": 32,
+										"defaultUniformBuffer": {
+											"role": "uniformData",
+											"set": 0,
+											"binding": 0,
+											"arrayElementBase": 0,
+											"logicalElementStride": 1,
+											"descriptorCount": 1,
+											"descriptorType": "ConstantBuffer",
+											"stageMask": "vs|ps",
+											"flags": []
+										},
+										"rangeBindings": []
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "vs",
+									"entryPoint": "VS_Bokeh",
+									"vertexInputSignature": [],
+									"outputControlPoints": 0,
+									"code": "AwIjBwAAAQAAACgA3wAAAAAAAAARAAIASxEAABEAAgABAAAACwAGAEwAAABHTFNMLnN0ZC40NTAAAAAADgADAAAAAAABAAAADwAOAAAAAAACAAAAVlNfQm9rZWgAAAAArwAAALMAAAC3AAAAugAAAGgAAABmAAAAIQAAAB8AAAADAAMACwAAAAEAAAAFAAQABwAAAHNpemUAAAAABQAEAAcAAABzaXplAAAAAAUABwARAAAAQm9rZWhEYXRhX3N0ZDE0MAAAAAAGAAYAEQAAAAAAAABUZXhlbFNpemUAAAAGAAYAEQAAAAEAAABLZXJuZWxTaXplAAAGAAYAEQAAAAIAAABUaHJlc2hvbGQAAAAGAAYAEQAAAAMAAABJbnB1dFNpemUAAAAGAAYAEQAAAAQAAABJbnZlcnNlQXJlYQAGAAYAEQAAAAUAAABVc2VTaGFwZQAAAAAFAAUAFQAAAGJva2VoRGF0YQAAAAUABAAcAAAAd2lkdGgAAAAFAAMAMQAAAHV2AAAFAAUANAAAAHNvdXJjZVBvcwAAAAUABAA4AAAASW5wdXQwAAAFAAUAPAAAAExlbnNTYW1wbGVyAAUABQA/AAAAX19zYW1wbGVkAAAABQAEAE8AAABsaWdodAAAAAUABQBUAAAAYnJpZ2h0bmVzcwAABQAJALMAAABlbnRyeVBvaW50UGFyYW1fVlNfQm9rZWguVVYABQAKALcAAABlbnRyeVBvaW50UGFyYW1fVlNfQm9rZWguTGlnaHQAAAUACgC6AAAAZW50cnlQb2ludFBhcmFtX1ZTX0Jva2VoLlNjcmVlbgAFAAUAAgAAAFZTX0Jva2VoAAAAAEcAAwARAAAAAgAAAEgABQARAAAAAAAAACMAAAAAAAAASAAFABEAAAABAAAAIwAAAAgAAABIAAUAEQAAAAIAAAAjAAAADAAAAEgABQARAAAAAwAAACMAAAAQAAAASAAFABEAAAAEAAAAIwAAABgAAABIAAUAEQAAAAUAAAAjAAAAHAAAAEcABAAVAAAAIQAAAAAAAABHAAQAFQAAACIAAAAAAAAARwAEAB8AAAALAAAASREAAEcABAAhAAAACwAAACsAAABHAAQAOAAAACEAAAAEAAAARwAEADgAAAAiAAAAAAAAAEcABAA8AAAAIQAAAAgAAABHAAQAPAAAACIAAAAAAAAARwAEAGYAAAALAAAASBEAAEcABABoAAAACwAAACoAAABHAAQArwAAAAsAAAAAAAAARwAEALMAAAAeAAAAAAAAAEcAAwCzAAAADQAAAEcABAC3AAAAHgAAAAEAAABHAAMAtwAAAA0AAABHAAQAugAAAB4AAAACAAAARwADALoAAAANAAAAEwACAAEAAAAhAAMAAwAAAAEAAAAWAAMABQAAACAAAAAgAAQABgAAAAcAAAAFAAAAFwAEAAkAAAAFAAAABAAAABcABAAKAAAABQAAAAIAAAAXAAQACwAAAAUAAAADAAAAFQAEABIAAAAgAAAAAQAAABcABAATAAAAEgAAAAIAAAAeAAgAEQAAAAoAAAAFAAAABQAAABMAAAAFAAAAEgAAACAABAAUAAAAAgAAABEAAAArAAQAEgAAABYAAAADAAAAIAAEABcAAAACAAAAEwAAABUABAAbAAAAIAAAAAAAAAAgAAQAHgAAAAEAAAASAAAAKwAEABIAAAAtAAAAAAAAACAABAAuAAAAAgAAAAoAAAArAAQABQAAADMAAAAAAAA/GQAJADUAAAAFAAAAAQAAAAIAAAAAAAAAAAAAAAEAAAAAAAAAIAAEADcAAAAAAAAANQAAABoAAgA5AAAAIAAEADsAAAAAAAAAOQAAABsAAwA9AAAANQAAACsABAAFAAAAQAAAAAAAAAArAAQABQAAAEoAAAAAAIA/KwAEABIAAABVAAAAAgAAACAABABWAAAAAgAAAAUAAAAUAAIAWQAAACsABAASAAAAXAAAAAEAAAAgAAQAcAAAAAcAAABZAAAAKwAEABsAAAB6AAAAAQAAACsABAAbAAAAfQAAAAIAAAArAAQAGwAAAIAAAAAFAAAAKgADAFkAAACDAAAAKwAEAAUAAACSAAAAAAAAQCsABAAFAAAAnwAAAAAAgL8sAAUACgAAAJ4AAABKAAAAnwAAACsABAASAAAApAAAAAQAAAAgAAQArgAAAAMAAAAJAAAAIAAEALIAAAADAAAACgAAACAABAC2AAAAAwAAAAsAAAA7AAQAFAAAABUAAAACAAAAOwAEAB4AAAAfAAAAAQAAADsABAAeAAAAIQAAAAEAAAA7AAQANwAAADgAAAAAAAAAOwAEADsAAAA8AAAAAAAAADsABAAeAAAAZgAAAAEAAAA7AAQAHgAAAGgAAAABAAAAOwAEAK4AAACvAAAAAwAAADsABACyAAAAswAAAAMAAAA7AAQAtgAAALcAAAADAAAAOwAEALIAAAC6AAAAAwAAACwABQAKAAAA3QAAADMAAAAzAAAALAAFAAoAAADeAAAASgAAAEoAAAA2AAUAAQAAAAIAAAAAAAAAAwAAAPgAAgAEAAAAOwAEAHAAAADDAAAABwAAADsABAAGAAAAxAAAAAcAAAA7AAQABgAAAAcAAAAHAAAAQQAFABcAAAAYAAAAFQAAABYAAAA9AAQAEwAAABkAAAAYAAAAUQAFABIAAAAaAAAAGQAAAAAAAAB8AAQAGwAAABwAAAAaAAAAPQAEABIAAAAdAAAAHwAAAD0ABAASAAAAIAAAACEAAACCAAUAEgAAACIAAAAgAAAAHQAAAHwABAAbAAAAIwAAACIAAACJAAUAGwAAACQAAAAjAAAAHAAAAHAABAAFAAAAJQAAACQAAAA9AAQAEgAAACYAAAAfAAAAPQAEABIAAAAnAAAAIQAAAIIABQASAAAAKAAAACcAAAAmAAAAfAAEABsAAAApAAAAKAAAAIYABQAbAAAAKgAAACkAAAAcAAAAcAAEAAUAAAArAAAAKgAAAFAABQAKAAAALAAAACUAAAArAAAAQQAFAC4AAAAvAAAAFQAAAC0AAAA9AAQACgAAADAAAAAvAAAAhQAFAAoAAAAxAAAALAAAADAAAACDAAUACgAAADQAAAAxAAAA3QAAAD0ABAA1AAAANgAAADgAAAA9AAQAOQAAADoAAAA8AAAAVgAFAD0AAAA+AAAANgAAADoAAABYAAcACQAAAD8AAAA+AAAAMQAAAAIAAABAAAAATwAIAAsAAABCAAAAPwAAAD8AAAAAAAAAAQAAAAIAAACUAAUABQAAAL8AAAA0AAAANAAAAIMABQAFAAAAwAAAAEoAAAC/AAAADAAIAAUAAADBAAAATAAAACsAAADAAAAAQAAAAEoAAACFAAUABQAAAMIAAADBAAAAwQAAAI4ABQALAAAATwAAAEIAAADCAAAAUQAFAAUAAABQAAAATwAAAAAAAABRAAUABQAAAFEAAABPAAAAAQAAAIEABQAFAAAAUgAAAFAAAABRAAAAUQAFAAUAAABTAAAATwAAAAIAAACBAAUABQAAAFQAAABSAAAAUwAAAEEABQBWAAAAVwAAABUAAABVAAAAPQAEAAUAAABYAAAAVwAAAL4ABQBZAAAAWgAAAFQAAABYAAAA9wADABAAAAAAAAAA+gAEAFoAAAAOAAAADwAAAPgAAgAOAAAAQQAFAFYAAABdAAAAFQAAAFwAAAA9AAQABQAAAF4AAABdAAAAPgADAAcAAABeAAAA+QACABAAAAD4AAIADwAAAD4AAwAHAAAAQAAAAPkAAgAQAAAA+AACABAAAAA9AAQAEgAAAGUAAABmAAAAPQAEABIAAABnAAAAaAAAAIIABQASAAAAaQAAAGcAAABlAAAAfAAEABsAAABqAAAAaQAAAMcABQAbAAAAxwAAAGoAAAB6AAAAcAAEAAUAAADIAAAAxwAAAK4ABQBZAAAAyQAAAGoAAAB9AAAA9wADAM0AAAAAAAAA+gAEAMkAAADKAAAAzAAAAPgAAgDKAAAAsAAFAFkAAADLAAAAagAAAIAAAAA+AAMAwwAAAMsAAAD5AAIAzQAAAPgAAgDMAAAAPgADAMMAAACDAAAA+QACAM0AAAD4AAIAzQAAAD0ABABZAAAAzgAAAMMAAAD3AAMA0QAAAAAAAAD6AAQAzgAAAM8AAADQAAAA+AACAM8AAAA+AAMAxAAAAEoAAAD5AAIA0QAAAPgAAgDQAAAAPgADAMQAAABAAAAA+QACANEAAAD4AAIA0QAAAD0ABAAFAAAA0gAAAMQAAABQAAUACgAAANMAAADIAAAA0gAAAI4ABQAKAAAAkQAAANMAAACSAAAAgwAFAAoAAACUAAAAkQAAAN4AAAA9AAQABQAAAJUAAAAHAAAAjgAFAAoAAACWAAAAlAAAAJUAAAA9AAQACgAAAJcAAAAvAAAAhQAFAAoAAACYAAAAlgAAAJcAAACBAAUACgAAAJkAAAA0AAAAmAAAAIUABQAKAAAAnQAAAJkAAACeAAAAUAAGAAkAAACgAAAAnQAAAEAAAABKAAAAQQAFAFYAAAClAAAAFQAAAKQAAAA9AAQABQAAAKYAAAClAAAAjgAFAAsAAACnAAAATwAAAKYAAABRAAUABQAAAKsAAACgAAAAAQAAAH8ABAAFAAAArAAAAKsAAABSAAYACQAAAK0AAACsAAAAoAAAAAEAAAA+AAMArwAAAK0AAAA+AAMAswAAANMAAAA+AAMAtwAAAKcAAAA+AAMAugAAAJkAAAD9AAEAOAABAA==",
+									"codeHash": "8ec37e5dae64fd6d52ac131ae35bde992c1a1c415f34d2b37502e0475aacc35d"
+								},
+								{
+									"stage": "ps",
+									"entryPoint": "PS_Bokeh",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "f32c9d52fe46b6d03b4b984a37452a289b24abb4e31f0d2dd53d8d3b059decfe"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"programId": "Downsample",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "0b349e4464ee8c8393f087a1e66a009f9d6f8744f32727cd2a4c2fb40fb9aaa2",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 8,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 1,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 2,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 3,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 4,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 5,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 8,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 6,
+										"kind": "Struct",
+										"name": "FilterData",
+										"uniformByteSize": 32,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "TexelSize",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Threshold",
+												"typeId": 1,
+												"uniformOffset": 8,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "SoftKnee",
+												"typeId": 2,
+												"uniformOffset": 12,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Scatter",
+												"typeId": 3,
+												"uniformOffset": 16,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Padding",
+												"typeId": 4,
+												"uniformOffset": 20,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "OutputSize",
+												"typeId": 5,
+												"uniformOffset": 24,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": []
+									},
+									{
+										"id": 7,
+										"kind": "ParameterBlock",
+										"name": "ConstantBuffer",
+										"uniformByteSize": 0,
+										"elementTypeId": 6,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "ParameterBlock",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 8,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 9,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 10,
+										"kind": "Resource",
+										"name": "SamplerState",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Sampler",
+										"shape": "0",
+										"access": "0",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Sampler",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 11,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "filterData",
+												"typeId": 7,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Input0",
+												"typeId": 8,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FilterOutput",
+												"typeId": 9,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "LensSampler",
+												"typeId": 10,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 3,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 2
+											},
+											{
+												"resourceKind": "Sampler",
+												"count": 1,
+												"baseIndex": 3
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 11,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "constantBuffer",
+												"subBlockId": 1,
+												"descriptorRanges": []
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 4,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 7,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 3,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 8,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Sampler",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											}
+										]
+									},
+									{
+										"id": 1,
+										"name": "filterData",
+										"elementTypeId": 6,
+										"uniformByteSize": 32,
+										"defaultUniformBuffer": {
+											"role": "uniformData",
+											"set": 0,
+											"binding": 3,
+											"arrayElementBase": 0,
+											"logicalElementStride": 1,
+											"descriptorCount": 1,
+											"descriptorType": "ConstantBuffer",
+											"stageMask": "cs",
+											"flags": []
+										},
+										"rangeBindings": []
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "cs",
+									"entryPoint": "CS_Downsample",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "9728ffa68d34aec13dd2f0982239722d18307e9102bbfe6ad0ae05e6986903c5"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"programId": "Reflections",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "1f55a78a16cfa873fda6d7f4ca68db18fa6954f6ff2fa8b32745de82ccbeb281",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 1,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 16,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 2,
+										"kind": "Array",
+										"name": "Array",
+										"uniformByteSize": 128,
+										"elementTypeId": 1,
+										"elementCount": 8,
+										"elementByteStride": 16,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 3,
+										"kind": "Struct",
+										"name": "FlareData",
+										"uniformByteSize": 144,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "Tint",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Tints",
+												"typeId": 2,
+												"uniformOffset": 16,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": []
+									},
+									{
+										"id": 4,
+										"kind": "ParameterBlock",
+										"name": "ConstantBuffer",
+										"uniformByteSize": 0,
+										"elementTypeId": 3,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "ParameterBlock",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 5,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 6,
+										"kind": "Resource",
+										"name": "SamplerState",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Sampler",
+										"shape": "0",
+										"access": "0",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Sampler",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 7,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "flareData",
+												"typeId": 4,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Input0",
+												"typeId": 5,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "LensSampler",
+												"typeId": 6,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Sampler",
+												"count": 1,
+												"baseIndex": 2
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 7,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "constantBuffer",
+												"subBlockId": 1,
+												"descriptorRanges": []
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 4,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "ps",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 8,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Sampler",
+														"stageMask": "ps",
+														"flags": []
+													}
+												]
+											}
+										]
+									},
+									{
+										"id": 1,
+										"name": "flareData",
+										"elementTypeId": 3,
+										"uniformByteSize": 144,
+										"defaultUniformBuffer": {
+											"role": "uniformData",
+											"set": 0,
+											"binding": 1,
+											"arrayElementBase": 0,
+											"logicalElementStride": 1,
+											"descriptorCount": 1,
+											"descriptorType": "ConstantBuffer",
+											"stageMask": "vs",
+											"flags": []
+										},
+										"rangeBindings": []
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "vs",
+									"entryPoint": "VS_Reflections",
+									"vertexInputSignature": [],
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "f1ad6ae13cd2c1211808cd9c81ef062661d2bbe783f1a38f1f4d3bc2d03aef4d"
+								},
+								{
+									"stage": "ps",
+									"entryPoint": "PS_Reflections",
+									"outputControlPoints": 0,
+									"code": "AwIjBwAAAQAAACgARAAAAAAAAAARAAIAAQAAAAsABgATAAAAR0xTTC5zdGQuNDUwAAAAAA4AAwAAAAAAAQAAAA8ACwAEAAAAAgAAAFBTX1JlZmxlY3Rpb25zAAA0AAAAHQAAAC8AAAAJAAAAEAADAAIAAAAHAAAAAwADAAsAAAABAAAABQAGAAkAAABpbnB1dC5TY3JlZW4AAAAABQAEABsAAABlZGdlAAAAAAUABQAdAAAAaW5wdXQuVVYAAAAABQAEACEAAABJbnB1dDAAAAUABQAlAAAATGVuc1NhbXBsZXIABQAFACkAAABfX3NhbXBsZWQAAAAFAAQALAAAAGJva2VoAAAABQAFAC8AAABpbnB1dC5MaWdodAAFAAoANAAAAGVudHJ5UG9pbnRQYXJhbV9QU19SZWZsZWN0aW9ucwAABQAGAAIAAABQU19SZWZsZWN0aW9ucwAARwAEAAkAAAAeAAAAAgAAAEcAAwAJAAAADQAAAEcABAAdAAAAHgAAAAAAAABHAAMAHQAAAA0AAABHAAQAIQAAACEAAAAEAAAARwAEACEAAAAiAAAAAAAAAEcABAAlAAAAIQAAAAgAAABHAAQAJQAAACIAAAAAAAAARwAEAC8AAAAeAAAAAQAAAEcAAwAvAAAADQAAAEcABAA0AAAAHgAAAAAAAAATAAIAAQAAACEAAwADAAAAAQAAABYAAwAFAAAAIAAAABcABAAGAAAABQAAAAIAAAAgAAQACAAAAAEAAAAGAAAAKwAEAAUAAAARAAAAAACAPysABAAFAAAAFAAAAAAAAAArAAQABQAAABkAAADNzEw/GQAJAB4AAAAFAAAAAQAAAAIAAAAAAAAAAAAAAAEAAAAAAAAAIAAEACAAAAAAAAAAHgAAABoAAgAiAAAAIAAEACQAAAAAAAAAIgAAABsAAwAmAAAAHgAAABcABAAoAAAABQAAAAQAAAAXAAQAKwAAAAUAAAADAAAAIAAEAC4AAAABAAAAKwAAACAABAAzAAAAAwAAACgAAAA7AAQACAAAAAkAAAABAAAAOwAEAAgAAAAdAAAAAQAAADsABAAgAAAAIQAAAAAAAAA7AAQAJAAAACUAAAAAAAAAOwAEAC4AAAAvAAAAAQAAADsABAAzAAAANAAAAAMAAAA2AAUAAQAAAAIAAAAAAAAAAwAAAPgAAgAEAAAAPQAEAAYAAAAHAAAACQAAAJQABQAFAAAAOgAAAAcAAAAHAAAAgwAFAAUAAAA7AAAAEQAAADoAAAAMAAgABQAAADwAAAATAAAAKwAAADsAAAAUAAAAEQAAAIUABQAFAAAAPQAAADwAAAA8AAAAPQAEAAYAAAAXAAAACQAAAI4ABQAGAAAAGAAAABcAAAAZAAAAlAAFAAUAAABAAAAAGAAAABgAAACDAAUABQAAAEEAAAARAAAAQAAAAAwACAAFAAAAQgAAABMAAAArAAAAQQAAABQAAAARAAAAhQAFAAUAAABDAAAAQgAAAEIAAACFAAUABQAAABsAAAA9AAAAQwAAAD0ABAAGAAAAHAAAAB0AAAA9AAQAHgAAAB8AAAAhAAAAPQAEACIAAAAjAAAAJQAAAFYABQAmAAAAJwAAAB8AAAAjAAAAWAAHACgAAAApAAAAJwAAABwAAAACAAAAFAAAAE8ACAArAAAALAAAACkAAAApAAAAAAAAAAEAAAACAAAAPQAEACsAAAAtAAAALwAAAIUABQArAAAAMAAAACwAAAAtAAAAjgAFACsAAAAxAAAAMAAAABsAAABQAAUAKAAAADIAAAAxAAAAFAAAAD4AAwA0AAAAMgAAAP0AAQA4AAEA",
+									"codeHash": "c6c54ec0263c464d6dec338d36060c62bd5c420bfcb3872912ef5a3dc90d64d7"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"programId": "Threshold",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "d267041162184fbb244e39d29726d9cf2728772c2edf0aeeaed7333705d9f9c4",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 8,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 1,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 2,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 3,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 4,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 5,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 8,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 6,
+										"kind": "Struct",
+										"name": "FilterData",
+										"uniformByteSize": 32,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "TexelSize",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Threshold",
+												"typeId": 1,
+												"uniformOffset": 8,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "SoftKnee",
+												"typeId": 2,
+												"uniformOffset": 12,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Scatter",
+												"typeId": 3,
+												"uniformOffset": 16,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Padding",
+												"typeId": 4,
+												"uniformOffset": 20,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "OutputSize",
+												"typeId": 5,
+												"uniformOffset": 24,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": []
+									},
+									{
+										"id": 7,
+										"kind": "ParameterBlock",
+										"name": "ConstantBuffer",
+										"uniformByteSize": 0,
+										"elementTypeId": 6,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "ParameterBlock",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 8,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 9,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 10,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 11,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "filterData",
+												"typeId": 7,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Input0",
+												"typeId": 8,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "AutoExposure",
+												"typeId": 9,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FilterOutput",
+												"typeId": 10,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 3,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 2
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 3
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 11,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "constantBuffer",
+												"subBlockId": 1,
+												"descriptorRanges": []
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 4,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 5,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 3,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 7,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											}
+										]
+									},
+									{
+										"id": 1,
+										"name": "filterData",
+										"elementTypeId": 6,
+										"uniformByteSize": 32,
+										"defaultUniformBuffer": {
+											"role": "uniformData",
+											"set": 0,
+											"binding": 3,
+											"arrayElementBase": 0,
+											"logicalElementStride": 1,
+											"descriptorCount": 1,
+											"descriptorType": "ConstantBuffer",
+											"stageMask": "cs",
+											"flags": []
+										},
+										"rangeBindings": []
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "cs",
+									"entryPoint": "CS_Threshold",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "72f2410d907b2b2b5225ae11e7a1cf802c41357ca7521a180a25b84702280f1e"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"programId": "Upsample",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "dbb6074e91651c3c37d859c6b1159f3d6f568a4fd33a66f8e8ed4dd3483f80d6",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 8,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 1,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 2,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 3,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 4,
+										"kind": "Basic",
+										"name": "float",
+										"uniformByteSize": 4,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 5,
+										"kind": "Basic",
+										"name": "vector",
+										"uniformByteSize": 8,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": []
+									},
+									{
+										"id": 6,
+										"kind": "Struct",
+										"name": "FilterData",
+										"uniformByteSize": 32,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "TexelSize",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Threshold",
+												"typeId": 1,
+												"uniformOffset": 8,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "SoftKnee",
+												"typeId": 2,
+												"uniformOffset": 12,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Scatter",
+												"typeId": 3,
+												"uniformOffset": 16,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Padding",
+												"typeId": 4,
+												"uniformOffset": 20,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "OutputSize",
+												"typeId": 5,
+												"uniformOffset": 24,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": []
+									},
+									{
+										"id": 7,
+										"kind": "ParameterBlock",
+										"name": "ConstantBuffer",
+										"uniformByteSize": 0,
+										"elementTypeId": 6,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "ParameterBlock",
+										"shape": "",
+										"access": "",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 8,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 9,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 10,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 11,
+										"kind": "Resource",
+										"name": "SamplerState",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Sampler",
+										"shape": "0",
+										"access": "0",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Sampler",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 12,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "filterData",
+												"typeId": 7,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Input0",
+												"typeId": 8,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FineLevel",
+												"typeId": 9,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "FilterOutput",
+												"typeId": 10,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 3,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "LensSampler",
+												"typeId": 11,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 4,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "ParameterBlock",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 2
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 3
+											},
+											{
+												"resourceKind": "Sampler",
+												"count": 1,
+												"baseIndex": 4
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 12,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "constantBuffer",
+												"subBlockId": 1,
+												"descriptorRanges": []
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 4,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 6,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 3,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 7,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 4,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 8,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Sampler",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											}
+										]
+									},
+									{
+										"id": 1,
+										"name": "filterData",
+										"elementTypeId": 6,
+										"uniformByteSize": 32,
+										"defaultUniformBuffer": {
+											"role": "uniformData",
+											"set": 0,
+											"binding": 3,
+											"arrayElementBase": 0,
+											"logicalElementStride": 1,
+											"descriptorCount": 1,
+											"descriptorType": "ConstantBuffer",
+											"stageMask": "cs",
+											"flags": []
+										},
+										"rangeBindings": []
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "cs",
+									"entryPoint": "CS_Upsample",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "56f47ec75b5af073f8d4345250c92d7a2ec2d57fbc4edfa7ee25f7d47737547c"
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

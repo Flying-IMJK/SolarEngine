@@ -79,6 +79,10 @@ namespace SE
             {
                 return MaterialParameterSetResult::InvalidValueType;
             }
+            if (m_EnumValues.HasItems() && !m_EnumValues.Contains((int32)value))
+            {
+                return MaterialParameterSetResult::InvalidEnumValue;
+            }
             _asInteger = (int32)value;
             break;
         case MaterialParameterType::Float:
@@ -378,8 +382,11 @@ namespace SE
     {
         m_Type       = param->m_Type;
         m_Name       = param->m_Name;
+        m_Group      = param->m_Group;
         m_ShaderName = param->m_ShaderName;
         m_TypeName   = param->m_TypeName;
+        m_EnumNames  = param->m_EnumNames;
+        m_EnumValues = param->m_EnumValues;
         m_IsPublic = param->m_IsPublic;
         m_Override = param->m_Override;
         m_ParamId = param->m_ParamId;

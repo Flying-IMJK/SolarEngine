@@ -10,14 +10,14 @@ RUNTIME_ADD(
     Artifact/ShaderArtifactReader.cpp
     Artifact/ShaderArtifactWriter.h
     Artifact/ShaderArtifactWriter.cpp
-    Artifact/ShaderArtifactUtil.h
-    Artifact/ShaderArtifactUtil.cpp
 
     ShaderVariantPlanner.h
     ShaderVariantPlanner.cpp
     SlangReflectionBuilder.cpp
     SlangShaderCompiler.h
     SlangShaderCompiler.cpp
+    SlangShaderCompilerUtil.h
+    SlangShaderCompilerUtil.cpp
     SlangShaderFileSystem.h
     SlangShaderFileSystem.cpp
     SlangVertexInputCompiler.h

@@ -32,6 +32,7 @@ namespace SE
         /// <summary>
         /// Returns true if material is an material instance.
         /// </summary>
+        SE_FUNCTION(API())
         virtual bool IsMaterialInstance() const = 0;
 
         /// <summary>
@@ -61,7 +62,7 @@ namespace SE
         virtual List<ShaderMacroGroup>& GetVariantGroups() = 0;
         
         SE_FUNCTION(API())
-        FORCE_INLINE List<ShaderMacroGroup> VariantGroups()
+        FORCE_INLINE List<ShaderMacroGroup>& VariantGroups()
         {
             return GetVariantGroups();
         };
@@ -69,6 +70,7 @@ namespace SE
         /// <summary>
         /// Gets the material parameters collection.
         /// </summary>
+        SE_FUNCTION(API())
         const List<MaterialParameter>& GetParameters() const
         {
             return Params;

@@ -140,10 +140,19 @@ namespace SE
                 return;
             }
 
-            param.m_IsPublic = baseParam.m_IsPublic;
+            if (baseParam.m_EnumValues.HasItems() && !baseParam.m_EnumValues.Contains(param._asInteger))
+            {
+                OnBaseParamsChanged();
+                return;
+            }
+
+            param.m_IsPublic   = baseParam.m_IsPublic;
             param.m_Name       = baseParam.m_Name;
+            param.m_Group      = baseParam.m_Group;
             param.m_ShaderName = baseParam.m_ShaderName;
             param.m_TypeName   = baseParam.m_TypeName;
+            param.m_EnumNames  = baseParam.m_EnumNames;
+            param.m_EnumValues = baseParam.m_EnumValues;
         }
 
         // Params are valid
@@ -199,9 +208,14 @@ namespace SE
                 {
                     // Restore value
                     const Variant value = oldParam.GetValue();
-                    if (param->TrySetValue(value) == MaterialParameterSetResult::Success)
+                    const MaterialParameterSetResult result = param->TrySetValue(value);
+                    if (result == MaterialParameterSetResult::Success)
                     {
                         param->SetIsOverride(oldParam.GetIsOverride());
+                    }
+                    else if (result == MaterialParameterSetResult::InvalidEnumValue && oldParam.GetIsOverride())
+                    {
+                        LOG_WARNING("Render", "Removed enum value for '{0}' in '{1}', inheriting the parent value.", param->GetName(), ToString());
                     }
                 }
                 else
