@@ -137,7 +137,7 @@ namespace SE
 		/// </summary>
 		/// <param name="text">Input text</param>
 		/// <param name="value">Result value</param>
-		/// <returns>True if cannot parse text, otherwise false</returns>
+		/// <returns>True if the text was parsed successfully, otherwise false.</returns>
 		static bool Parse(const StringView& text, UID& value);
 
 		/// <summary>
@@ -145,7 +145,7 @@ namespace SE
 		/// </summary>
 		/// <param name="text">Input text</param>
 		/// <param name="value">Result value</param>
-		/// <returns>True if cannot parse text, otherwise false</returns>
+		/// <returns>True if the text was parsed successfully, otherwise false.</returns>
 		static bool Parse(const StringAnsiView& text, UID& value);
 
 		/// <summary>

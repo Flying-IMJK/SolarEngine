@@ -97,57 +97,53 @@ namespace SE
 		return UUIDToString<Char>(CachedGuidDigits, buffer, *this, format);
 	}
 
-	template<typename StringType, typename StringViewType>
-	inline bool UUIDParse(const StringViewType& text, UID& value)
+	template<typename CharType>
+	inline bool UUIDParse(const CharType* text, int32 length, UID& value)
 	{
-		switch (text.Length())
+		if (length == 38)
 		{
-			// FormatType::N
-		case 32:
+			const bool braces = text[0] == '{' && text[37] == '}';
+			const bool parentheses = text[0] == '(' && text[37] == ')';
+			if (!braces && !parentheses)
+				return false;
+			++text;
+			length -= 2;
+		}
+		if (length != 32 && length != 36)
+			return false;
+
+		// String views need not be null-terminated. Collect the 32 digits in N format.
+		CharType digits[33] = {};
+		int32 index = 0;
+		for (int32 i = 0; i < length; i++)
 		{
-			return
-				StringUtils::ParseHex(*text + 0, 8, &value.A) ||
-					StringUtils::ParseHex(*text + 8, 8, &value.B) ||
-					StringUtils::ParseHex(*text + 16, 8, &value.C) ||
-					StringUtils::ParseHex(*text + 24, 8, &value.D);
+			if (length == 36 && (i == 8 || i == 13 || i == 18 || i == 23))
+			{
+				if (text[i] != '-')
+					return false;
+				continue;
+			}
+
+			// ParseHex accepts a 0x prefix and stops at embedded nulls.
+			if (text[i] == 0 || text[i] == 'x')
+				return false;
+			digits[index++] = text[i];
 		}
-			// FormatType::D
-		case 36:
-		{
-			StringType b = StringType(text.Substring(9, 4)) + text.Substring(14, 4);
-			StringType c = StringType(text.Substring(19, 4)) + text.Substring(24, 4);
-			return
-				StringUtils::ParseHex(*text + 0, 8, &value.A) ||
-					StringUtils::ParseHex(*b, &value.B) ||
-					StringUtils::ParseHex(*c, &value.C) ||
-					StringUtils::ParseHex(*text + 28, 8, &value.D);
-		}
-			// FormatType::B
-			// FormatType::P
-		case 38:
-		{
-			StringType b = StringType(text.Substring(10, 4)) + text.Substring(15, 4);
-			StringType c = StringType(text.Substring(20, 4)) + text.Substring(25, 4);
-			return
-				text[0] != text[text.Length() - 1] ||
-					StringUtils::ParseHex(*text + 1, 8, &value.A) ||
-					StringUtils::ParseHex(*b, &value.B) ||
-					StringUtils::ParseHex(*c, &value.C) ||
-					StringUtils::ParseHex(*text + 29, 8, &value.D);
-		}
-		default:
-			return true;
-		}
+
+		return StringUtils::ParseHex(digits, 8, &value.A) &&
+			StringUtils::ParseHex(digits + 8, 8, &value.B) &&
+			StringUtils::ParseHex(digits + 16, 8, &value.C) &&
+			StringUtils::ParseHex(digits + 24, 8, &value.D);
 	}
 
 	bool UID::Parse(const StringView& text, UID& value)
 	{
-		return UUIDParse<String, StringView>(text, value);
+		return UUIDParse(*text, text.Length(), value);
 	}
 
 	bool UID::Parse(const StringAnsiView& text, UID& value)
 	{
-		return UUIDParse<StringAnsi, StringAnsiView>(text, value);
+		return UUIDParse(*text, text.Length(), value);
 	}
 
 }

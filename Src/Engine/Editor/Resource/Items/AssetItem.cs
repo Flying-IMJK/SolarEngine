@@ -50,6 +50,21 @@ namespace SE.Editor
         }
 
         /// <inheritdoc />
+        protected override void OnBuildTooltipText(StringBuilder sb)
+        {
+            base.OnBuildTooltipText(sb);
+
+            if (TypeId != null)
+            {
+                sb.Append("Asset Type: ").AppendLine(TypeId.Name);
+            }
+            if (Id != Guid.Empty)
+            {
+                sb.Append("Asset ID: ").Append(Id).AppendLine();
+            }
+        }
+
+        /// <inheritdoc />
         /*public override void OnTooltipShown(Tooltip tooltip)
         {
             base.OnTooltipShown(tooltip);

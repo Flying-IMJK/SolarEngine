@@ -329,25 +329,28 @@ namespace SE
                     continue;
                 }
 
-                const char* names[] = {"ShadeMaterialDomain", "ShadeMaterialBlendMode", "ShadeMaterialShadingModel", "ShadeMaterialCullMode"};
-                const int32 maximum[] = {7, 3, 3, 2};
-                int32 values[4] = {};
-                bool found[4] = {};
+                int fieldCount = 4;
+                const char* names[] = {"ShadeMaterialDomain",
+                    "ShadeMaterialBlendMode",
+                    "ShadeMaterialShadingModel",
+                    "ShadeMaterialCullMode"};
+
+                int32 values[4] = {-1, -1, -1, -1};
                 for (uint32 attributeIndex = 0; attributeIndex < type->getUserAttributeCount(); attributeIndex++)
                 {
                     slang::Attribute* attribute = type->getUserAttributeByIndex(attributeIndex);
-                    for (int32 field = 0; field < 4; field++)
+                    for (int field = 0; field < fieldCount; field++)
                     {
                         if (!SlangShaderCompilerUtil::IsAttribute(attribute, names[field]))
                         {
                             continue;
                         }
-                        if (found[field] || attribute->getArgumentCount() != 1 || !SlangShaderCompilerUtil::ReadAttributeInt(attribute, 0, values[field]) || values[field] < 0 || values[field] > maximum[field])
+
+                        if (values[field] != -1 || !SlangShaderCompilerUtil::ReadAttributeInt(attribute, 0, values[field]))
                         {
                             error = String::Format(SE_TEXT("Invalid or duplicated material attribute: {0}"), StringAnsiView(names[field]));
                             return false;
                         }
-                        found[field] = true;
                     }
                     if (SlangShaderCompilerUtil::IsAttribute(attribute, "ShaderMaterialMacroGroup"))
                     {
@@ -367,9 +370,9 @@ namespace SE
                         material.MaterialVariantGroups.Add(group);
                     }
                 }
-                for (int32 field = 0; field < 4; field++)
+                for (int32 field = 0; field < fieldCount; field++)
                 {
-                    if (!found[field])
+                    if (values[field] == -1)
                     {
                         error = String::Format(SE_TEXT("Missing required material attribute: {0}"), StringAnsiView(names[field]));
                         return false;

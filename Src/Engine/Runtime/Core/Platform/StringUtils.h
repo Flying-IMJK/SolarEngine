@@ -178,8 +178,8 @@ namespace SE
 
         // Parse text to unsigned integer value
         // @param str String to parse
-        // @return Result value
-        // @returns False if cannot convert data, otherwise false
+        // @param result Parsed value
+        // @returns False if cannot convert data, otherwise true
         template<typename CharType>
         static bool ParseHex(const CharType *str, uint32 *result)
         {
@@ -212,8 +212,8 @@ namespace SE
         // Parse text to unsigned integer value
         // @param str String to parse
         // @param length Text length
-        // @return Result value
-        // @returns False if cannot convert data, otherwise false
+        // @param result Parsed value
+        // @returns False if cannot convert data, otherwise true
         template<typename CharType>
         static bool ParseHex(const CharType *str, int32 length, uint32 *result)
         {
@@ -247,7 +247,7 @@ namespace SE
         // Parse text to scalar value
         // @param str String to parse
         // @return Result value
-        // @returns False if cannot convert data, otherwise false
+        // @returns False if cannot convert data, otherwise true
         template<typename T, typename U>
         static bool Parse(const T *str, U *result)
         {
@@ -268,7 +268,7 @@ namespace SE
         // @param str String to parse
         // @param length Text length to read
         // @return Result value
-        // @returns False if cannot convert data, otherwise false
+        // @returns False if cannot convert data, otherwise true
         template<typename T, typename U>
         static bool Parse(const T *str, uint32 length, U *result)
         {
@@ -288,7 +288,7 @@ namespace SE
         // Parse Unicode text to float value
         // @param str String to parse
         // @return Result value
-        // @returns False if cannot convert data, otherwise false
+        // @returns False if cannot convert data, otherwise true
         static bool Parse(const Char *str, float *result);
 
         static bool Parse(const char *str, float *result);
@@ -296,7 +296,7 @@ namespace SE
 		// Parse Unicode text to double value
 		// @param str String to parse
 		// @return Result value
-		// @returns False if cannot convert data, otherwise false
+		// @returns False if cannot convert data, otherwise true
 		static bool Parse(const Char *str, double *result);
 
 		static bool Parse(const char *str, double *result);

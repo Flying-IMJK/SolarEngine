@@ -22,17 +22,9 @@ namespace SE.Editor
         {
             base.OnBuildTooltipText(sb);
 
-            TextureBase asset = AssetContent.Load<TextureBase>(Id, 100);
-            if (asset != null)
+            if (AssetContent.GetAsset(Id) is TextureBase asset && asset.IsLoaded())
             {
-                // sb.Append("Format: ").Append(PixelFormatGetString(asset.Format())).AppendLine();
-                sb.Append("Size: ").Append(asset.Width()).Append('x').Append(asset.Height());
-                // if (asset.GetArraySize() != 1)
-                // {
-                //     sb.Append('[').Append(asset.GetArraySize()).Append(']');
-                // }
-                sb.AppendLine();
-                // sb.Append("Mip Levels: ").Append(asset.GetMipLevels()).AppendLine();
+                sb.Append("Size: ").Append(asset.Width()).Append('x').Append(asset.Height()).AppendLine();
             }
         }
     }

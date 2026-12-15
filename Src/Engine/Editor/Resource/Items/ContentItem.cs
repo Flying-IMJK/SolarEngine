@@ -82,6 +82,13 @@ namespace SE.Editor
         /// <summary>The default height.</summary>
         public const int DefaultHeight = DefaultThumbnailSize + 2 * DefaultMarginSize + DefaultTextHeight;
 
+        internal const int TileTextLines = 3;
+        internal const float TileTextScale = 0.95f;
+
+        private string m_TileName;
+        private string m_TileText;
+        private float m_TileTextWidth;
+        private Font m_TileFont;
         private ContentFolder m_ParentFolder;
         private bool m_IsMouseDown;
         private Float2 m_MouseDownStartPos;
@@ -195,10 +202,12 @@ namespace SE.Editor
             }
         }
 
-        /// <summary>Updates the tooltip text text.</summary>
+        /// <summary>Builds the tooltip when the hover delay expires.</summary>
         public virtual void UpdateTooltipText()
         {
-            // Native tooltip text builder is commented out.
+            StringBuilder sb = new StringBuilder();
+            OnBuildTooltipText(sb);
+            TooltipText = sb.ToString();
         }
 
         /// <summary>Tries to find the item at the specified path.</summary>
@@ -247,8 +256,7 @@ namespace SE.Editor
                 {
                     case ContentViewType.Tiles:
                         {
-                            float textHeight = DefaultTextHeight * size.X / DefaultWidth;
-                            return new Rectangle(0, size.Y - textHeight, size.X, textHeight);
+                            return new Rectangle(0, size.X, size.X, size.Y - size.X);
                         }
                     case ContentViewType.List:
                         {
@@ -377,6 +385,59 @@ namespace SE.Editor
             }
         }
 
+        private static string FormatTileName(string name, Font font, float width)
+        {
+            TextLayoutOptions measure = TextLayoutOptions.Default;
+            measure.Scale = TileTextScale;
+            if (font.MeasureText(name, measure).X <= width)
+            {
+                return name;
+            }
+
+            TextLayoutOptions layout = measure;
+            layout.Bounds = new Rectangle(0, 0, width, float.MaxValue);
+            layout.TextWrapping = TextWrapping.WrapWords;
+            FontLineCache[] lines = font.ProcessText(name, layout);
+            // A name without word boundaries can exceed the width even with word wrapping.
+            for (int i = 0; i < Math.Min(lines.Length, TileTextLines); i++)
+            {
+                FontLineCache line = lines[i];
+                string wordLine = name.Substring(line.FirstCharIndex, line.LastCharIndex - line.FirstCharIndex + 1);
+                if (font.MeasureText(wordLine, measure).X > width)
+                {
+                    layout.TextWrapping = TextWrapping.WrapChars;
+                    lines = font.ProcessText(name, layout);
+                    break;
+                }
+            }
+
+            StringBuilder result = new StringBuilder();
+            for (int i = 0; i < Math.Min(lines.Length, TileTextLines); i++)
+            {
+                if (i > 0)
+                {
+                    result.Append('\n');
+                }
+                int start = lines[i].FirstCharIndex;
+                int length = lines[i].LastCharIndex - start + 1;
+                if (i == TileTextLines - 1 && lines.Length > TileTextLines)
+                {
+                    const string ellipsis = "...";
+                    while (length > 0 && font.MeasureText(name.Substring(start, length) + ellipsis, measure).X > width)
+                    {
+                        length--;
+                    }
+                    result.Append(name, start, length);
+                    result.Append(ellipsis);
+                }
+                else
+                {
+                    result.Append(name, start, length);
+                }
+            }
+            return result.ToString();
+        }
+
         /// <inheritdoc />
         public override void Draw()
         {
@@ -393,6 +454,13 @@ namespace SE.Editor
             Rectangle textRect = TextRectangle;
             Rectangle thumbnailRect = Rectangle.Empty;
             TextAlignment nameAlignment = TextAlignment.Near;
+            TextAlignment verticalAlignment = TextAlignment.Center;
+            TextWrapping wrapping = TextWrapping.WrapWords;
+            string name = ShortName;
+            if (ShowFileExtension || view.ShowFileExtensions)
+            {
+                name = FileName;
+            }
 
             switch (view.ViewType)
             {
@@ -401,6 +469,21 @@ namespace SE.Editor
                         float thumbnailSize = size.X;
                         thumbnailRect = new Rectangle(0, 0, thumbnailSize, thumbnailSize);
                         nameAlignment = TextAlignment.Center;
+                        verticalAlignment = TextAlignment.Near;
+                        wrapping = TextWrapping.NoWrap;
+                        if (IsFolder)
+                        {
+                            name = FileName;
+                        }
+                        float textWidth = textRect.Width - DefaultMarginSize;
+                        if (m_TileName != name || m_TileTextWidth != textWidth || m_TileFont != style.FontMedium)
+                        {
+                            m_TileText = FormatTileName(name, style.FontMedium, textWidth);
+                            m_TileName = name;
+                            m_TileTextWidth = textWidth;
+                            m_TileFont = style.FontMedium;
+                        }
+                        name = m_TileText;
 
                         if (this is ContentFolder)
                         {
@@ -453,6 +536,8 @@ namespace SE.Editor
                                 Render2D.DrawRectangle(clientRect, style.BackgroundHighlighted, 1.0f);
                             }
                         }
+                        textRect.Y += DefaultMarginSize;
+                        textRect.Height -= DefaultMarginSize;
                         break;
                     }
                 case ContentViewType.List:
@@ -478,16 +563,25 @@ namespace SE.Editor
             }
 
             Render2D.PushClip(textRect);
-            Render2D.RenderText(style.FontMedium,
-                ShowFileExtension || view.ShowFileExtensions ? FileName : ShortName,
-                textRect, style.TextColor, nameAlignment, TextAlignment.Center,
-                TextWrapping.WrapWords, 1.0f, 0.95f);
+            Render2D.RenderText(style.FontMedium, name, textRect, style.TextColor, nameAlignment, verticalAlignment,
+                wrapping, 1.0f, TileTextScale);
             Render2D.PopClip();
+        }
+
+        public override void OnMouseEnter(Float2 location)
+        {
+            if (ShowTooltip())
+            {
+                Tooltip ??= new ContentItemTooltip();
+            }
+            base.OnMouseEnter(location);
         }
 
         public override bool OnMouseDown(Float2 location, MouseButton button)
         {
             Focus();
+            SetUpdate(ref m_TooltipUpdate, null);
+            Tooltip?.OnMouseLeaveControl(this);
             if (button == MouseButton.Left)
             {
                 m_IsMouseDown = true;
@@ -524,6 +618,7 @@ namespace SE.Editor
 
         public override void OnMouseMove(Float2 location)
         {
+            base.OnMouseMove(location);
             if (m_IsMouseDown && Float2.Distance(m_MouseDownStartPos, location) > 10.0f)
             {
                 m_IsMouseDown = false;
@@ -541,6 +636,7 @@ namespace SE.Editor
             }
 
             base.OnMouseLeave();
+            Tooltip = null;
         }
 
         /// <inheritdoc />
@@ -645,14 +741,71 @@ namespace SE.Editor
         /// <inheritdoc />
         protected override bool ShowTooltip()
         {
+            return Parent is ContentView && this is not NewItem && !m_IsMouseDown;
+        }
+
+        public override bool OnShowTooltip(out string text, out Float2 location, out Rectangle area)
+        {
+            UpdateTooltipText();
+            if (!base.OnShowTooltip(out text, out location, out area) || string.IsNullOrEmpty(text) || Tooltip is not ContentItemTooltip tooltip)
+            {
+                return false;
+            }
+
+            location = PointFromScreen(Input.MouseScreenPosition) + new Float2(15, 10);
+            tooltip.SetItem(this);
             return true;
         }
 
-        /// <summary>Called when building tooltip text.</summary>
+        /// <summary>Writes the title and category, followed by one "Label: Value" per line.</summary>
         /// <param name="sb">The output string builder.</param>
         protected virtual void OnBuildTooltipText(StringBuilder sb)
         {
-            // Native tooltip text building is commented out.
+            if (this is AssetItem)
+            {
+                sb.AppendLine(ShortName);
+                sb.AppendLine(Editor.Instance.AssetDatabase.GetProxy(this)?.Name ?? SearchFilter.ToString());
+            }
+            else if (IsFolder)
+            {
+                sb.AppendLine(FileName);
+                sb.AppendLine("Folder");
+            }
+            else
+            {
+                sb.AppendLine(FileName);
+                sb.AppendLine("File");
+            }
+
+            // Use the browser hierarchy so mounted folders keep their displayed names.
+            ContentFolder directory = this as ContentFolder ?? ParentFolder;
+            Stack<string> parts = new Stack<string>();
+            while (directory != null)
+            {
+                parts.Push(directory.FileName);
+                directory = directory.ParentFolder;
+            }
+            sb.Append("Path: ").AppendJoin('/', parts).AppendLine();
+            if (IsFolder)
+            {
+                return;
+            }
+
+            sb.Append("File: ").AppendLine(FileName);
+            FileInfo file = new FileInfo(Path);
+            if (file.Exists)
+            {
+                double size = file.Length;
+                string[] units = { "B", "KiB", "MiB", "GiB" };
+                int unit = 0;
+                while (size >= 1024 && unit < units.Length - 1)
+                {
+                    size /= 1024;
+                    unit++;
+                }
+                sb.AppendLine($"Disk Size: {size:0.##} {units[unit]}");
+                sb.AppendLine($"Modified: {file.LastWriteTime:yyyy/MM/dd HH:mm}");
+            }
         }
     }
 

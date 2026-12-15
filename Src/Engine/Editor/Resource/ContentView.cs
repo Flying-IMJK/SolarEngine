@@ -758,15 +758,18 @@ namespace SE.Editor
                         }
                         int xSpace = 4;
                         float itemsWidth = width / Math.Max(itemsToFit, 1) - xSpace;
-                        float itemsHeight = itemsWidth / defaultItemsWidth * (ContentItem.DefaultHeight * viewScale);
                         float flooredItemsWidth = MathF.Floor(itemsWidth);
-                        float flooredItemsHeight = MathF.Floor(itemsHeight);
+                        // The thumbnail scales with the grid, but the label uses a fixed font size.
+                        TextLayoutOptions layout = TextLayoutOptions.Default;
+                        layout.Scale = ContentItem.TileTextScale;
+                        float lineHeight = Style.Current.FontMedium.MeasureText("Ag", layout).Y;
+                        float itemsHeight = flooredItemsWidth + MathF.Ceiling(lineHeight * ContentItem.TileTextLines) + 2 * ContentItem.DefaultMarginSize;
                         x = itemsToFit == 1 ? 1.0f : itemsWidth / itemsToFit + xSpace;
                         for (int i = 0; i < m_Children.Count; i++)
                         {
                             Control child = m_Children[i];
                             child.Bounds = new Rectangle(MathF.Floor(x), MathF.Floor(y),
-                                flooredItemsWidth, flooredItemsHeight);
+                                flooredItemsWidth, itemsHeight);
 
                             x += (itemsWidth + xSpace) + (itemsWidth + xSpace) / itemsToFit;
                             if (x + itemsWidth > width)
@@ -775,9 +778,9 @@ namespace SE.Editor
                                 y += itemsHeight + 7.0f;
                             }
                         }
-                        if (x > 0.0f)
+                        if (m_Children.Count > 0)
                         {
-                            y += itemsHeight;
+                            y = m_Children[m_Children.Count - 1].Bounds.Bottom + 7.0f;
                         }
                         break;
                     }

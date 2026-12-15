@@ -121,7 +121,7 @@ namespace SE
             {
                 // Try parse as Guid in format `N` (32 hex chars)
                 UID id;
-                if (!UID::Parse(node.GetStringAnsiView(), id))
+                if (UID::Parse(node.GetStringAnsiView(), id))
                 {
                     output.Add(id);
                 }

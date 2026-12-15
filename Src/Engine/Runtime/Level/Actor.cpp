@@ -166,7 +166,7 @@ namespace SE
                 return false;
             }
             UID id;
-            if (UID::Parse(value["ID"].GetStringAnsiView(), id) || !id.IsValid() || parents.ContainsKey(id))
+            if (!UID::Parse(value["ID"].GetStringAnsiView(), id) || !id.IsValid() || parents.ContainsKey(id))
             {
                 return false;
             }
@@ -199,7 +199,7 @@ namespace SE
                 return false;
             }
             UID parent = UID::Empty;
-            if (value.HasMember("ParentID") && (!value["ParentID"].IsString() || value["ParentID"].GetStringLength() != 32 || UID::Parse(value["ParentID"].GetStringAnsiView(), parent)))
+            if (value.HasMember("ParentID") && (!value["ParentID"].IsString() || value["ParentID"].GetStringLength() != 32 || !UID::Parse(value["ParentID"].GetStringAnsiView(), parent)))
             {
                 return false;
             }

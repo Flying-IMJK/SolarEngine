@@ -263,7 +263,13 @@ namespace SE.Editor
         /// <inheritdoc />
         protected override void OnBuildTooltipText(StringBuilder sb)
         {
-            // Native tooltip text body is commented out.
+            base.OnBuildTooltipText(sb);
+
+            DirectoryInfo directory = new DirectoryInfo(Path);
+            if (directory.Exists)
+            {
+                sb.AppendLine($"Modified: {directory.LastWriteTime:yyyy/MM/dd HH:mm}");
+            }
         }
 
         /// <inheritdoc />

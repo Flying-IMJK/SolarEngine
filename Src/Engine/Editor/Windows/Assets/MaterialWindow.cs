@@ -19,55 +19,82 @@ namespace SE.Editor
         /// <summary>
         /// The existing property editors read and write parameters by identity, never by display name.
         /// </summary>
-        private sealed class ParameterValues : ValueContainer
+        internal sealed class ParameterValues : ValueContainer
         {
-            private readonly MaterialWindow m_Window;
+            private readonly Func<MaterialBase> m_GetMaterial;
+            private readonly Action<string> m_OnEdit;
             private readonly Guid m_Id;
 
-            public ParameterValues(MaterialWindow window, Guid id, Type type) : base(type)
+            public ParameterValues(Func<MaterialBase> getMaterial, Action<string> onEdit, Guid id, Type type) : base(type)
             {
-                m_Window = window;
+                m_GetMaterial = getMaterial;
+                m_OnEdit = onEdit;
                 m_Id = id;
                 Add(null);
                 Refresh(null);
             }
 
+            internal static Type GetValueType(MaterialParameterType type)
+            {
+                return type switch
+                {
+                    MaterialParameterType.Bool => typeof(bool),
+                    MaterialParameterType.Integer => typeof(int),
+                    MaterialParameterType.Float => typeof(float),
+                    MaterialParameterType.Vector2 => typeof(Float2),
+                    MaterialParameterType.Vector3 => typeof(Float3),
+                    MaterialParameterType.Vector4 => typeof(Float4),
+                    MaterialParameterType.Color => typeof(Color),
+                    MaterialParameterType.Matrix => typeof(Matrix),
+                    MaterialParameterType.Texture => typeof(Texture),
+                    MaterialParameterType.NormalMap => typeof(Texture),
+                    MaterialParameterType.CubeTexture => typeof(CubeTexture),
+                    _ => null,
+                };
+            }
+
             public override void Refresh(ValueContainer instanceValues)
             {
-                if (m_Window.CanEditMaterial)
+                MaterialBase material = m_GetMaterial();
+                if (material != null)
                 {
-                    MaterialBase material = m_Window.Asset;
                     MaterialParameter parameter = material.GetParameter(m_Id);
                     // The instance stores a snapshot; display the effective parent value while inheritance is enabled.
                     while (material is MaterialInstance instance && parameter != null && !parameter.IsOverride)
                     {
                         material = instance.GetBaseMaterial();
-                        parameter = material != null && material.IsLoaded() ? material.GetParameter(m_Id) : null;
+                        if (material == null || !material.IsLoaded())
+                        {
+                            return;
+                        }
+                        parameter = material.GetParameter(m_Id);
                     }
-                    this[0] = parameter != null ? parameter.Value : null;
+                    if (parameter != null)
+                    {
+                        this[0] = parameter.Value;
+                    }
                 }
             }
 
             public override void Set(ValueContainer instanceValues, object value)
             {
-                MaterialParameter parameter = m_Window.CanEditMaterial ? m_Window.Asset.GetParameter(m_Id) : null;
+                MaterialParameter parameter = m_GetMaterial()?.GetParameter(m_Id);
                 if (parameter != null && parameter.IsPublic && parameter.TrySetValue(value) == MaterialParameterSetResult.Success)
                 {
                     parameter.IsOverride = true;
                     this[0] = parameter.Value;
-                    m_Window.m_Error = null;
-                    m_Window.MarkAsEdited();
+                    m_OnEdit(null);
                 }
                 else
                 {
-                    m_Window.m_Error = "Cannot edit this parameter. Its type or material declaration may have changed.";
+                    m_OnEdit("Cannot edit this parameter. Its type or material declaration may have changed.");
                     Refresh(instanceValues);
                 }
             }
 
             public bool SetOverride(bool enabled)
             {
-                MaterialParameter parameter = m_Window.CanEditMaterial ? m_Window.Asset.GetParameter(m_Id) : null;
+                MaterialParameter parameter = m_GetMaterial()?.GetParameter(m_Id);
                 if (parameter == null)
                 {
                     return false;
@@ -75,12 +102,11 @@ namespace SE.Editor
                 Refresh(null);
                 if (enabled && !parameter.IsOverride && parameter.TrySetValue(this[0]) != MaterialParameterSetResult.Success)
                 {
-                    m_Window.m_Error = "Cannot copy the inherited parameter value.";
+                    m_OnEdit("Cannot copy the inherited parameter value.");
                     return false;
                 }
                 parameter.IsOverride = enabled;
-                m_Window.m_Error = null;
-                m_Window.MarkAsEdited();
+                m_OnEdit(null);
                 Refresh(null);
                 return true;
             }
@@ -89,7 +115,7 @@ namespace SE.Editor
             public override void Set(ValueContainer instanceValues) => Set(instanceValues, this[0]);
         }
 
-        private sealed class ParameterEnumEditor : CustomEditor
+        internal sealed class ParameterEnumEditor : CustomEditor
         {
             private readonly string[] m_Names;
             private readonly int[] m_Values;
@@ -132,6 +158,24 @@ namespace SE.Editor
             private readonly Dictionary<Guid, CheckablePropertyNameLabel> m_Overrides = new();
             private readonly List<(ShaderMacroGroup Group, ComboBox Selector, CheckablePropertyNameLabel Label)> m_VariantSelectors = new();
             private bool m_Refreshing;
+
+            private MaterialBase GetEditableMaterial()
+            {
+                if (!m_Window.CanEditMaterial)
+                {
+                    return null;
+                }
+                return m_Window.Asset;
+            }
+
+            private void OnParameterEdited(string error)
+            {
+                m_Window.m_Error = error;
+                if (error == null)
+                {
+                    m_Window.MarkAsEdited();
+                }
+            }
 
             public override void Initialize(LayoutElementsContainer layout)
             {
@@ -233,27 +277,13 @@ namespace SE.Editor
                     }
 
                     MaterialParameter parameter = m_Window.Asset.GetParameter(id);
-                    Type valueType = type switch
-                    {
-                        MaterialParameterType.Bool => typeof(bool),
-                        MaterialParameterType.Integer => typeof(int),
-                        MaterialParameterType.Float => typeof(float),
-                        MaterialParameterType.Vector2 => typeof(Float2),
-                        MaterialParameterType.Vector3 => typeof(Float3),
-                        MaterialParameterType.Vector4 => typeof(Float4),
-                        MaterialParameterType.Color => typeof(Color),
-                        MaterialParameterType.Matrix => typeof(Matrix),
-                        MaterialParameterType.Texture => typeof(Texture),
-                        MaterialParameterType.NormalMap => typeof(Texture),
-                        MaterialParameterType.CubeTexture => typeof(CubeTexture),
-                        _ => null,
-                    };
+                    Type valueType = ParameterValues.GetValueType(type);
                     if (valueType == null)
                     {
                         parameterLayout.Label(name + " (unsupported parameter type)");
                         continue;
                     }
-                    ParameterValues values = new ParameterValues(m_Window, id, valueType);
+                    ParameterValues values = new ParameterValues(GetEditableMaterial, OnParameterEdited, id, valueType);
                     CheckablePropertyNameLabel label = null;
                     if (m_Window.Asset.IsMaterialInstance())
                     {

@@ -34,25 +34,30 @@ namespace SE.Editor
         {
             base.OnBuildTooltipText(sb);
 
-            Model asset = AssetContent.Load<Model>(Id, 100);
-            if (asset != null)
+            if (AssetContent.GetAsset(Id) is not Model asset || !asset.IsLoaded())
             {
-                // var lods = asset.LODs;
-                // int triangleCount = 0;
-                // int vertexCount = 0;
-                // for (int lodIndex = 0; lodIndex < lods.Count; lodIndex++)
-                // {
-                //     ModelLOD lod = lods[lodIndex];
-                //     for (int meshIndex = 0; meshIndex < lod.Meshes.Count; meshIndex++)
-                //     {
-                //         Mesh mesh = lod.Meshes[meshIndex];
-                //         triangleCount += mesh.GetTriangleCount();
-                //         vertexCount += mesh.GetVertexCount();
-                //     }
-                // }
-                // sb.Append("LODs: ").Append(lods.Count).AppendLine();
-                // sb.Append("Triangles: ").Append(triangleCount).AppendLine();
-                // sb.Append("Vertices: ").Append(vertexCount).AppendLine();
+                return;
+            }
+
+            int lods = asset.GetLODsCount();
+            sb.Append("LODs: ").Append(lods).AppendLine();
+            // LOD 0 is available only when all levels have finished streaming.
+            if (lods > 0 && asset.LoadedLODs == lods)
+            {
+                asset.GetMeshes(out MeshBase[] meshes, 0);
+                if (meshes == null)
+                {
+                    return;
+                }
+                int triangles = 0;
+                int vertices = 0;
+                foreach (MeshBase mesh in meshes)
+                {
+                    triangles += mesh.TriangleCount;
+                    vertices += mesh.VertexCount;
+                }
+                sb.Append("LOD 0 Triangles: ").Append(triangles).AppendLine();
+                sb.Append("LOD 0 Vertices: ").Append(vertices).AppendLine();
             }
         }
     }
