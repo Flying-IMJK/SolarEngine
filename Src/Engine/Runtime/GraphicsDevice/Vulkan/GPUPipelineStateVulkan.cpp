@@ -1140,12 +1140,14 @@ namespace SE
     }
 
     void GraphicsPipelineStateVulkan::OnReleaseGPU()
-	{
-		ReleasePipelines();
-		m_Program = nullptr;
-		m_Layout = nullptr;
-		m_MemoryUsage = 0;
-	}
+    {
+        ReleasePipelines();
+        // A new program can change the descriptor layout when this pipeline is reused.
+        ReleaseDescriptorState();
+        m_Program     = nullptr;
+        m_Layout      = nullptr;
+        m_MemoryUsage = 0;
+    }
 
     void GraphicsPipelineStateVulkan::ReleasePipelines()
     {

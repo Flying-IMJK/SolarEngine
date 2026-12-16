@@ -53,9 +53,8 @@ namespace SE
                                                                 const ShaderBindingResource&        resource,
                                                                 const VulkanDescriptorBinding& binding);
 
-        void                               ReleaseDescriptorState();
-
     protected:
+        void                              ReleaseDescriptorState();
         PipelineLayoutVulkan*             m_Layout                        = nullptr;
 
     private:

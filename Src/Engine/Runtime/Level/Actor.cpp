@@ -4,10 +4,12 @@
 #include "Runtime/Core/Scripting/ManagedCLR/CLRClass.h"
 #include <Runtime/Core/Profiler/ProfilerCPU.h>
 #include <Runtime/Core/Scripting/Scripting.h>
-#include <Runtime/Core/Serialization/JsonTools.h>
 #include <Runtime/Core/Serialization/JsonWriters.hpp>
+#include <Runtime/Core/Serialization/MemoryReadStream.h>
+#include <Runtime/Core/Serialization/MemoryWriteStream.h>
 #include <Runtime/Core/Serialization/Serialization.h>
 #include <Runtime/Core/Thread/Threading.h>
+#include <Runtime/Core/Types/Collections/HashSet.h>
 #include <Runtime/Level/Level.h>
 #include <Runtime/Level/SceneObjectsFactory.h>
 #include <Runtime/Resource/AssetContent.h>
@@ -41,6 +43,10 @@ namespace SE
 
     Actor::~Actor() = default;
 
+    static constexpr int32 ActorClipboardEngineBuild = 1;
+    // Engine build, object count and JSON size, excluding the variable-length ID list.
+    static constexpr int32 ActorClipboardFixedSize = 3 * sizeof(int32);
+
     List<byte> Actor::ToBytes(const List<Actor*>& actors)
     {
         List<byte> result;
@@ -48,10 +54,11 @@ namespace SE
         {
             return result;
         }
-        List<UID> ids;
+        List<UID>    ids(actors.Count());
+        HashSet<UID> usedIds;
         for (Actor* actor : actors)
         {
-            if (!actor || TypeIs<Scene>(actor) || actor->HasPrefabLink() || ids.Contains(actor->GetID()))
+            if (!actor || TypeIs<Scene>(actor) || actor->HasPrefabLink() || !actor->GetID().IsValid() || !usedIds.Add(actor->GetID()))
             {
                 LOG_ERROR("Level", "Cannot serialize actor clipboard data: invalid, duplicate, or unsupported actor.");
                 return result;
@@ -61,8 +68,6 @@ namespace SE
 
         Json::StringBuffer buffer;
         CompactJsonWriter  writer(buffer);
-        writer.StartObject();
-        writer.JKEY("Actors");
         writer.StartArray();
         SerializeContext context(writer);
         for (Actor* actor : actors)
@@ -74,201 +79,177 @@ namespace SE
             writer.EndObject();
         }
         writer.EndArray();
-        writer.EndObject();
-        result.Set((const byte*)buffer.GetString(), (int32)buffer.GetSize());
+
+        const size_t size = ActorClipboardFixedSize + ids.Count() * sizeof(UID) + buffer.GetSize();
+        if (size > Max_int32)
+        {
+            LOG_ERROR("Level", "Actor clipboard data is too large.");
+            return result;
+        }
+
+        MemoryWriteStream stream(static_cast<uint32>(size));
+        stream.WriteInt32(ActorClipboardEngineBuild);
+        stream.Write(ids);
+        stream.WriteInt32(static_cast<int32>(buffer.GetSize()));
+        stream.WriteBytes(buffer.GetString(), static_cast<uint32>(buffer.GetSize()));
+        result.Set(stream.GetHandle(), static_cast<int32>(stream.GetPosition()));
         return result;
-    }
-
-    bool Actor::ParseActorsData(const Span<byte>& data, SerializeDocument& document, List<UID>& ids)
-    {
-        if (data.Length() <= 0)
-        {
-            return false;
-        }
-        document.Parse((const char*)data.Get(), data.Length());
-        if (document.HasParseError() || !document.IsObject() || !document.HasMember("Actors") || !document["Actors"].IsArray() || document["Actors"].Empty())
-        {
-            return false;
-        }
-
-        // Use each type's existing serialization to check field shapes before spawning.
-        const auto validate = [](const auto& self, const Json::Value& value, const Json::Value& expected) -> bool {
-            if (expected.IsObject())
-            {
-                if (!value.IsObject())
-                {
-                    return false;
-                }
-                for (auto member = expected.MemberBegin(); member != expected.MemberEnd(); ++member)
-                {
-                    const auto actual = value.FindMember(member->name);
-                    if (actual == value.MemberEnd() || !self(self, actual->value, member->value))
-                    {
-                        return false;
-                    }
-                }
-                return true;
-            }
-            if (expected.IsArray())
-            {
-                if (!value.IsArray())
-                {
-                    return false;
-                }
-                for (auto& item : value.GetArray())
-                {
-                    if (!expected.Empty() && !self(self, item, expected[0]))
-                    {
-                        return false;
-                    }
-                }
-                return true;
-            }
-            if (expected.IsBool())
-            {
-                return value.IsBool();
-            }
-            if (expected.IsDouble())
-            {
-                return value.IsFloat();
-            }
-            // Prefer signed ranges when JSON integer flags overlap; Layer is checked separately.
-            if (expected.IsInt())
-            {
-                return value.IsInt();
-            }
-            if (expected.IsUint())
-            {
-                return value.IsUint();
-            }
-            if (expected.IsInt64())
-            {
-                return value.IsInt64();
-            }
-            if (expected.IsUint64())
-            {
-                return value.IsUint64();
-            }
-            return value.GetType() == expected.GetType();
-        };
-        Dictionary<UID, UID> parents;
-        for (auto& value : document["Actors"].GetArray())
-        {
-            if (!value.IsObject() || !value.HasMember("ID") || !value["ID"].IsString() || value["ID"].GetStringLength() != 32 || !value.HasMember("TypeName") || !value["TypeName"].IsString() ||
-                !value.HasMember("TypeID") || !value["TypeID"].IsUint() || !value.HasMember("OrderInParent") ||
-                !value["OrderInParent"].IsInt() || value.HasMember("PrefabID") || value.HasMember("PrefabObjectID"))
-            {
-                return false;
-            }
-            // Layer is the unsigned byte read directly by the base Actor deserializer.
-            if (!value.HasMember("Layer") || !value["Layer"].IsUint() || value["Layer"].GetUint() > 31)
-            {
-                return false;
-            }
-            UID id;
-            if (!UID::Parse(value["ID"].GetStringAnsiView(), id) || !id.IsValid() || parents.ContainsKey(id))
-            {
-                return false;
-            }
-            const ScriptingTypeHandle type = Scripting::FindScriptingType(value["TypeName"].GetStringAnsiView());
-            if (!type || !Actor::TypeInitializer.IsAssignableFrom(type) || Scene::TypeInitializer.IsAssignableFrom(type))
-            {
-                return false;
-            }
-            Actor* prototype = static_cast<Actor*>(type.GetType().GetDefaultInstance());
-            if (!prototype)
-            {
-                return false;
-            }
-            Json::StringBuffer buffer;
-            CompactJsonWriter  writer(buffer);
-            SerializeContext   serializeContext(writer);
-            writer.StartObject();
-            prototype->Serialize(serializeContext);
-            writer.EndObject();
-            Json::Document expected;
-            expected.Parse(buffer.GetString(), buffer.GetSize());
-            if (expected.HasParseError())
-            {
-                return false;
-            }
-            // TypeID is checked as uint above, independently of the scripting type.
-            expected.RemoveMember("TypeID");
-            if (!validate(validate, value, expected))
-            {
-                return false;
-            }
-            UID parent = UID::Empty;
-            if (value.HasMember("ParentID") && (!value["ParentID"].IsString() || value["ParentID"].GetStringLength() != 32 || !UID::Parse(value["ParentID"].GetStringAnsiView(), parent)))
-            {
-                return false;
-            }
-            parents.Add(id, parent);
-            ids.Add(id);
-        }
-
-        // Reject cycles before creating or linking any objects.
-        for (const UID& id : ids)
-        {
-            UID   parent = id;
-            int32 depth  = 0;
-            while (parents.TryGet(parent, parent))
-            {
-                if (++depth > ids.Count())
-                {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     List<UID> Actor::TryGetSerializedObjectsIds(const Span<byte>& data)
     {
-        Json::Document document;
-        List<UID>      ids;
-        if (!ParseActorsData(data, document, ids))
+        List<UID> ids;
+        if (data.IsInvalid() || data.Length() <= ActorClipboardFixedSize)
+        {
+            return ids;
+        }
+
+        MemoryReadStream stream(data.Get(), data.Length());
+        int32            engineBuild;
+        int32            count;
+        stream.ReadInt32(&engineBuild);
+        stream.ReadInt32(&count);
+        if (engineBuild != ActorClipboardEngineBuild || count <= 0 || count > (data.Length() - ActorClipboardFixedSize) / static_cast<int32>(sizeof(UID)))
+        {
+            return ids;
+        }
+
+        ids.Resize(count, false);
+        stream.ReadBytes(ids.Get(), static_cast<uint32>(count * sizeof(UID)));
+        int32 jsonSize;
+        stream.ReadInt32(&jsonSize);
+        if (jsonSize <= 0 || static_cast<uint32>(jsonSize) > stream.GetLength() - stream.GetPosition())
         {
             ids.Clear();
+            return ids;
+        }
+
+        HashSet<UID> usedIds;
+        for (const UID& id : ids)
+        {
+            if (!id.IsValid() || !usedIds.Add(id))
+            {
+                ids.Clear();
+                break;
+            }
         }
         return ids;
     }
 
     List<Actor*> Actor::FromBytes(const Span<byte>& data, const List<UID>& newIds, Actor* pasteParent)
     {
-        List<Actor*>   actors;
-        Json::Document document;
-        List<UID>      ids;
-        if (!Level::IsAnySceneLoaded() || (pasteParent && !pasteParent->GetScene()) || !ParseActorsData(data, document, ids))
+        List<Actor*> actors;
+        if (!Level::IsAnySceneLoaded() || (pasteParent && !pasteParent->GetScene()) || data.IsInvalid() || data.Length() <= ActorClipboardFixedSize)
         {
             LOG_ERROR("Level", "Cannot deserialize actor clipboard data.");
             return actors;
         }
-        if (newIds.Count() != ids.Count())
+
+        MemoryReadStream stream(data.Get(), data.Length());
+        int32            engineBuild;
+        int32            count;
+        stream.ReadInt32(&engineBuild);
+        stream.ReadInt32(&count);
+        if (engineBuild != ActorClipboardEngineBuild || count <= 0 || count != newIds.Count() ||
+            count > (data.Length() - ActorClipboardFixedSize) / static_cast<int32>(sizeof(UID)))
         {
-            LOG_ERROR("Level", "Actor clipboard data requires one new ID per serialized actor.");
+            LOG_ERROR("Level", "Actor clipboard data requires a valid header and one new ID per serialized actor.");
             return actors;
         }
-        Dictionary<UID, UID> idsMapping;
-        List<UID>            usedIds;
-        for (int32 index = 0; index < ids.Count(); index++)
+
+        // Read the original IDs directly into the mapping in clipboard order.
+        auto modifier         = SerializeModifierCache::Modifier.Get();
+        modifier->EngineBuild = engineBuild;
+        HashSet<UID> usedIds;
+        for (const UID& newId : newIds)
         {
-            const UID& newId = newIds[index];
-            if (!newId.IsValid() || usedIds.Contains(newId) || Scripting::TryFindObject(newId))
+            UID id;
+            stream.Read(id);
+            if (!id.IsValid() || modifier->IdsMapping.ContainsKey(id) || !newId.IsValid() || !usedIds.Add(newId) || Scripting::TryFindObject(newId))
             {
-                LOG_ERROR("Level", "Actor clipboard data requires unique, unused mapped IDs.");
+                LOG_ERROR("Level", "Actor clipboard data requires unique IDs and unused mapped IDs.");
                 return actors;
             }
-            usedIds.Add(newId);
-            idsMapping.Add(ids[index], newId);
+            modifier->IdsMapping.Add(id, newId);
         }
 
-        auto modifier        = SerializeModifierCache::Modifier.Get();
-        modifier->IdsMapping = idsMapping;
+        // The clipboard allocation may include padding after the JSON payload.
+        int32 jsonSize;
+        stream.ReadInt32(&jsonSize);
+        if (jsonSize <= 0 || static_cast<uint32>(jsonSize) > stream.GetLength() - stream.GetPosition())
+        {
+            LOG_ERROR("Level", "Invalid actor clipboard JSON size.");
+            return actors;
+        }
+        Json::Document values;
+        values.Parse(reinterpret_cast<const char*>(stream.GetPositionHandle()), jsonSize);
+        if (values.HasParseError() || !values.IsArray() || values.Size() != static_cast<uint32>(count))
+        {
+            LOG_ERROR("Level", "Invalid actor clipboard JSON or object count.");
+            return actors;
+        }
+
+        Dictionary<UID, UID> parents;
+        for (int32 index = 0; index < count; index++)
+        {
+            const auto& value = values[index];
+            UID         id;
+            UID         mappedId;
+            if (!value.IsObject() || !value.HasMember("ID") || !value["ID"].IsString() || value["ID"].GetStringLength() != 32 ||
+                !UID::Parse(value["ID"].GetStringAnsiView(), id) || !modifier->IdsMapping.TryGet(id, mappedId) || mappedId != newIds[index])
+            {
+                LOG_ERROR("Level", "Actor clipboard ID does not match its header.");
+                return actors;
+            }
+            if (!value.HasMember("TypeName") || !value["TypeName"].IsString() ||
+                !value.HasMember("TypeID") || !value["TypeID"].IsUint() ||
+                value.HasMember("PrefabID") || value.HasMember("PrefabObjectID") ||
+                !value.HasMember("OrderInParent") || !value["OrderInParent"].IsInt() ||
+                !value.HasMember("Layer") || !value["Layer"].IsUint() || value["Layer"].GetUint() > 31 ||
+                !value.HasMember("Name") || !value["Name"].IsString() ||
+                !value.HasMember("Transform") || !value["Transform"].IsObject())
+            {
+                LOG_ERROR("Level", "Invalid actor clipboard fields.");
+                return actors;
+            }
+            const ScriptingTypeHandle type = Scripting::FindScriptingType(value["TypeName"].GetStringAnsiView());
+            if (!type || !Actor::TypeInitializer.IsAssignableFrom(type) || Scene::TypeInitializer.IsAssignableFrom(type))
+            {
+                LOG_ERROR("Level", "Unsupported actor clipboard type.");
+                return actors;
+            }
+            if (value.HasMember("ParentID"))
+            {
+                const auto& parentId = value["ParentID"];
+                UID         parent;
+                if (!parentId.IsString() || parentId.GetStringLength() != 32 || !UID::Parse(parentId.GetStringAnsiView(), parent))
+                {
+                    LOG_ERROR("Level", "Invalid actor clipboard parent ID.");
+                    return actors;
+                }
+                modifier->IdsMapping.TryGet(parent, parent);
+                parents.Add(mappedId, parent);
+            }
+        }
+
+        // Check the remapped hierarchy before spawning any objects.
+        for (const UID& id : newIds)
+        {
+            UID   parent = id;
+            int32 depth  = 0;
+            while (parents.TryGet(parent, parent))
+            {
+                if (++depth > count)
+                {
+                    LOG_ERROR("Level", "Actor clipboard hierarchy contains a cycle.");
+                    return actors;
+                }
+            }
+        }
+
         SceneObjectsFactory::Context context(modifier.Value);
-        auto&                        values = document["Actors"];
         // Register every object first, so references can resolve in either direction.
-        for (int32 index = 0; index < ids.Count(); index++)
+        for (int32 index = 0; index < count; index++)
         {
             Actor* actor = TypeTryCast<Actor>(SceneObjectsFactory::Spawn(context, values[index]));
             if (!actor)
@@ -296,13 +277,17 @@ namespace SE
         for (int32 index = 0; index < actors.Count(); index++)
         {
             Actor* actor = actors[index];
-            if (actors.Contains(actor->m_Parent))
+            if (actor->m_Parent && usedIds.Contains(actor->m_Parent->GetID()))
             {
                 actor->SetOrderInParent(values[index]["OrderInParent"].GetInt());
                 continue;
             }
             roots.Add(actor);
-            Actor* parent = pasteParent ? pasteParent : actor->m_Parent;
+            Actor* parent = pasteParent;
+            if (!parent)
+            {
+                parent = actor->m_Parent;
+            }
             if (!parent || !parent->GetScene())
             {
                 parent = Level::GetScene(0);

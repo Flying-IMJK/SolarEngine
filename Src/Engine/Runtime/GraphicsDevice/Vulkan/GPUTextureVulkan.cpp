@@ -337,8 +337,9 @@ namespace SE
 		// Initialize handles to the resource
 		if (IsRegularTexture())
 		{
-			// 'Regular' texture is using only one handle (texture/cubemap)
- 			m_HandlesPerSlice.Resize(1, false);
+            // Regular 2D textures and cubemaps expose a single sampling view through View().
+            m_HandlesPerSlice.Resize(1, false);
+            OnResidentMipsChanged();
 		}
 		else
 		{
@@ -456,20 +457,47 @@ namespace SE
 		}
 	}
 
-	void GPUTextureVulkan::OnResidentMipsChanged()
-	{
-		// Update view
-		VkExtent3D extent;
-		extent.width = Width();
-		extent.height = Height();
-		extent.depth = Depth();
-		const int32 firstMipIndex = MipLevels() - ResidentMipLevels();
-		const int32 mipLevels = ResidentMipLevels();
-		const VkImageViewType viewType = IsVolume() ? VK_IMAGE_VIEW_TYPE_3D : (IsCubeMap() ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D);
-		GPUTextureViewVulkan& view = IsVolume() ? m_HandleVolume : m_HandlesPerSlice[0];
-		view.Release();
-		view.Init(m_Device, this, m_Image, mipLevels, Format(), MultiSampleLevel(), extent, viewType, mipLevels, firstMipIndex, ArraySize());
-	}
+    void GPUTextureVulkan::OnResidentMipsChanged()
+    {
+        // Expose the full allocation before the first upload and when residency resets.
+        const int32 totalMipLevels = MipLevels();
+        int32       mipLevels      = ResidentMipLevels();
+        if (mipLevels == 0)
+        {
+            mipLevels = totalMipLevels;
+        }
+        const int32 firstMipIndex = totalMipLevels - mipLevels;
+
+        GPUTextureViewVulkan* view     = &m_HandlesPerSlice[0];
+        VkImageViewType       viewType = VK_IMAGE_VIEW_TYPE_2D;
+        if (IsCubeMap())
+        {
+            viewType = VK_IMAGE_VIEW_TYPE_CUBE;
+        }
+        else if (IsVolume())
+        {
+            view     = &m_HandleVolume;
+            viewType = VK_IMAGE_VIEW_TYPE_3D;
+        }
+        else if (IsArray())
+        {
+            view     = &m_HandleArray;
+            viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+        }
+
+        const auto& range = view->info.subresourceRange;
+        if (view->view != VK_NULL_HANDLE && range.baseMipLevel == static_cast<uint32>(firstMipIndex) && range.levelCount == static_cast<uint32>(mipLevels))
+        {
+            return;
+        }
+
+        VkExtent3D extent;
+        extent.width  = Width();
+        extent.height = Height();
+        extent.depth  = Depth();
+        view->Release();
+        view->Init(m_Device, this, m_Image, totalMipLevels, Format(), MultiSampleLevel(), extent, viewType, mipLevels, firstMipIndex, ArraySize());
+    }
 
 	void GPUTextureVulkan::OnReleaseGPU()
 	{

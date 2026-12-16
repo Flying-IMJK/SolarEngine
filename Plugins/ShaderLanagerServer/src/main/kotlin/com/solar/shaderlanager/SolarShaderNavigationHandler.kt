@@ -1,9 +1,11 @@
 package com.solar.shaderlanager
 
 import com.intellij.codeInsight.navigation.actions.GotoDeclarationHandler
+import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.util.TextRange
+import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.psi.PsiElement
@@ -11,9 +13,13 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.impl.FakePsiElement
+import com.intellij.psi.util.PsiTreeUtil
 import org.eclipse.lsp4j.DefinitionParams
+import org.eclipse.lsp4j.HoverParams
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
 
 class SolarShaderNavigationHandler : GotoDeclarationHandler {
     override fun getGotoDeclarationTargets(sourceElement: PsiElement?, offset: Int, editor: Editor): Array<PsiElement>? {
@@ -27,8 +33,12 @@ class SolarShaderNavigationHandler : GotoDeclarationHandler {
             ?: return null
         val params = DefinitionParams(client.getDocumentIdentifier(file.virtualFile),
                                       Position(line, offset - document.getLineStartOffset(line)))
-        val definitions = client.sendRequestSync { it.textDocumentService.definition(params) } ?: return null
-        val locations = definitions.map({ it }, { links -> links.map { Location(it.targetUri, it.targetSelectionRange) } })
+        val definitions = client.sendRequestSync { it.textDocumentService.definition(params) }
+        val locations = definitions?.map({ it }, { links -> links.map { Location(it.targetUri, it.targetSelectionRange) } })
+        if (locations.isNullOrEmpty()) {
+            val target = findAttributeTarget(sourceElement, client, params) ?: return null
+            return arrayOf(target)
+        }
         val targets = locations.mapNotNull { location ->
             val virtualFile = client.descriptor.findFileByUri(location.uri) ?: return@mapNotNull null
             val targetFile = PsiManager.getInstance(file.project).findFile(virtualFile) ?: return@mapNotNull null
@@ -53,6 +63,50 @@ class SolarShaderNavigationHandler : GotoDeclarationHandler {
         }
         if (targets.isEmpty()) return null
         return targets.distinctBy { it.containingFile.virtualFile to it.textOffset }.toTypedArray()
+    }
+
+    private fun findAttributeTarget(source: PsiElement, client: LspClient, params: DefinitionParams): DefinitionTarget? {
+        if (source.node.elementType != SolarShaderTokens.IDENTIFIER) return null
+        val previous = PsiTreeUtil.skipWhitespacesAndCommentsBackward(source) ?: return null
+        if (previous.text != "[" && previous.text != ",") return null
+
+        // Slang 2026.18 reports user-defined attribute declarations only in hover markdown.
+        val hoverParams = HoverParams(params.textDocument, params.position)
+        val hover = client.sendRequestSync { it.textDocumentService.hover(hoverParams) } ?: return null
+        val markdown = hover.contents?.right?.value ?: return null
+        val name = source.text
+        if (markdown.lineSequence().elementAtOrNull(1) != "attribute $name") return null
+        val location = Regex("""Defined in (.+)\((\d+)\)""").matchEntire(markdown.trimEnd().substringAfterLast('\n'))
+            ?: return null
+        val basePath = source.project.basePath ?: return null
+        val path = try {
+            Path.of(basePath).resolve(location.groupValues[1]).normalize()
+        } catch (_: InvalidPathException) {
+            return null
+        }
+        val virtualFile = client.descriptor.findFileByUri(path.toUri().toString()) ?: return null
+        if (virtualFile.fileType != SolarShaderFileType) return null
+        val file = PsiManager.getInstance(source.project).findFile(virtualFile) ?: return null
+        val document = PsiDocumentManager.getInstance(source.project).getDocument(file) ?: return null
+        var line = (location.groupValues[2].toIntOrNull() ?: return null) - 1
+        // The LSP bridge adjusts protocol positions, but the line in the markdown is plain text.
+        val headers = source.project.service<SolarShaderSettings>().definitionFiles
+        if (virtualFile == source.containingFile.virtualFile && path !in headers) {
+            line -= headers.size
+        }
+        if (line !in 0 until document.lineCount) return null
+        val start = document.getLineStartOffset(line)
+        val end = document.getLineEndOffset(line)
+        var token = file.findElementAt(start)
+        while (token != null && token.textOffset < end) {
+            if (token.node.elementType == SolarShaderTokens.IDENTIFIER &&
+                (token.text == "${name}Attribute" || token.text == name) &&
+                PsiTreeUtil.skipWhitespacesAndCommentsBackward(token)?.text == "struct") {
+                return DefinitionTarget(file, token.textRange, token.text, "${file.name}:${line + 1}:${token.textOffset - start + 1}")
+            }
+            token = token.nextSibling
+        }
+        return null
     }
 
     private class DefinitionTarget(private val file: PsiFile, private val range: TextRange,

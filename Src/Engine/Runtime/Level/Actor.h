@@ -50,8 +50,6 @@ namespace SE
 		Actor(Actor const&) = delete;
 		Actor& operator=(Actor const&) = delete;
 
-        static bool ParseActorsData(const Span<byte>& data, SerializeDocument& document, List<UID>& ids);
-
         /// <summary>
 		/// List with all child actors attached to the actor (readonly). All items are valid (not null).
 		/// </summary>
@@ -67,7 +65,7 @@ namespace SE
         static List<byte> ToBytes(const List<Actor*>& actors);
 
         /// <summary>
-        /// Reads the object IDs from actor clipboard data. Returns an empty list for invalid data.
+        /// Reads the object IDs from the clipboard header without parsing JSON. Returns an empty list for an invalid header.
         /// </summary>
         SE_FUNCTION(API())
         static List<UID> TryGetSerializedObjectsIds(const Span<byte>& data);

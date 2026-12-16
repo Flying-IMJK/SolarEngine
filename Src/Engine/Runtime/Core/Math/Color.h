@@ -389,10 +389,10 @@ namespace SE
 		/// <returns>The linear interpolation of the two colors.</returns>
 		static Color Lerp(const Color& start, const Color& end, float amount);
 
-		// Converts a [0.0, 1.0] linear value into a [0.0, 1.0] sRGB value.
+		// Encodes linear RGB as sRGB and preserves alpha.
 		static Color LinearToSrgb(const Color& linear);
 
-		// Converts a [0.0, 1.0] sRGB value into a [0.0, 1.0] linear value.
+		// Decodes sRGB to linear RGB and preserves alpha.
 		static Color SrgbToLinear(const Color& srgb);
 
 		/// <summary>
