@@ -291,9 +291,16 @@ namespace SE
             case MaterialParameterType::NormalMap:
             case MaterialParameterType::Texture:
             case MaterialParameterType::CubeTexture: {
-                auto            asset   = TypeTryCast<TextureBase>(m_AsAsset.Get());
-                GPUTexture*     texture = asset ? asset->GetTexture() : nullptr;
-                GPUTextureView* view = texture ? texture->View() : nullptr;
+                auto            asset = TypeTryCast<TextureBase>(m_AsAsset.Get());
+                GPUTextureView* view  = nullptr;
+                if (asset)
+                {
+                    GPUTexture* texture = asset->GetTexture();
+                    if (texture && texture->IsAllocated())
+                    {
+                        view = texture->View();
+                    }
+                }
                 meta.Program->SetTexture(m_ShaderName.ToString(), view);
                 return true;
             }
@@ -302,14 +309,20 @@ namespace SE
             case MaterialParameterType::GPUTextureCube:
             case MaterialParameterType::GPUTextureVolume: {
                 GPUTextureView* view = nullptr;
-                if (m_AsGPUTexture)
+                if (m_AsGPUTexture && m_AsGPUTexture->IsAllocated() && !m_AsGPUTexture->IsStaging())
                 {
                     if (m_Type == MaterialParameterType::GPUTextureVolume)
+                    {
                         view = m_AsGPUTexture->ViewVolume();
-                    else if (m_Type == MaterialParameterType::GPUTextureArray || m_Type == MaterialParameterType::GPUTextureCube)
+                    }
+                    else if (m_Type == MaterialParameterType::GPUTextureArray || (m_Type == MaterialParameterType::GPUTextureCube && !m_AsGPUTexture->IsRegularTexture()))
+                    {
                         view = m_AsGPUTexture->ViewArray();
+                    }
                     else
+                    {
                         view = m_AsGPUTexture->View();
+                    }
                 }
                 meta.Program->SetTexture(m_ShaderName.ToString(), view);
                 return true;

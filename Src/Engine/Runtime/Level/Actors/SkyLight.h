@@ -13,7 +13,7 @@ namespace SE
         RealtimeSky
     };
 
-    SE_CLASS(Reflect, API())
+    SE_CLASS(Reflect, API(Attributes = "CreateMenus(\"Light/Sky Light\")"))
     class SE_API_RUNTIME SkyLight : public RenderActor
     {
         SCRIPTING_TYPE(SkyLight);

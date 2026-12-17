@@ -7,6 +7,8 @@ RUNTIME_ADD(
     ModelInstance.cpp
     StaticModel.h
     StaticModel.cpp
+    Water.h
+    Water.cpp
     Light.h
     Light.cpp
     DirectionalLight.h

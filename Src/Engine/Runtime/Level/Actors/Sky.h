@@ -21,7 +21,7 @@ namespace SE
     /// <summary>
     /// Sky actor renders atmosphere around the scene with fog and sky.
     /// </summary>
-    SE_CLASS(Reflect, API())
+    SE_CLASS(Reflect, API(Attributes = "CreateMenus(\"Atmosphere/Sky\")"))
     class SE_API_RUNTIME Sky : public RenderActor, public ISkyRenderer, public ISkyAtmosphereRenderer/*, public IAtmosphericFogRenderer,*/
     {
         SCRIPTING_TYPE(Sky);

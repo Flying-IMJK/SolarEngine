@@ -6,7 +6,7 @@ namespace SE
     /// <summary>
     /// Directional light emits light from direction in space.
     /// </summary>
-    SE_CLASS(Reflect, API())
+    SE_CLASS(Reflect, API(Attributes = "CreateMenus(\"Light/Direction\")"))
     class SE_API_RUNTIME DirectionalLight : public LightWithShadow
     {
         SCRIPTING_TYPE(DirectionalLight);

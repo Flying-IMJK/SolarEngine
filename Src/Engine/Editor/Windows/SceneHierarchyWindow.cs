@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using SE.Editor.SceneGraph;
 using SE.Editor.GUI;
 using SE.GUI;
@@ -81,14 +82,22 @@ namespace SE.Editor
 
         public override void OnInit()
         {
-            m_ActorCreateMenus.Add(("Camera", typeof(SE.Camera)));
-            m_ActorCreateMenus.Add(("Rendering/Post Process Volume", typeof(SE.PostFxVolume)));
-            m_ActorCreateMenus.Add(("Light/Direction", typeof(SE.DirectionalLight)));
-            m_ActorCreateMenus.Add(("Light/Point", typeof(SE.PointLight)));
-            m_ActorCreateMenus.Add(("Light/Sky Light", typeof(SE.SkyLight)));
-            m_ActorCreateMenus.Add(("Model/Static", typeof(SE.StaticModel)));
-            m_ActorCreateMenus.Add(("Atmosphere/Exponential Height Fog", typeof(SE.ExponentialHeightFog)));
-            m_ActorCreateMenus.Add(("Atmosphere/Sky", typeof(SE.Sky)));
+            m_ActorCreateMenus.Clear();
+            foreach (Type type in TypeSearchPopup.GetTypes())
+            {
+                if (!typeof(SE.Actor).IsAssignableFrom(type) || type.IsAbstract || type.ContainsGenericParameters)
+                {
+                    continue;
+                }
+
+                CreateMenusAttribute attribute = type.GetCustomAttribute<CreateMenusAttribute>(false);
+                if (attribute == null || string.IsNullOrWhiteSpace(attribute.Path) || type.GetConstructor(Type.EmptyTypes) == null)
+                {
+                    continue;
+                }
+
+                m_ActorCreateMenus.Add((attribute.Path, type));
+            }
         }
 
         public override void Draw()
@@ -188,7 +197,7 @@ namespace SE.Editor
         private void Spawn(Type type)
         {
             SceneModule sceneModule = Editor.Scene;
-            if (type.IsAssignableFrom(typeof(SE.Actor)))
+            if (!typeof(SE.Actor).IsAssignableFrom(type))
             {
                 return;
             }

@@ -121,7 +121,7 @@ namespace SE
     };
     SE_ENUM_OPERATORS(LocalExposureOverrides);
 
-    SE_CLASS(Reflect, API())
+    SE_CLASS(Reflect, API(Attributes = "CreateMenus(\"Rendering/Post Process Volume\")"))
     class SE_API_RUNTIME PostFxVolume : public RenderActor
     {
         SCRIPTING_TYPE(PostFxVolume);

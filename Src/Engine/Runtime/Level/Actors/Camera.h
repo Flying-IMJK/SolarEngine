@@ -12,7 +12,7 @@ namespace SE
 /// <summary>
 /// Describes the camera projection and view. Provides information about how to render scene (viewport location and direction, etc.).
 /// </summary>
-SE_CLASS(Reflect, API(Sealed))
+SE_CLASS(Reflect, API(Sealed, Attributes = "CreateMenus(\"Camera\")"))
 class SE_API_RUNTIME Camera final : public Actor
 {
     SCRIPTING_TYPE(Camera);

@@ -7,7 +7,7 @@ namespace SE
     /// <summary>
     /// Point light emits light from point in all directions.
     /// </summary>
-    SE_CLASS(Reflect, API())
+    SE_CLASS(Reflect, API(Attributes = "CreateMenus(\"Light/Point\")"))
     class SE_API_RUNTIME PointLight : public LightWithShadow
     {
         SCRIPTING_TYPE(PointLight);

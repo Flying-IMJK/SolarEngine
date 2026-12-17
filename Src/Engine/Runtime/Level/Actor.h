@@ -16,7 +16,7 @@ namespace SE
 {
 	class Scene;
 
-	SE_CLASS(Reflect, API())
+	SE_CLASS(Reflect, API(Attributes = "CreateMenus(\"Actor\")"))
 	class SE_API_RUNTIME Actor : public SceneObject
 	{
 		friend class SceneRendering;

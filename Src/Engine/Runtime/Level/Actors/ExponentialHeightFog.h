@@ -5,7 +5,7 @@
 
 namespace SE
 {
-    SE_CLASS(Reflect, API())
+    SE_CLASS(Reflect, API(Attributes = "CreateMenus(\"Atmosphere/Exponential Height Fog\")"))
     class SE_API_RUNTIME ExponentialHeightFog : public RenderActor, public IAtmosphericFogRenderer
     {
         SCRIPTING_TYPE(ExponentialHeightFog);

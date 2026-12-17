@@ -8,7 +8,7 @@ namespace SE
 {
 	class GPUBuffer;
 
-	SE_CLASS(Reflect, API())
+	SE_CLASS(Reflect, API(Attributes = "CreateMenus(\"Model/Static\")"))
 	class SE_API_RUNTIME StaticModel : public ModelInstance
 	{
 		SCRIPTING_TYPE(StaticModel);
