@@ -28,13 +28,8 @@ source_group("CMake" REGULAR_EXPRESSION "(^|/)(CMakeLists[.]txt$|CMakeFiles/)|[.
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Shaders" FILES ${SE_SHADER_FILES})
 
 add_custom_target(SEShader ALL
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${EngineAssetsDir}"
-        "${ProjectBuildDir}/Assets"
-    COMMAND ${CMAKE_COMMAND} -E rm -rf --
-        "${ProjectBuildDir}/Shaders"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${EngineShadersDir}"
-        "${ProjectBuildDir}/Shaders"
+    COMMAND ${CMAKE_COMMAND} "-DProjectBuildDir=${ProjectBuildDir}"
+        -P "${EngineDir}/CmakeSyncResources.cmake"
     SOURCES ${SE_SHADER_FILES}
+    VERBATIM
 )
