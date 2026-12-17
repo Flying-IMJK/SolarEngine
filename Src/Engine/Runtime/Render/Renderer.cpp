@@ -24,10 +24,13 @@
 #include <Runtime/Render/RenderPass/ForwardPass.h>
 #include <Runtime/Render/RenderPass/GBufferPass.h>
 #include <Runtime/Render/RenderPass/GizmosPass.h>
+#include <Runtime/Render/RenderPass/HZBPass.h>
 #include <Runtime/Render/RenderPass/LightPass.h>
 #include <Runtime/Render/RenderPass/LocalExposurePass.h>
 #include <Runtime/Render/RenderPass/PostProcessingPass.h>
 #include <Runtime/Render/RenderPass/ShadowPass.h>
+#include <Runtime/Render/RenderPass/SSRPass.h>
+#include <Runtime/Render/RenderPass/WaterPass.h>
 #include <Runtime/Render/RenderTask.h>
 #include <Runtime/Render/RendererPass.h>
 #include <Runtime/Render/Utils/RendererAllocation.hpp>
@@ -84,7 +87,10 @@ namespace SE
 		rendererData->PassList.Add(&GBufferPass::Instance());
 		rendererData->PassList.Add(&ShadowsPass::Instance());
 		rendererData->PassList.Add(&LightPass::Instance());
-		rendererData->PassList.Add(&ForwardPass::Instance());
+        rendererData->PassList.Add(&HZBPass::Instance());
+        rendererData->PassList.Add(&SSRPass::Instance());
+        rendererData->PassList.Add(&WaterPass::Instance());
+        rendererData->PassList.Add(&ForwardPass::Instance());
         rendererData->PassList.Add(&AutoExposurePass::Instance());
         rendererData->PassList.Add(&LocalExposurePass::Instance());
         rendererData->PassList.Add(&ColorGradingPass::Instance());
@@ -233,7 +239,8 @@ namespace SE
 			PROFILE_CPU_NAMED("Sort Draw Calls");
 			renderContext.list->SortDrawCalls(renderContext, false, DrawCallsListType::GBuffer);
 			renderContext.list->SortDrawCalls(renderContext, false, DrawCallsListType::GBufferNoDecals);
-			renderContext.list->SortDrawCalls(renderContext, true, DrawCallsListType::Forward);
+			renderContext.list->SortDrawCalls(renderContext, false, DrawCallsListType::Water);
+            renderContext.list->SortDrawCalls(renderContext, true, DrawCallsListType::Forward);
 			renderContext.list->SortDrawCalls(renderContext, false, DrawCallsListType::Distortion);
 			/*if (setup.UseMotionVectors)
 			{
@@ -269,17 +276,22 @@ namespace SE
 
 		// GBuffer
 		GBufferPass::Instance().Execute(renderContext, lightBuffer, rendererData->Sky);
+        renderContext.buffers->HZBSubmitted = HZBPass::Instance().Render(renderContext);
 
 		// Render lighting
 		renderContextBatch.GetMainContext() = renderContext; // Sync render context in batch with the current value
 		LightPass::Instance().RenderLight(renderContextBatch, *lightBuffer);
 
         rendererData->SkyLight.Render(renderContext, lightBuffer);
+        auto frameBuffer = RenderTargetPool::Get(tempDesc);
+        RENDER_TARGET_POOL_SET_NAME(frameBuffer, "FrameBuffer");
+        if (WaterPass::Instance().Render(renderContext, lightBuffer, frameBuffer, rendererData->SkyLight))
+        {
+            Swap(lightBuffer, frameBuffer);
+        }
         rendererData->HeightFog.Render(renderContext, lightBuffer->View());
 
-		// Run forward pass
-		auto frameBuffer = RenderTargetPool::Get(tempDesc);
-		RENDER_TARGET_POOL_SET_NAME(frameBuffer, "FrameBuffer");
+        // Run forward pass
 		ForwardPass::Instance().Render(renderContext, lightBuffer, frameBuffer);
 
 		// Cleanup

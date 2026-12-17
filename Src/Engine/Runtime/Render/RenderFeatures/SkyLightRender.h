@@ -18,8 +18,14 @@ namespace SE
         void UpdateEnvironment(RenderContext& context);
         void Render(RenderContext& context, GPUTexture* lightBuffer);
 
+        /// Bind this view's specular inputs on the render thread. Null SSR leaves only the sky term.
+        void BindReflections(RenderContext& context, ShaderProgramInstance& program, GPUTextureView* pSSR) const;
+
+        /// Borrowed on the render thread until the next shader reload. Null before integration.
+        GPUTextureView* GetPreIntegratedGF() const;
+
     private:
-        enum Program { PrepareSource, DownsampleFace, ProjectDiffuse, FilterSpecular, IntegrateGF, ApplyEnvironment, ProgramCount };
+        enum Program { PrepareSource, DownsampleFace, ProjectDiffuse, FilterSpecular, IntegrateGF, ApplyDiffuse, ApplySpecular, ProgramCount };
         bool PrepareSourceMips(RenderContext& context, GPUTextureView* pInput);
 
         bool SetupResources();

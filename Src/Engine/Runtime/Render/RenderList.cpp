@@ -4,7 +4,6 @@
 #include <Runtime/Core/Math/BoundingVolumes.h>
 #include <Runtime/Core/Math/CollisionsHelper.h>
 #include <Runtime/Core/Math/Half.h>
-#include <Runtime/Core/Platform/Win32/Application_Win32.h>
 #include <Runtime/Core/Profiler/Profiler.h>
 #include <Runtime/Core/Profiler/ProfilerCPU.h>
 #include <Runtime/Core/Systems.h>
@@ -331,6 +330,13 @@ namespace SE
         // Append draw call data
         CalculateSortKey(renderContext, drawCall, sortOrder);
         const int32 index = DrawCalls.Add(drawCall);
+
+        // Only explicit water submissions belong here. Shadow masks are merged by the batch overload.
+        if (drawModes == DrawPass::Water)
+        {
+            DrawCallsLists[(int32)DrawCallsListType::Water].Indices.Add(index);
+            return;
+        }
 
         // Add draw call to proper draw lists
         if (EnumHasAllFlags(drawModes, DrawPass::Depth))
@@ -785,9 +791,9 @@ namespace SE
 
         const auto& sceneLights = *renderContext.list;
         LightData   directional = {};
-        if (sceneLights.DirectionalLights.HasItems())
+        if (sceneLights.DirectionalLights.Count() > 0)
         {
-            sceneLights.DirectionalLights.First().SetupLightData(&directional, false);
+            sceneLights.DirectionalLights[0].SetupLightData(&directional, false);
         }
         LightData            localLights[4]   = {};
         uint32               localLightsCount = 0;

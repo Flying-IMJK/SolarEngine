@@ -10,6 +10,7 @@
 #include <Runtime/Render/Assets/Material/ForwardMaterialShader.h>
 #include <Runtime/Render/Assets/Material/GUIMaterialShader.h>
 #include <Runtime/Render/Assets/Material/MaterialParams.h>
+#include <Runtime/Render/Assets/Material/WaterMaterialShader.h>
 #include <Runtime/Render/RenderContext.h>
 #include <Runtime/Render/RenderList.h>
 #include <Runtime/Utilities/Time.h>
@@ -72,9 +73,27 @@ namespace SE
             return nullptr;
         }
 
-        const String required = info.Domain == MaterialDomain::GUI ? SE_TEXT("GUI") : info.BlendMode == MaterialBlendMode::Opaque ? SE_TEXT("GBuffer") : SE_TEXT("Forward");
-        if (!shader->HasProgram(required) || 
-            (info.Domain == MaterialDomain::Surface && (!shader->HasProgram(required + SE_TEXT("Instanced")) || !shader->HasProgram(SE_TEXT("Depth")) || !shader->HasProgram(SE_TEXT("DepthInstanced")))))
+        String required;
+        if (info.Domain == MaterialDomain::Water)
+        {
+            required = SE_TEXT("WaterSurface");
+        }
+        else if (info.Domain == MaterialDomain::GUI)
+        {
+            required = SE_TEXT("GUI");
+        }
+        else if (info.BlendMode == MaterialBlendMode::Opaque)
+        {
+            required = SE_TEXT("GBuffer");
+        }
+        else
+        {
+            required = SE_TEXT("Forward");
+        }
+
+        if (!shader->HasProgram(required) ||
+            (info.Domain == MaterialDomain::Surface &&
+             (!shader->HasProgram(required + SE_TEXT("Instanced")) || !shader->HasProgram(SE_TEXT("Depth")) || !shader->HasProgram(SE_TEXT("DepthInstanced")))))
         {
             Delete(material);
             DeleteObjectSafe(shader);
@@ -99,6 +118,9 @@ namespace SE
                 break;
             case MaterialDomain::GUI:
                 material = New<GUIMaterialShader>();
+                break;
+            case MaterialDomain::Water:
+                material = New<WaterMaterialShader>();
                 break;
             default:
                 LOG_ERROR("Render", "Unsupported ShaderArtifact material domain {0}.", static_cast<int32>(info.Domain));
@@ -213,7 +235,8 @@ namespace SE
         ProgramState* selected = nullptr;
         for (ProgramState& state : m_Programs)
         {
-            if (state.Name != programName || state.Instanced != params.UseInstancing || state.VariantMembers.Count() != members.Count())
+            if (state.Name != programName || state.Instanced != params.UseInstancing ||
+                state.Description.CullMode != description.CullMode || state.VariantMembers.Count() != members.Count())
             {
                 continue;
             }

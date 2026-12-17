@@ -1,0 +1,78 @@
+#define MATERIAL 0
+#define USE_PER_VIEW_CONSTANTS 1
+
+#include "Shaders/Common.slangh"
+#include "Shaders/GBufferCommon.slangh"
+#include "Shaders/MaterialCommon.slangh"
+
+SHADER_MATERIAL(
+    MAT_DOMAIN(__MaterialDomain.Surface),
+    MAT_BLEND_MODE(__MaterialBlendMode.Opaque),
+    MAT_SHADING_MODE(__MaterialShadingMode.Lit),
+    MAT_CULL_MODE(__MaterialCullMode.Normal)
+)
+
+ParameterBlock<PreObjectData> ObjectData;
+
+struct VertexOutput
+{
+    float4 Position : SV_Position;
+    float3 WorldPosition : TEXCOORD0;
+    float3 WorldNormal : TEXCOORD1;
+};
+
+VertexOutput VS_Marker(ModelInput input)
+{
+#if USE_INSTANCING
+    float4x4 world = float4x4(
+        float4(input.InstanceTransform1.xyz, 0),
+        float4(input.InstanceTransform2.xyz, 0),
+        float4(input.InstanceTransform3.xyz, 0),
+        float4(input.InstanceOrigin.xyz, 1));
+#else
+    float4x4 world = ObjectData.WorldMatrix;
+#endif
+    VertexOutput output;
+    output.WorldPosition = mul(float4(input.Position, 1), world).xyz;
+    output.Position = mul(float4(output.WorldPosition, 1), ViewProjectionMatrix);
+    output.WorldNormal = normalize(mul(input.Normal.xyz * 2.0 - 1.0, (float3x3)world));
+    return output;
+}
+
+GBufferOutput PS_Marker(VertexOutput input)
+{
+    // Keep integer-height platforms on one checker row despite interpolation roundoff.
+    float3 tile = floor(input.WorldPosition + 0.0001);
+    float checker = frac((tile.x + tile.y + tile.z) * 0.5) * 2.0;
+    float3 albedo = lerp(float3(0.13, 0.12, 0.095), float3(0.54, 0.49, 0.35), checker);
+    GBufferOutput output;
+    output.Light = float4(0, 0, 0, 1);
+    output.RT0 = float4(albedo, 1);
+    output.RT1 = float4(EncodeNormal(normalize(input.WorldNormal)), 0.0);
+    output.RT2 = float4(0.72, 0, 0.5, SHADING_MODEL_LIT / 255.0);
+    output.RT3 = 0;
+    return output;
+}
+
+float4 VS_Depth(ModelInput_PosOnly input) : SV_Position
+{
+#if USE_INSTANCING
+    float4x4 world = float4x4(
+        float4(input.InstanceTransform1.xyz, 0),
+        float4(input.InstanceTransform2.xyz, 0),
+        float4(input.InstanceTransform3.xyz, 0),
+        float4(input.InstanceOrigin.xyz, 1));
+#else
+    float4x4 world = ObjectData.WorldMatrix;
+#endif
+    float3 worldPosition = mul(float4(input.Position, 1), world).xyz;
+    return mul(float4(worldPosition, 1), ViewProjectionMatrix);
+}
+
+// Graphics Programs require a pixel entry even when only writing depth.
+void PS_Depth(float4 position : SV_Position) {}
+
+SHADER_PROGRAM(GBuffer, PROGRAM_VS(VS_Marker), PROGRAM_PS(PS_Marker))
+SHADER_PROGRAM(GBufferInstanced, PROGRAM_VS(VS_Marker), PROGRAM_PS(PS_Marker), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))
+SHADER_PROGRAM(Depth, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth))
+SHADER_PROGRAM(DepthInstanced, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))

@@ -11,6 +11,7 @@ enum __MaterialDomain : int
     Particle = 5,
     Deformable = 6,
     VolumeParticle = 7,
+    Water = 8,
 };
 
 enum __MaterialBlendMode : int

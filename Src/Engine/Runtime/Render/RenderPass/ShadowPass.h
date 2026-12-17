@@ -98,6 +98,10 @@ namespace SE
     public:
         void Prepare();
 
+        /// Returns the matching constants and borrowed resources until the next CSM write or view.
+        /// On failure the two pointers are cleared and the caller must ignore data.
+        bool TryGetDirectionalShadow(int32 lightIndex, LightShadowData& data, GPUTextureView*& shadowMap, GPUSampler*& sampler) const;
+
         /// <summary>
         /// Setups the shadows rendering for batched scene drawing. Checks which lights will cast a shadow.
         /// </summary>

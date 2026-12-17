@@ -99,7 +99,7 @@ namespace SE
             // Run forward pass
             view.Pass = DrawPass::Forward;
             context->SetViewportAndScissors(static_cast<float>(output->Width()), static_cast<float>(output->Height()));
-            context->SetRenderTarget(depthBufferHandle, output->View());
+            context->SetRenderTarget(output->View(), depthBufferHandle);
             mainCache->ExecuteDrawCalls(renderContext, forwardList, {}, input->View());
         }
     }

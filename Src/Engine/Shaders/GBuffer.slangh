@@ -18,8 +18,8 @@ Texture2D GBuffer3;
 
 // GBuffer Layout:
 // GBuffer0 = [RGB] Color, [A] AO 
-// GBuffer1 = [RGB] Normal, [A] ShadingModel 
-// GBuffer2 = [R] Roughness, [G] Metalness, [B] Specular, [A] UNUSED
+// GBuffer1 = [RGB] Normal, [A] Reserved
+// GBuffer2 = [R] Roughness, [G] Metalness, [B] Specular, [A] ShadingModel / 255
 // GBuffer3 = [RGBA] Custom Data (per shading mode)
 
 #endif
@@ -87,7 +87,7 @@ float3 SampleNormal(float2 uv, out int shadingModel)
     float4 gBuffer1 = SAMPLE_RT(GBuffer1, uv);
 
     // Decode normal and shading model
-    shadingModel = (int)(gBuffer1.a * 3.999);
+    shadingModel = int(round(SAMPLE_RT(GBuffer2, uv).a * 255.0));
     return DecodeNormal(gBuffer1.rgb);
 }
 
@@ -104,9 +104,9 @@ GBufferSample SampleGBuffer(GBufferData gBuffer, float2 uv)
 	float4 gBuffer3 = SAMPLE_RT(GBuffer3, uv);
 #endif
 
-    // Decode normal and shading model
+    // Keep the discrete material ID point sampled at geometry boundaries.
     result.Normal = DecodeNormal(gBuffer1.rgb);
-    result.ShadingModel = (int)(gBuffer1.a * 3.999);
+    result.ShadingModel = DECODE_SHADING_MODEL(SAMPLE_RT(GBuffer2, uv).a);
 
     // Calculate view space and world space positions
     result.ViewPos = GetViewPos(gBuffer, uv);
@@ -135,7 +135,7 @@ GBufferSample SampleGBufferFast(GBufferData gBuffer, float2 uv)
 
     // Decode normal and shading model
     result.Normal = DecodeNormal(gBuffer1.rgb);
-    result.ShadingModel = (int)(gBuffer1.a * 3.999);
+    result.ShadingModel = int(round(SAMPLE_RT(GBuffer2, uv).a * 255.0));
 
     // Calculate view space position
     result.ViewPos = GetViewPos(gBuffer, uv);

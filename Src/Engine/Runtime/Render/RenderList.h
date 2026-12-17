@@ -223,6 +223,9 @@ namespace SE
         /// </summary>
         MotionVectors,
 
+        /// Water surfaces using the shared scene draw calls.
+        Water,
+
         MAX,
     };
 
@@ -354,22 +357,22 @@ namespace SE
         /// <summary>
         /// Light pass members - directional lights
         /// </summary>
-        List<RendererDirectionalLightData> DirectionalLights;
+        RenderListBuffer<RendererDirectionalLightData> DirectionalLights;
 
         /// <summary>
         /// Light pass members - point lights
         /// </summary>
-        List<RendererPointLightData> PointLights;
+        RenderListBuffer<RendererPointLightData> PointLights;
 
         /// <summary>
         /// Light pass members - spot lights
         /// </summary>
-        List<RendererSpotLightData> SpotLights;
+        RenderListBuffer<RendererSpotLightData> SpotLights;
 
         /// <summary>
         /// Light pass members - sky lights
         /// </summary>
-        List<RendererSkyLightData> SkyLights;
+        RenderListBuffer<RendererSkyLightData> SkyLights;
 
         /// <summary>
         /// Environment probes to use for rendering reflections
@@ -384,7 +387,7 @@ namespace SE
         /// <summary>
         /// Local volumetric fog particles registered for the rendering.
         /// </summary>
-        List<DrawCall> VolumetricFogParticles;
+        RenderListBuffer<DrawCall> VolumetricFogParticles;
 
         /// <summary>
         /// Sky/skybox renderer proxy to use (only one per frame)

@@ -1,0 +1,134 @@
+#define MATERIAL 0
+#define USE_PER_VIEW_CONSTANTS 1
+
+#include "Shaders/Common.slangh"
+#include "Shaders/GBufferCommon.slangh"
+#include "Shaders/MaterialCommon.slangh"
+
+SHADER_MATERIAL(
+    MAT_DOMAIN(__MaterialDomain.Surface),
+    MAT_BLEND_MODE(__MaterialBlendMode.Opaque),
+    MAT_SHADING_MODE(__MaterialShadingMode.Lit),
+    MAT_CULL_MODE(__MaterialCullMode.Normal)
+)
+
+ParameterBlock<PreObjectData> ObjectData;
+
+[ShaderParam("Base Color Texture", "Textures")]
+Texture2D BaseColorTexture;
+[ShaderParam("Normal Texture", "Textures")]
+Texture2D NormalTexture;
+[ShaderParam("ORM Texture", "Textures")]
+Texture2D ORMTexture;
+
+[ShaderParam("Forest Color", "Textures")]
+Texture2D ForestColor;
+[ShaderParam("Forest Normal", "Textures")]
+Texture2D ForestNormal;
+[ShaderParam("Forest ORM", "Textures")]
+Texture2D ForestORM;
+[ShaderParam("Bank Mask", "Textures")]
+Texture2D BankMask;
+
+struct VertexOutput
+{
+    float4 Position : SV_Position;
+    float2 TexCoord : TEXCOORD0;
+    float3 WorldNormal : TEXCOORD1;
+    float4 WorldTangent : TEXCOORD2;
+};
+
+VertexOutput VS_GBuffer(ModelInput input)
+{
+    VertexOutput output;
+#if USE_INSTANCING
+    float4x4 world = float4x4(
+        float4(input.InstanceTransform1.xyz, 0),
+        float4(input.InstanceTransform2.xyz, 0),
+        float4(input.InstanceTransform3.xyz, 0),
+        float4(input.InstanceOrigin.xyz, 1));
+#else
+    float4x4 world = ObjectData.WorldMatrix;
+#endif
+    float3 worldPosition = mul(float4(input.Position, 1), world).xyz;
+    output.Position = mul(float4(worldPosition, 1), ViewProjectionMatrix);
+    output.TexCoord = input.TexCoord;
+
+    // Mesh normals and tangents use the engine's unsigned packed representation.
+    float3 normal = input.Normal.xyz * 2.0 - 1.0;
+    float3 tangent = input.Tangent.xyz * 2.0 - 1.0;
+    float bitangentSign = 1.0;
+    if (input.Tangent.w != 0)
+    {
+        bitangentSign = -1.0;
+    }
+
+    // Cofactors give the inverse-transpose normal direction after normalization.
+    // Restore the determinant sign for mirrored transforms; tangents use the world matrix.
+    float3x3 normalMatrix = float3x3(
+        cross(world[1].xyz, world[2].xyz),
+        cross(world[2].xyz, world[0].xyz),
+        cross(world[0].xyz, world[1].xyz));
+    output.WorldNormal = normalize(mul(normal, normalMatrix) * ObjectData.WorldDeterminantSign);
+    output.WorldTangent.xyz = normalize(mul(tangent, (float3x3)world));
+    output.WorldTangent.w = bitangentSign * ObjectData.WorldDeterminantSign;
+    return output;
+}
+
+
+GBufferOutput PS_GBuffer(VertexOutput input)
+{
+    // UV0 is measured in meters. Red controls the ground mix, green contact shade and blue wetness.
+    float2 maskUV = (input.TexCoord + float2(22, 7)) / float2(44, 62);
+    float3 bank = BankMask.Sample(SamplerLinearClamp, maskUV).rgb;
+    float2 gravelUV = input.TexCoord / 2.9;
+    float2 leafUV = input.TexCoord / 3.15;
+    float3 gravel = BaseColorTexture.Sample(SamplerLinearWrap, gravelUV).rgb;
+    float3 humus = ForestColor.Sample(SamplerLinearWrap, leafUV).rgb;
+    float mixAmount = smoothstep(0.10, 0.90, bank.r + (humus.g - gravel.r) * 0.85);
+    float3 baseColor = lerp(gravel, humus, mixAmount);
+    baseColor *= bank.g * lerp(1.0, 0.77, bank.b);
+    float3 orm = lerp(ORMTexture.Sample(SamplerLinearWrap, gravelUV).rgb, ForestORM.Sample(SamplerLinearWrap, leafUV).rgb, mixAmount);
+    orm.g = lerp(orm.g, 0.39, bank.b);
+    orm.r *= bank.g;
+    float2 normalXY = lerp(NormalTexture.Sample(SamplerLinearWrap, gravelUV).rg, ForestNormal.Sample(SamplerLinearWrap, leafUV).rg, mixAmount) * 2.0 - 1.0;
+    normalXY *= 0.81;
+    float3 N = normalize(input.WorldNormal);
+
+    float3 T = normalize(input.WorldTangent.xyz - N * dot(N, input.WorldTangent.xyz));
+    float3 B = cross(N, T) * input.WorldTangent.w;
+    float normalZ = sqrt(saturate(1.0 - dot(normalXY, normalXY)));
+    float3 worldNormal = normalize(mul(float3(normalXY, normalZ), float3x3(T, B, N)));
+
+    GBufferOutput output;
+    output.Light = float4(0, 0, 0, 1);
+    output.RT0 = float4(saturate(baseColor), orm.r);
+    output.RT1 = float4(EncodeNormal(worldNormal), 0.0);
+    output.RT2 = float4(clamp(orm.g, 0.08, 1.0), 0, 0.42, ECODE_SHADING_MODEL(SHADING_MODEL_LIT));
+    output.RT3 = 0;
+    return output;
+}
+
+float4 VS_Depth(ModelInput_PosOnly input) : SV_Position
+{
+#if USE_INSTANCING
+    float4x4 world = float4x4(
+        float4(input.InstanceTransform1.xyz, 0),
+        float4(input.InstanceTransform2.xyz, 0),
+        float4(input.InstanceTransform3.xyz, 0),
+        float4(input.InstanceOrigin.xyz, 1));
+#else
+    float4x4 world = ObjectData.WorldMatrix;
+#endif
+    float3 worldPosition = mul(float4(input.Position, 1), world).xyz;
+    return mul(float4(worldPosition, 1), ViewProjectionMatrix);
+}
+
+// Graphics Programs require a pixel entry even when only writing depth.
+void PS_Depth(float4 position : SV_Position) {}
+
+
+SHADER_PROGRAM(GBuffer, PROGRAM_VS(VS_GBuffer), PROGRAM_PS(PS_GBuffer))
+SHADER_PROGRAM(GBufferInstanced, PROGRAM_VS(VS_GBuffer), PROGRAM_PS(PS_GBuffer), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))
+SHADER_PROGRAM(Depth, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth))
+SHADER_PROGRAM(DepthInstanced, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))

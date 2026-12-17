@@ -1,0 +1,112 @@
+#define MATERIAL 0
+#define USE_PER_VIEW_CONSTANTS 1
+
+#include "Shaders/Common.slangh"
+#include "Shaders/GBufferCommon.slangh"
+#include "Shaders/MaterialCommon.slangh"
+
+SHADER_MATERIAL(
+    MAT_DOMAIN(__MaterialDomain.Surface),
+    MAT_BLEND_MODE(__MaterialBlendMode.Opaque),
+    MAT_SHADING_MODE(__MaterialShadingMode.Lit),
+    MAT_CULL_MODE(__MaterialCullMode.TwoSided)
+)
+
+ParameterBlock<PreObjectData> ObjectData;
+
+[ShaderParam("Base Color Texture", "Textures")]
+Texture2D BaseColorTexture;
+[ShaderParam("Normal Texture", "Textures")]
+Texture2D NormalTexture;
+[ShaderParam("ORM Texture", "Textures")]
+Texture2D ORMTexture;
+
+struct VertexOutput
+{
+    float4 Position : SV_Position;
+    float2 TexCoord : TEXCOORD0;
+    float3 WorldNormal : TEXCOORD1;
+    float4 WorldTangent : TEXCOORD2;
+};
+
+VertexOutput VS_GBuffer(ModelInput input)
+{
+    VertexOutput output;
+#if USE_INSTANCING
+    float4x4 world = float4x4(
+        float4(input.InstanceTransform1.xyz, 0),
+        float4(input.InstanceTransform2.xyz, 0),
+        float4(input.InstanceTransform3.xyz, 0),
+        float4(input.InstanceOrigin.xyz, 1));
+#else
+    float4x4 world = ObjectData.WorldMatrix;
+#endif
+    float3 worldPosition = mul(float4(input.Position, 1), world).xyz;
+    output.Position = mul(float4(worldPosition, 1), ViewProjectionMatrix);
+    output.TexCoord = input.TexCoord;
+
+    // Mesh normals and tangents use the engine's unsigned packed representation.
+    float3 normal = input.Normal.xyz * 2.0 - 1.0;
+    float3 tangent = input.Tangent.xyz * 2.0 - 1.0;
+    float bitangentSign = 1.0;
+    if (input.Tangent.w != 0)
+    {
+        bitangentSign = -1.0;
+    }
+
+    // Cofactors give the inverse-transpose normal direction after normalization.
+    // Restore the determinant sign for mirrored transforms; tangents use the world matrix.
+    float3x3 normalMatrix = float3x3(
+        cross(world[1].xyz, world[2].xyz),
+        cross(world[2].xyz, world[0].xyz),
+        cross(world[0].xyz, world[1].xyz));
+    output.WorldNormal = normalize(mul(normal, normalMatrix) * ObjectData.WorldDeterminantSign);
+    output.WorldTangent.xyz = normalize(mul(tangent, (float3x3)world));
+    output.WorldTangent.w = bitangentSign * ObjectData.WorldDeterminantSign;
+    return output;
+}
+
+
+GBufferOutput PS_GBuffer(VertexOutput input)
+{
+    float4 baseColor = BaseColorTexture.Sample(SamplerLinearWrap, input.TexCoord);
+    clip(baseColor.a - 0.32);
+    float2 orm = ORMTexture.Sample(SamplerLinearWrap, input.TexCoord).rg;
+    float2 normalXY = NormalTexture.Sample(SamplerLinearWrap, input.TexCoord).rg * 2.0 - 1.0;
+    normalXY *= 0.48;
+    float3 N = normalize(input.WorldNormal);
+    N.y = abs(N.y) + 0.48;
+    N = normalize(N);
+    orm.g = max(0.64, orm.g);
+    orm.r = lerp(0.4, 1.0, orm.r);
+    baseColor.rgb *= float3(1.14, 1.08, 0.96);
+
+    float3 T = normalize(input.WorldTangent.xyz - N * dot(N, input.WorldTangent.xyz));
+    float3 B = cross(N, T) * input.WorldTangent.w;
+    float normalZ = sqrt(saturate(1.0 - dot(normalXY, normalXY)));
+    float3 worldNormal = normalize(mul(float3(normalXY, normalZ), float3x3(T, B, N)));
+
+    GBufferOutput output;
+    output.Light = float4(0, 0, 0, 1);
+    output.RT0 = float4(saturate(baseColor.rgb), orm.r);
+    output.RT1 = float4(EncodeNormal(worldNormal), 0.0);
+    output.RT2 = float4(clamp(orm.g, 0.08, 1.0), 0, 0.42, ECODE_SHADING_MODEL(SHADING_MODEL_LIT));
+    output.RT3 = 0;
+    return output;
+}
+
+VertexOutput VS_Depth(ModelInput input)
+{
+    return VS_GBuffer(input);
+}
+
+void PS_Depth(VertexOutput input)
+{
+    float coverage = BaseColorTexture.Sample(SamplerLinearWrap, input.TexCoord).a;
+    clip(coverage - 0.32);
+}
+
+SHADER_PROGRAM(GBuffer, PROGRAM_VS(VS_GBuffer), PROGRAM_PS(PS_GBuffer))
+SHADER_PROGRAM(GBufferInstanced, PROGRAM_VS(VS_GBuffer), PROGRAM_PS(PS_GBuffer), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))
+SHADER_PROGRAM(Depth, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth))
+SHADER_PROGRAM(DepthInstanced, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))

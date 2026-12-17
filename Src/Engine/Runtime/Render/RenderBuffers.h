@@ -50,9 +50,9 @@ namespace SE
             {
                 /// <summary>Gets the GBuffer texture 0. RGB: Color, A: AO</summary>
                 GPUTexture* GBuffer0;
-                /// <summary>Gets the GBuffer texture 1. RGB: Normal, A: ShadingModel</summary>
+                /// <summary>Gets the GBuffer texture 1. RGB: Normal, A: Reserved</summary>
                 GPUTexture* GBuffer1;
-                /// <summary>Gets the GBuffer texture 2. R: Roughness, G: Metalness, B:Specular</summary>
+                /// <summary>Gets the GBuffer texture 2. R: Roughness, G: Metalness, B: Specular, A: ShadingModel / 255</summary>
                 GPUTexture* GBuffer2;
                 /// <summary>Gets the GBuffer texture 3. RGBA: Custom Data</summary>
                 GPUTexture* GBuffer3;
@@ -60,6 +60,11 @@ namespace SE
 
             GPUTexture* GBuffer[4];
         };
+
+        // The opaque depth hierarchy survives the water depth write. Both traces reuse SSR.
+        GPUTexture* HZB;
+        GPUTexture* SSR;
+        bool        HZBSubmitted = false;
 
         // Task-local exposure history. RG: exposure multiplier and adapted EV100.
         GPUTexture* AutoExposureHistogram    = nullptr;

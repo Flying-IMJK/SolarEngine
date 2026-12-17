@@ -150,9 +150,9 @@ namespace SE
         viewData.SkyUp = Float4(up, 0.0f);
         Float3 direction = Float3::Up;
         Float3 illuminance = Float3::Zero;
-        if (renderContext.list->DirectionalLights.HasItems())
+        if (renderContext.list->DirectionalLights.Count() > 0)
         {
-            const auto& light = renderContext.list->DirectionalLights.First();
+            const auto& light = renderContext.list->DirectionalLights[0];
             direction = -light.Direction;
             illuminance = light.Illuminance;
         }

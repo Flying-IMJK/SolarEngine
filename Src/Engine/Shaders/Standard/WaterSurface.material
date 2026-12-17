@@ -1,0 +1,207 @@
+#define MATERIAL 0
+#define USE_PER_VIEW_CONSTANTS 1
+#define NO_GBUFFER_SAMPLING
+
+#include "Shaders/Common.slangh"
+#include "Shaders/GBuffer.slangh"
+#include "Shaders/MaterialCommon.slangh"
+#include "Shaders/ShadowsSampling.slangh"
+
+SHADER_MATERIAL(
+    MAT_DOMAIN(__MaterialDomain.Water),
+    MAT_BLEND_MODE(__MaterialBlendMode.Opaque),
+    MAT_SHADING_MODE(__MaterialShadingMode.Lit),
+    MAT_CULL_MODE(__MaterialCullMode.Normal)
+)
+
+enum WaterFlowMode : int
+{
+    UniformFlow = 0,
+    FlowMap = 1
+};
+
+[ShaderColorParam("Absorption", "Medium")]
+float4 Absorption = float4(0.25, 0.08, 0.035, 1.0);
+[ShaderColorParam("Scattering", "Medium")]
+float4 Scattering = float4(0.005, 0.025, 0.035, 1.0);
+[ShaderParam("Phase G", "Medium")]
+float PhaseG = 0.2;
+
+[ShaderParam("Roughness", "Surface")]
+float Roughness = 0.08;
+[ShaderParam("Refraction Strength", "Surface")]
+float RefractionStrength = 1.0;
+
+[ShaderParam("Caustics Texture", "Caustics")]
+Texture2D CausticsTexture;
+[ShaderParam("Caustics Strength", "Caustics")]
+float CausticsStrength = 1.6;
+[ShaderParam("Caustics Tiling", "Caustics")]
+float CausticsTiling = 0.4;
+[ShaderParam("Caustics Depth", "Caustics")]
+float CausticsDepth = 4.0;
+
+[ShaderParam("Foam Texture", "Shore Foam")]
+Texture2D FoamTexture;
+[ShaderColorParam("Foam Color", "Shore Foam")]
+float4 FoamColor = float4(0.78, 0.83, 0.82, 1.0);
+[ShaderParam("Foam Depth", "Shore Foam")]
+float FoamDepth = 0.20;
+[ShaderParam("Foam Strength", "Shore Foam")]
+float FoamStrength = 0.85;
+[ShaderParam("Foam Tiling", "Shore Foam")]
+float FoamTiling = 0.65;
+
+[ShaderParam("Normal Texture A", "Waves")]
+Texture2D NormalTextureA;
+[ShaderParam("Normal Texture B", "Waves")]
+Texture2D NormalTextureB;
+[ShaderParam("Normal Strength A", "Waves")]
+float NormalStrengthA = 0.5;
+[ShaderParam("Normal Strength B", "Waves")]
+float NormalStrengthB = 0.2;
+[ShaderParam("Normal Tiling A", "Waves")]
+float2 NormalTilingA = float2(0.5, 0.5);
+[ShaderParam("Normal Tiling B", "Waves")]
+float2 NormalTilingB = float2(1.2, 1.2);
+
+[ShaderParam("Normal Speed B", "Waves")]
+float NormalSpeedB = 1.4;
+[ShaderParam("Normal Angle B", "Waves")]
+float NormalAngleB = 35.0;
+
+[ShaderParam("Wave Amplitude", "Geometry Waves")]
+float WaveAmplitude = 0.035;
+[ShaderParam("Wave Length", "Geometry Waves")]
+float WaveLength = 3.4;
+[ShaderParam("Wave Speed", "Geometry Waves")]
+float WaveSpeed = 1.0;
+[ShaderParam("Wave Steepness", "Geometry Waves")]
+float WaveSteepness = 0.5;
+[ShaderParam("Wave Edge Fade", "Geometry Waves")]
+float WaveEdgeFade = 0.05;
+
+[ShaderParam("Flow Mode", "Flow")]
+WaterFlowMode FlowMode = WaterFlowMode.UniformFlow;
+[ShaderParam("Flow Map", "Flow")]
+Texture2D FlowMap;
+[ShaderParam("Flow Direction", "Flow")]
+float2 FlowDirection = float2(1.0, 0.0);
+[ShaderParam("Flow Speed", "Flow")]
+float FlowSpeed = 0.15;
+[ShaderParam("Flow Period", "Flow")]
+float FlowPeriod = 2.0;
+
+struct WaterViewData
+{
+    GBufferData GBuffer;
+    LightData DirectionalLight;
+    LightShadowData DirectionalLightShadow;
+    float3 SkyLightColor;
+    float SkyPadding;
+    uint HasDirectionalLight;
+    uint HasDirectionalShadow;
+    uint HasSkyLight;
+    uint IsOrthographic;
+    float2 WorldOriginXZ;
+    float MaxWaveAmplitude;
+    float Padding;
+};
+
+ParameterBlock<PreObjectData> ObjectData;
+ConstantBuffer<WaterViewData> WaterView;
+Texture2D<float4> SceneColorWithoutWater;
+Texture2D<float> SceneDepthWithoutWater;
+Texture2D<float4> SceneBaseColorWithoutWater;
+Texture2D<float4> DiffuseSH;
+Texture2DArray ShadowMapDir;
+
+#include "Shaders/WaterCommon.slangh"
+
+SHADER_PROGRAM(WaterSurface, PROGRAM_VS(VS_Water), PROGRAM_PS(PS_Water))
+
+struct WaterVertexOutput
+{
+    float4 Position : SV_Position;
+    float3 WorldPosition : TEXCOORD0;
+    float3 WorldNormal : TEXCOORD1;
+    float4 WorldTangent : TEXCOORD2;
+    float2 TexCoord : TEXCOORD3;
+    float2 RestPositionXZ : TEXCOORD4;
+    float3 PlaneNormal : TEXCOORD5;
+};
+
+WaterVertexOutput VS_Water(ModelInput input)
+{
+    WaterVertexOutput output;
+    float4x4 world = ObjectData.WorldMatrix;
+    output.WorldPosition = mul(float4(input.Position, 1), world).xyz;
+    output.RestPositionXZ = output.WorldPosition.xz + WaterView.WorldOriginXZ;
+    output.TexCoord = input.TexCoord;
+
+    float3 normal = input.Normal.xyz * 2.0 - 1.0;
+    float3 tangent = input.Tangent.xyz * 2.0 - 1.0;
+    float3x3 normalMatrix = float3x3(
+        cross(world[1].xyz, world[2].xyz),
+        cross(world[2].xyz, world[0].xyz),
+        cross(world[0].xyz, world[1].xyz));
+    output.WorldNormal = normalize(mul(normal, normalMatrix) * ObjectData.WorldDeterminantSign);
+    output.WorldTangent.xyz = normalize(mul(tangent, (float3x3)world));
+    output.WorldTangent.w = ObjectData.WorldDeterminantSign;
+    if (input.Tangent.w != 0)
+        output.WorldTangent.w *= -1.0;
+    output.PlaneNormal = output.WorldNormal;
+    ApplyWaterWaves(output.RestPositionXZ, input.TexCoord, output.WorldPosition, output.WorldNormal, output.WorldTangent.xyz);
+    output.Position = mul(float4(output.WorldPosition, 1), ViewProjectionMatrix);
+    return output;
+}
+
+struct WaterSurfaceOutput
+{
+    float4 Color : SV_Target0;
+    float4 Normal : SV_Target1;
+    float4 Attributes : SV_Target2;
+};
+
+WaterSurfaceOutput PS_Water(WaterVertexOutput input)
+{
+    float2 uv = input.Position.xy * WaterView.GBuffer.ScreenSize.zw;
+    float3 geometricNormal = normalize(input.WorldNormal);
+    float3 V = normalize(WaterView.GBuffer.ViewPos - input.WorldPosition);
+    if (WaterView.IsOrthographic != 0)
+        V = -ViewDir;
+
+    float roughness;
+    float2 velocity;
+    float3 N = EvaluateWaterNormal(input.RestPositionXZ, geometricNormal, input.WorldTangent, input.TexCoord, roughness, velocity);
+    float viewDepth = mul(float4(input.WorldPosition, 1), ViewMatrix).z;
+    float3 planeNormal = normalize(input.PlaneNormal);
+    float3 ray = refract(-V, N, 1.0 / 1.333);
+    float hitWeight;
+    WaterRefractionSample original;
+    WaterRefractionSample bottom = EvaluateWaterRefraction(uv, input.WorldPosition, planeNormal, ray, V, viewDepth, original, hitWeight);
+    float3 bed = input.WorldPosition - V * original.PathLength;
+    float foam = EvaluateShoreFoam(input.RestPositionXZ, velocity, planeNormal, bed, original.WaterDepth);
+    roughness = lerp(roughness, max(roughness, 0.88), foam);
+
+    float3 sky;
+    float visibility = EvaluateWaterShadow(input.WorldPosition, viewDepth);
+    float3 volume = EvaluateWaterVolume(bottom, original, hitWeight, planeNormal, ray, velocity, visibility, sky);
+    float3 sun = EvaluateWaterDirectSpecular(N, V, roughness, visibility);
+    float3 fresnel = F_Schlick(WaterF0, saturate(dot(N, V)));
+    float3 color = sun + (1.0 - fresnel) * volume;
+
+    // Foam replaces the covered fraction of transmitted light and direct specular.
+    float3 foamLight = sky;
+    if (WaterView.HasDirectionalLight != 0)
+    {
+        float NoL = saturate(dot(geometricNormal, WaterView.DirectionalLight.Direction));
+        foamLight += WaterView.DirectionalLight.Color * (visibility * NoL / PI);
+    }
+
+    WaterSurfaceOutput output;
+    output.Color = float4(lerp(color, FoamColor.rgb * foamLight, foam), 1.0);
+    output.Normal = float4(EncodeNormal(N), 0);
+    output.Attributes = float4(roughness, foam, WaterF0.r / 0.08, ECODE_SHADING_MODEL(SHADING_MODEL_WATER));
+    return output;
+}

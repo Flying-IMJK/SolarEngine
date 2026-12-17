@@ -21,4 +21,6 @@ RUNTIME_ADD(
         DeferredMaterialShader.cpp
         ForwardMaterialShader.h
         ForwardMaterialShader.cpp
+        WaterMaterialShader.h
+        WaterMaterialShader.cpp
 )

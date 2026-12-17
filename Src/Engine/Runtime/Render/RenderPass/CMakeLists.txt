@@ -2,8 +2,14 @@
 RUNTIME_ADD(
     GBufferPass.h
     GBufferPass.cpp
+    HZBPass.h
+    HZBPass.cpp
+    SSRPass.h
+    SSRPass.cpp
     LightPass.h
     LightPass.cpp
+    WaterPass.h
+    WaterPass.cpp
     ForwardPass.h
     ForwardPass.cpp
     ShadowPass.h

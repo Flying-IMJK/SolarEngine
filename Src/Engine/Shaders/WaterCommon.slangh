@@ -1,0 +1,442 @@
+#ifndef __WATER_COMMON__
+#define __WATER_COMMON__
+
+// Displace from the rest position. All three components share the same world-space phase across meshes.
+void ApplyWaterWaves(float2 positionXZ, float2 uv, inout float3 position, inout float3 normal, inout float3 tangent)
+{
+    if (FlowMode != WaterFlowMode.UniformFlow || WaveAmplitude <= 0.0 || dot(FlowDirection, FlowDirection) == 0.0)
+        return;
+
+    // The lake's two submeshes share a continuous UV domain. Only the outer rim meets the flat river.
+    float2 edge = min(uv, 1.0 - uv);
+    float fade = smoothstep(0.0, max(WaveEdgeFade, 0.0001), min(edge.x, edge.y));
+    float amplitude = min(WaveAmplitude, WaterView.MaxWaveAmplitude) * fade;
+    float steepness = saturate(WaveSteepness);
+    float2 wind = normalize(FlowDirection);
+    float2 side = float2(-wind.y, wind.x);
+    float time = TimeParam * WaveSpeed;
+
+    // (direction cosine, direction sine, relative wavelength, share of total amplitude)
+    static const float4 waves[3] = {
+        float4(1.0, 0.0, 1.0, 0.54),
+        float4(0.829038, 0.559193, 0.71, 0.29),
+        float4(0.656059, -0.754710, 0.47, 0.17)
+    };
+    float3 bitangent = cross(normal, tangent);
+    float3 offset = 0;
+    float3 gradientX = 0;
+    float3 gradientZ = 0;
+    UNROLL
+    for (int i = 0; i < 3; ++i)
+    {
+        float4 wave = waves[i];
+        float2 direction = wind * wave.x + side * wave.y;
+        // Resolve the shortest component with at least eight cells of the 0.125 m lake grid.
+        float k = (2.0 * PI) / max(WaveLength * wave.z, 1.0);
+        float phase = k * dot(direction, positionXZ) - sqrt(9.81 * k) * time + i * 2.094395;
+        float s, c;
+        sincos(phase, s, c);
+        float a = amplitude * wave.w;
+        float3 horizontal = float3(direction.x, 0, direction.y) * steepness;
+        offset += a * (horizontal * c + float3(0, s, 0));
+        float3 slope = a * k * (float3(0, c, 0) - horizontal * s);
+        gradientX += slope * direction.x;
+        gradientZ += slope * direction.y;
+    }
+
+    position += offset;
+    tangent += gradientX * tangent.x + gradientZ * tangent.z;
+    bitangent += gradientX * bitangent.x + gradientZ * bitangent.z;
+    normal = normalize(cross(tangent, bitangent));
+    tangent = normalize(tangent);
+}
+
+float3 EvaluateWaterNormal(float2 positionXZ, float3 normal, float4 tangent, float2 uv, out float roughness, out float2 velocity)
+{
+    float speed = max(FlowSpeed, 0.0);
+    float speedB = max(NormalSpeedB, 0.0);
+    float2 tilingA = max(NormalTilingA, 0.0001);
+    float2 tilingB = max(NormalTilingB, 0.0001);
+    float2 xyA, xyB;
+    if (FlowMode == WaterFlowMode.FlowMap)
+    {
+        float2 flow = (FlowMap.Sample(SamplerLinearClamp, uv).rg * 255.0 - 128.0) / 127.0;
+        flow /= max(1.0, length(flow));
+        float3 T = normalize(tangent.xyz - normal * dot(tangent.xyz, normal));
+        float3 B = cross(normal, T) * tangent.w;
+        velocity = (T * flow.x + B * flow.y).xz * speed;
+
+        // Both layers follow the authored current. Each phase is invisible when it wraps.
+        float period = max(FlowPeriod, 0.01);
+        float phaseA = frac(TimeParam / period);
+        float phaseB = frac(phaseA + 0.5);
+        float weightA = 1.0 - abs(phaseA * 2.0 - 1.0);
+        float2 drift0 = velocity * (phaseA - 0.5) * period;
+        float2 drift1 = velocity * (phaseB - 0.5) * period;
+        xyA = lerp(NormalTextureA.Sample(SamplerLinearWrap, (positionXZ - drift1) * tilingA).rg,
+                   NormalTextureA.Sample(SamplerLinearWrap, (positionXZ - drift0) * tilingA).rg, weightA);
+        xyB = lerp(NormalTextureB.Sample(SamplerLinearWrap, (positionXZ - drift1 * speedB) * tilingB).rg,
+                   NormalTextureB.Sample(SamplerLinearWrap, (positionXZ - drift0 * speedB) * tilingB).rg, weightA);
+    }
+    else
+    {
+        float2 direction = FlowDirection;
+        if (dot(direction, direction) > 0.0)
+            direction = normalize(direction);
+        float s, c;
+        sincos(radians(NormalAngleB), s, c);
+        float2 directionB = direction * c + float2(-direction.y, direction.x) * s;
+        velocity = direction * speed;
+        float distanceA = speed * TimeParam;
+        xyA = NormalTextureA.Sample(SamplerLinearWrap, (positionXZ - direction * distanceA) * tilingA).rg;
+        xyB = NormalTextureB.Sample(SamplerLinearWrap, (positionXZ - directionB * distanceA * speedB) * tilingB).rg;
+    }
+
+    // Filter by the projected footprint of each layer, including grazing views.
+    float2 dx = ddx(positionXZ);
+    float2 dy = ddy(positionXZ);
+    float footprintA = max(length(dx * tilingA), length(dy * tilingA));
+    float footprintB = max(length(dx * tilingB), length(dy * tilingB));
+    float2 detailWeight = 1.0 - smoothstep(0.02, 0.12, float2(footprintA, footprintB));
+    float2 strength = max(float2(NormalStrengthA, NormalStrengthB), 0.0);
+
+    // Transfer unresolved slope variance into the GGX distribution used by the sun and reflections.
+    float variance = 0.04 * dot(strength * strength, 1.0 - detailWeight * detailWeight);
+    float base = clamp(Roughness, 0.04, 1.0);
+    float alpha = base * base;
+    roughness = sqrt(sqrt(saturate(alpha * alpha + variance)));
+    xyA = (xyA * 2.0 - 1.0) * strength.x * detailWeight.x;
+    xyB = (xyB * 2.0 - 1.0) * strength.y * detailWeight.y;
+    float3 a = normalize(float3(xyA, sqrt(saturate(1.0 - dot(xyA, xyA)))));
+    float3 b = normalize(float3(xyB, sqrt(saturate(1.0 - dot(xyB, xyB)))));
+
+    // Reorient detail onto the primary wave, then rotate the XZ wave plane onto the mesh.
+    float3 t = a + float3(0, 0, 1);
+    float3 u = b * float3(-1, -1, 1);
+    float3 wave = t * dot(t, u) / t.z - u;
+    float3 axis = normal + float3(0, 1, 0);
+    float3 detail = float3(-wave.x, wave.z, -wave.y);
+    return normalize(axis * dot(axis, detail) / max(axis.y, 0.0001) - detail);
+}
+
+struct WaterRefractionSample
+{
+    float3 SceneColor;
+    float3 Position;
+    int2 Pixel;
+    float PathLength;
+    float WaterDepth;
+    bool HasBottom;
+};
+
+// Keep the mean water plane independent of Gerstner slopes and normal map detail.
+WaterRefractionSample GetWaterBottom(int3 pixel, float3 view, float3 surface, float3 planeNormal)
+{
+    WaterRefractionSample sample = {};
+    float3 bottom = mul(float4(view, 1), WaterView.GBuffer.InvViewMatrix).xyz;
+    float waterDepth = dot(surface - bottom, planeNormal);
+    if (waterDepth <= 0.0)
+        return sample;
+
+    sample.SceneColor = SceneColorWithoutWater.Load(pixel).rgb;
+    sample.Position = bottom;
+    sample.Pixel = pixel.xy;
+    sample.PathLength = distance(surface, bottom);
+    sample.WaterDepth = waterDepth;
+    sample.HasBottom = true;
+    return sample;
+}
+
+WaterRefractionSample EvaluateWaterRefraction(float2 uv, float3 surface, float3 planeNormal, float3 ray, float3 V, float surfaceDepth,
+                                              out WaterRefractionSample original, out float hitWeight)
+{
+    hitWeight = 1.0;
+    original = {};
+    int3 pixel = int3(int2(uv * WaterView.GBuffer.ScreenSize.xy), 0);
+    float deviceDepth = SceneDepthWithoutWater.Load(pixel);
+    if (deviceDepth >= 1.0)
+        return original;
+    float3 view = GetViewPos(WaterView.GBuffer, uv, deviceDepth);
+    if (view.z <= surfaceDepth)
+        return original;
+
+    original = GetWaterBottom(pixel, view, surface, planeNormal);
+    if (!original.HasBottom || RefractionStrength <= 0.0 || dot(ray, planeNormal) >= 0.0)
+        return original;
+
+    // Bend the ray before tracing so partial refraction still hits the sampled bottom.
+    float strength = saturate(RefractionStrength) * smoothstep(0.0, 0.25, original.WaterDepth);
+    ray = normalize(lerp(-V, ray, strength));
+    float viewRate = mul(ray, (float3x3)ViewMatrix).z;
+    if (viewRate <= 0.0)
+        return original;
+
+    // Clip the final step to the viewport before dividing by w, including orthographic views.
+    float4 origin = mul(float4(surface, 1), ViewProjectionMatrix);
+    float4 direction = mul(float4(ray, 0), ViewProjectionMatrix);
+    float limit = min(2.0 * original.PathLength, WaterView.GBuffer.ViewFar);
+    float2 rate = abs(direction.xy) - direction.w;
+    float2 margin = origin.w - sign(direction.xy) * origin.xy;
+    if (rate.x > 0.0)
+        limit = min(limit, 0.9999 * margin.x / rate.x);
+    if (rate.y > 0.0)
+        limit = min(limit, 0.9999 * margin.y / rate.y);
+
+    // Compare against the full-resolution opaque depth in increasing path order.
+    const int steps = 12;
+    float nearT = 0.0;
+    LOOP
+    for (int i = 1; i <= steps; ++i)
+    {
+        float fraction = float(i) / steps;
+        float farT = limit * fraction * fraction;
+        float4 p = origin + direction * farT;
+        if (p.z >= p.w || any(abs(p.xy) >= p.w))
+            return original;
+
+        float2 hitUV = p.xy / p.w * float2(0.5, -0.5) + 0.5;
+        float depth = SceneDepthWithoutWater.Load(int3(int2(hitUV * WaterView.GBuffer.ScreenSize.xy), 0));
+        if (p.z < depth * p.w)
+        {
+            nearT = farT;
+            continue;
+        }
+
+        // Refine only the first crossing. A foreground obstruction must not reveal a later hit.
+        UNROLL
+        for (int j = 0; j < 5; ++j)
+        {
+            float t = (nearT + farT) * 0.5;
+            float4 mid = origin + direction * t;
+            float2 midUV = mid.xy / mid.w * float2(0.5, -0.5) + 0.5;
+            float midDepth = SceneDepthWithoutWater.Load(int3(int2(midUV * WaterView.GBuffer.ScreenSize.xy), 0));
+            if (mid.z < midDepth * mid.w)
+            {
+                nearT = t;
+            }
+            else
+            {
+                farT = t;
+                hitUV = midUV;
+                depth = midDepth;
+            }
+        }
+
+        // Reject depth discontinuities where the ray crossed a silhouette instead of a surface.
+        float3 hitView = GetViewPos(WaterView.GBuffer, hitUV, depth);
+        float rayZ = surfaceDepth + farT * viewRate;
+        if (hitView.z <= surfaceDepth || rayZ - hitView.z > max(0.03, 2.0 * (farT - nearT)))
+            return original;
+
+        int3 hitPixel = int3(int2(hitUV * WaterView.GBuffer.ScreenSize.xy), 0);
+        WaterRefractionSample hit = GetWaterBottom(hitPixel, hitView, surface, planeNormal);
+        if (!hit.HasBottom)
+            return original;
+
+        // Calculate the edge blend before shading each receiver.
+        float2 edge = min(hitUV, 1.0 - hitUV);
+        hitWeight = smoothstep(0.0, max(0.04, 0.5 * length(hitUV - uv)), min(edge.x, edge.y));
+        // Center the receiver on the texel that supplied its depth and base color.
+        hit.Position = GetWorldPos(WaterView.GBuffer, (hitPixel.xy + 0.5) * WaterView.GBuffer.ScreenSize.zw, depth);
+        return hit;
+    }
+    return original;
+}
+
+float EvaluateShoreFoam(float2 positionXZ, float2 velocity, float3 planeNormal, float3 bed, float waterDepth)
+{
+    // Estimate the bed slope before refraction. A flat shallow shelf is not a shoreline.
+    float3 bedNormal = cross(ddx(bed), ddy(bed));
+    float slope = 1.0 - abs(dot(bedNormal, planeNormal)) / max(length(bedNormal), 1e-10);
+    float bank = smoothstep(0.004, 0.042, slope);
+    float2 uv = positionXZ * FoamTiling;
+    float2 dx = ddx(uv);
+    float2 dy = ddy(uv);
+    if (FoamStrength <= 0.0 || waterDepth <= 0.0 || waterDepth >= FoamDepth || bank <= 0.0)
+        return 0.0;
+
+    // Use the current already decoded for the normals. Keep the texture footprint independent of flow.
+    float3 pattern;
+    if (FlowMode == WaterFlowMode.FlowMap)
+    {
+        float period = max(FlowPeriod, 0.01);
+        float phase = frac(TimeParam / period);
+        float2 drift = velocity * FoamTiling * period;
+        float2 uvA = uv - drift * (phase - 0.5);
+        float2 uvB = uv - drift * (frac(phase + 0.5) - 0.5);
+        float weight = 1.0 - abs(phase * 2.0 - 1.0);
+        pattern = lerp(FoamTexture.SampleGrad(SamplerLinearWrap, uvB, dx, dy).rgb,
+                       FoamTexture.SampleGrad(SamplerLinearWrap, uvA, dx, dy).rgb, weight);
+    }
+    else
+    {
+        uv -= velocity * (TimeParam * FoamTiling);
+        pattern = FoamTexture.SampleGrad(SamplerLinearWrap, uv, dx, dy).rgb;
+    }
+
+    // R holds bubble walls, G breaks the waterline into patches, B erodes the fine edges.
+    float depth = waterDepth / FoamDepth;
+    float density = pattern.g * 0.7 + pattern.b * 0.3;
+    float patches = smoothstep(0.40, 0.72, density - depth * 0.34);
+    float bubbles = smoothstep(0.18, 0.90, pattern.r + 0.22 * (density - depth));
+    float coverage = patches * (0.08 + 0.92 * bubbles) * (1.0 - smoothstep(0.0, 1.0, depth));
+    return saturate(coverage * bank * FoamStrength);
+}
+
+float EvaluateWaterShadow(float3 position, float viewDepth)
+{
+    if (WaterView.HasDirectionalShadow == 0)
+        return 1.0;
+    return SampleShadow(WaterView.DirectionalLight, WaterView.DirectionalLightShadow, ShadowMapDir, position, viewDepth);
+}
+
+// Project the focused part of sunlight onto the opaque receiver, before view-path attenuation.
+float3 EvaluateWaterCaustics(WaterRefractionSample bottom, float3 planeNormal, float3 lightRay, float2 velocity, float3 sigmaT)
+{
+    if (!bottom.HasBottom || bottom.WaterDepth >= CausticsDepth)
+        return 0;
+
+    // Use the opaque depth around the hit. GBuffer1 is already bound for water normal output.
+    float2 texel = WaterView.GBuffer.ScreenSize.zw;
+    int2 step = int2(1, 1);
+    if (bottom.Pixel.x + 1 >= int(WaterView.GBuffer.ScreenSize.x))
+        step.x = -1;
+    if (bottom.Pixel.y + 1 >= int(WaterView.GBuffer.ScreenSize.y))
+        step.y = -1;
+    int2 px = bottom.Pixel + int2(step.x, 0);
+    int2 py = bottom.Pixel + int2(0, step.y);
+    float depthX = SceneDepthWithoutWater.Load(int3(px, 0));
+    float depthY = SceneDepthWithoutWater.Load(int3(py, 0));
+    float3 dx = (GetWorldPos(WaterView.GBuffer, (px + 0.5) * texel, depthX) - bottom.Position) * step.x;
+    float3 dy = (GetWorldPos(WaterView.GBuffer, (py + 0.5) * texel, depthY) - bottom.Position) * step.y;
+    float3 normal = normalize(cross(dx, dy));
+    float NoL = saturate(dot(normal, -lightRay));
+    if (NoL <= 0.0)
+        return 0;
+
+    float viewDepth = mul(float4(bottom.Position, 1), ViewMatrix).z;
+    float3 bias = GetShadowPositionOffset(WaterView.DirectionalLightShadow.NormalOffsetScale, NoL, normal);
+    float visibility = EvaluateWaterShadow(bottom.Position + bias, viewDepth);
+    if (visibility <= 0.0)
+        return 0;
+
+    // Back-project along the refracted sun direction. Keep the tile fixed across origin rebases.
+    float lightDistance = bottom.WaterDepth / dot(-lightRay, planeNormal);
+    float2 uv = (bottom.Position.xz + WaterView.WorldOriginXZ - lightRay.xz * lightDistance) * CausticsTiling;
+    float2 gradX = dx.xz * CausticsTiling;
+    float2 gradY = dy.xz * CausticsTiling;
+    float2 driftA = velocity * (TimeParam * CausticsTiling);
+    float2 driftB = driftA;
+    float weight = 1.0;
+    if (FlowMode == WaterFlowMode.FlowMap)
+    {
+        float period = max(FlowPeriod, 0.01);
+        float phase = frac(TimeParam / period);
+        float2 drift = velocity * (CausticsTiling * period);
+        driftA = drift * (phase - 0.5);
+        driftB = drift * (frac(phase + 0.5) - 0.5);
+        weight = 1.0 - abs(phase * 2.0 - 1.0);
+    }
+
+    // R and G store focused flux at two wave scales. B distorts the finer pattern.
+    float2 field = CausticsTexture.SampleGrad(SamplerLinearWrap, uv - driftA, gradX, gradY).rb;
+    if (FlowMode == WaterFlowMode.FlowMap)
+        field = lerp(CausticsTexture.SampleGrad(SamplerLinearWrap, uv - driftB, gradX, gradY).rb, field, weight);
+    float2 detailUV = uv + (field.y - 0.5) * float2(0.06, -0.04);
+    float detail = CausticsTexture.SampleGrad(SamplerLinearWrap, detailUV - driftA * 0.63, gradX, gradY).g;
+    if (FlowMode == WaterFlowMode.FlowMap)
+        detail = lerp(CausticsTexture.SampleGrad(SamplerLinearWrap, detailUV - driftB * 0.63, gradX, gradY).g, detail, weight);
+
+    float focus = lerp(field.x, detail, 0.38);
+    float fade = smoothstep(0.0, 0.22, bottom.WaterDepth) * (1.0 - smoothstep(0.0, CausticsDepth, bottom.WaterDepth));
+    float3 albedo = SceneBaseColorWithoutWater.Load(int3(bottom.Pixel, 0)).rgb;
+    float3 irradiance = WaterView.DirectionalLight.Color * (visibility * NoL * saturate(dot(planeNormal, WaterView.DirectionalLight.Direction)));
+    return Diffuse_Lambert(albedo) * irradiance * exp(-sigmaT * lightDistance) * (focus * fade * CausticsStrength);
+}
+
+float3 EvaluateWaterVolume(WaterRefractionSample bottom, WaterRefractionSample original, float hitWeight,
+                           float3 planeNormal, float3 ray, float2 velocity, float visibility, out float3 sky)
+{
+    float3 sigmaS = max(Scattering.rgb, 0.0);
+    float3 sigmaT = max(Absorption.rgb, 0.0) + sigmaS;
+    sky = 0;
+    if (WaterView.HasSkyLight != 0)
+        sky = DiffuseSH.Load(int3(0, 0, 0)).rgb * 0.282095 * WaterView.SkyLightColor;
+
+    bool sunAboveWater = WaterView.HasDirectionalLight != 0 && dot(planeNormal, WaterView.DirectionalLight.Direction) > 0.0;
+    float3 lightRay = refract(-WaterView.DirectionalLight.Direction, planeNormal, 1.0 / 1.333);
+    if (sunAboveWater && CausticsStrength > 0.0)
+    {
+        bottom.SceneColor += EvaluateWaterCaustics(bottom, planeNormal, lightRay, velocity, sigmaT);
+        if (hitWeight < 1.0)
+            original.SceneColor += EvaluateWaterCaustics(original, planeNormal, lightRay, velocity, sigmaT);
+    }
+
+    // Crossfade shaded receivers at the viewport edge, keeping each projection on its own surface.
+    if (hitWeight < 1.0)
+    {
+        bottom.SceneColor = lerp(original.SceneColor, bottom.SceneColor, hitWeight);
+        bottom.PathLength = lerp(original.PathLength, bottom.PathLength, hitWeight);
+        bottom.WaterDepth = lerp(original.WaterDepth, bottom.WaterDepth, hitWeight);
+    }
+
+    float3 sun = 0;
+    float pathScale = 1.0;
+    if (sunAboveWater)
+    {
+        // Henyey-Greenstein uses the incoming and outgoing directions inside the medium.
+        float mu = clamp(dot(lightRay, -ray), -1.0, 1.0);
+        float g = clamp(PhaseG, -0.99, 0.99);
+        float denominator = 1.0 + g * g - 2.0 * g * mu;
+        float phase = (1.0 - g * g) / (4.0 * PI * denominator * sqrt(denominator));
+        sun = WaterView.DirectionalLight.Color * (visibility * phase);
+
+        // At distance s along the view path the sun travels s * cosView / cosLight in water.
+        float cosView = saturate(dot(-ray, planeNormal));
+        if (bottom.HasBottom)
+            cosView = bottom.WaterDepth / bottom.PathLength;
+        pathScale += cosView / dot(-lightRay, planeNormal);
+    }
+
+    float3 volume = bottom.SceneColor;
+    UNROLL
+    for (int i = 0; i < 3; ++i)
+    {
+        if (sigmaT[i] > 0.0)
+        {
+            float transmission = 0.0;
+            float sunTransmission = 0.0;
+            if (bottom.HasBottom)
+            {
+                float opticalDepth = sigmaT[i] * bottom.PathLength;
+                transmission = exp(-opticalDepth);
+                sunTransmission = exp(-opticalDepth * pathScale);
+            }
+
+            // Integrate single scattering analytically. Only the sun term includes the incident path.
+            float scattered = sky[i] * (1.0 - transmission) + sun[i] * (1.0 - sunTransmission) / pathScale;
+            volume[i] = bottom.SceneColor[i] * transmission + scattered * (sigmaS[i] / sigmaT[i]);
+        }
+    }
+    return volume;
+}
+
+float3 EvaluateWaterDirectSpecular(float3 N, float3 V, float roughness, float visibility)
+{
+    if (WaterView.HasDirectionalLight == 0)
+        return 0;
+    float3 L = WaterView.DirectionalLight.Direction;
+    float NoL = saturate(dot(N, L));
+    float NoV = saturate(dot(N, V));
+    if (NoL <= 0.0 || NoV <= 0.0)
+        return 0;
+
+    float3 H = normalize(V + L);
+    roughness = max(roughness, WaterView.DirectionalLight.MinRoughness);
+    float D = D_GGX(roughness, saturate(dot(N, H)));
+    float Vis = Vis_SmithGGXCorrelated(roughness, NoV, NoL);
+    float3 F = F_Schlick(WaterF0, saturate(dot(V, H)));
+    return WaterView.DirectionalLight.Color * (visibility * NoL * D * Vis) * F;
+}
+
+#endif

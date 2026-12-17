@@ -21,6 +21,8 @@ namespace SE
         CREATE_TEXTURE(GBuffer1);
         CREATE_TEXTURE(GBuffer2);
         CREATE_TEXTURE(GBuffer3);
+        CREATE_TEXTURE(HZB);
+        CREATE_TEXTURE(SSR);
 #undef CREATE_TEXTURE
     }
 
@@ -42,6 +44,7 @@ namespace SE
 
     void RenderBuffers::Prepare()
     {
+        HZBSubmitted = false;
         SkyAtmosphereLutsSubmitted = false;
         SkyAtmosphereCaptureBaseReady = false;
         SkyAtmosphereHeightFogSubmitted = false;
@@ -211,6 +214,14 @@ LastFrame##name = 0; \
         desc.DefaultClearColor = Colors::Transparent;
         result |= GBuffer3->Init(desc);
 
+        // Pad each axis independently so mip reduction includes odd viewport edges.
+        const int32 hzbWidth  = Math::NextPowerOfTwo((width + 1) / 2);
+        const int32 hzbHeight = Math::NextPowerOfTwo((height + 1) / 2);
+        const auto  hzbFlags  = GPUTextureFlags::ShaderResource | GPUTextureFlags::UnorderedAccess | GPUTextureFlags::PerMipViews;
+        HZBSubmitted = false;
+        result |= HZB->Init(GPUTextureDescription::New2D(hzbWidth, hzbHeight, 0, PixelFormat::R32_Float, hzbFlags));
+        result |= SSR->Init(GPUTextureDescription::New2D(width, height, PixelFormat::R32G32B32A32_Float, GPUTextureFlags::ShaderResource | GPUTextureFlags::RenderTarget));
+
         // Cache data
         _width = width;
         _height = height;
@@ -227,6 +238,7 @@ LastFrame##name = 0; \
 
     void RenderBuffers::Release()
     {
+        HZBSubmitted = false;
         DeleteObjectSafe(CaptureSkyViewLut);
         DeleteObjectSafe(SkyLight.Capture);
         DeleteObjectSafe(SkyLight.Source);

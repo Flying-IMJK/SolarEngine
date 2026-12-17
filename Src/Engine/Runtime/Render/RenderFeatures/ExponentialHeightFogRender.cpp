@@ -126,9 +126,9 @@ namespace SE
         Float3 lightDirection         = Float3::Up;
         Float3 lightIlluminance       = Float3::Zero;
         float  atmosphereContribution = 0.0f;
-        if (list->DirectionalLights.HasItems())
+        if (list->DirectionalLights.Count() > 0)
         {
-            const auto& light = list->DirectionalLights.First();
+            const auto& light = list->DirectionalLights[0];
             lightDirection   = -light.Direction;
             lightIlluminance = light.Illuminance;
         }

@@ -1,6 +1,6 @@
 #include "Shaders/Common.slangh"
 #include "Shaders/GBuffer.slangh"
-#include "Shaders/BRDF.slangh"
+#include "Shaders/ReflectionCommon.slangh"
 #include "Shaders/QuadCommon.slangh"
 #include "Shaders/EnvironmentCube.slangh"
 
@@ -9,12 +9,11 @@ SHADER_PROGRAM(DownsampleFace, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_DownsampleFace
 SHADER_PROGRAM(IntegrateGF, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_IntegrateGF))
 SHADER_PROGRAM(ProjectDiffuse, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_ProjectDiffuse))
 SHADER_PROGRAM(FilterSpecular, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_FilterSpecular))
-SHADER_PROGRAM(ApplyEnvironment, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_ApplyEnvironment))
+SHADER_PROGRAM(ApplyDiffuse, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_ApplyDiffuse))
+SHADER_PROGRAM(ApplySpecular, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_ApplySpecular))
 
-TextureCube<float4> Environment;
 Texture2D<float4> DiffuseSH;
 Texture2D<float4> PreviousFaceMip;
-Texture2D<float4> PreIntegratedGF;
 
 struct FilterData
 {
@@ -27,14 +26,12 @@ struct FilterData
 };
 ConstantBuffer<FilterData> filterData;
 
-struct EnvironmentData
+struct DiffuseData
 {
-    GBufferData GBuffer;
     float3 Color;
-    float LastMip;
-    float4 OrthoViewDirection;
+    float Padding;
 };
-ConstantBuffer<EnvironmentData> lighting;
+ConstantBuffer<DiffuseData> diffuseLight;
 
 float4 PS_PrepareSource(Quad_VS2PS input) : SV_Target0
 {
@@ -66,13 +63,6 @@ float4 PS_DownsampleFace(Quad_VS2PS input) : SV_Target0
 {
     // One bilinear sample at the center of the four parent texels.
     return PreviousFaceMip.SampleLevel(SamplerLinearClamp, input.TexCoord, 0);
-}
-
-float3 SampleEnvironment(float3 direction, float lod)
-{
-    // SamplerLinearClamp filters within a level and selects the nearest mip.
-    return lerp(Environment.SampleLevel(SamplerLinearClamp, direction, floor(lod)).rgb,
-                Environment.SampleLevel(SamplerLinearClamp, direction, ceil(lod)).rgb, frac(lod));
 }
 
 float3 SampleGGXHalfVector(uint index, uint count, float roughness)
@@ -181,37 +171,38 @@ float4 PS_FilterSpecular(Quad_VS2PS input) : SV_Target0
     return float4(sum / max(weight, 1.e-6), 1);
 }
 
-float3 EvaluateLitEnvironment(GBufferSample surface)
+float4 PS_ApplyDiffuse(Quad_VS2PS input) : SV_Target0
 {
-    float3 n = normalize(surface.Normal);
+    int3 pixel = int3(int2(input.Position.xy), 0);
+    float4 attributes = GBuffer2.Load(pixel);
+    if (uint(round(attributes.a * 255.0)) != SHADING_MODEL_LIT)
+        return 0;
+
+    float4 base = GBuffer0.Load(pixel);
+    float3 n = DecodeNormal(GBuffer1.Load(pixel).rgb);
     float3 diffuse = 0;
     UNROLL
     for (uint i = 0; i < 9; ++i)
     {
         diffuse += DiffuseSH.Load(int3(i, 0, 0)).rgb * SHBasis(i, n);
     }
-    float3 v = lighting.OrthoViewDirection.w > 0 ? lighting.OrthoViewDirection.xyz : normalize(lighting.GBuffer.ViewPos - surface.WorldPos);
-    float3 r = reflect(-v, n);
-    float roughness = saturate(surface.Roughness);
-    float NoV = saturate(dot(n, v));
-    float3 specular = SampleEnvironment(r, ProbeMipFromRoughness(roughness, lighting.LastMip));
-    float ao = saturate(surface.AO);
-    float specularOcclusion = saturate(pow(max(NoV + ao, 1.e-6), roughness * roughness) - 1.0 + ao);
-    return max(diffuse, 0) * GetDiffuseColor(surface) * ao
-         + specular * EnvBRDF(PreIntegratedGF, GetSpecularColor(surface), roughness, NoV) * specularOcclusion;
+    return float4(max(diffuse, 0) * GetDiffuseColor(base.rgb, attributes.g) * base.a * diffuseLight.Color, 0);
 }
 
-float4 PS_ApplyEnvironment(Quad_VS2PS input) : SV_Target0
+float4 PS_ApplySpecular(Quad_VS2PS input) : SV_Target0
 {
     GBufferSample surface = SampleGBuffer(lighting.GBuffer, input.TexCoord);
-    float3 response = 0;
-    switch (surface.ShadingModel)
-    {
-    case SHADING_MODEL_LIT:
-        response = EvaluateLitEnvironment(surface);
-        break;
-    default:
-        break;
-    }
-    return float4(response * lighting.Color, 0);
+    if (surface.ShadingModel != SHADING_MODEL_LIT)
+        return 0;
+
+    float3 n = surface.Normal;
+    float3 v = normalize(lighting.GBuffer.ViewPos - surface.WorldPos);
+    if (lighting.IsOrthographic != 0)
+        v = -lighting.ViewDirection;
+    float roughness = saturate(surface.Roughness);
+    float NoV = saturate(dot(n, v));
+    float ao = saturate(surface.AO);
+    float specularOcclusion = saturate(pow(max(NoV + ao, 1.e-6), roughness * roughness) - 1.0 + ao);
+    float3 specular = EvaluateReflection(int2(input.Position.xy), n, v, GetSpecularColor(surface), roughness);
+    return float4(specular * specularOcclusion, 0);
 }

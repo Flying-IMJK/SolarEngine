@@ -47,7 +47,8 @@ GBufferOutput PackSky(float4 color)
 {
     GBufferOutput output = (GBufferOutput)0;
     output.Light = color;
-    output.RT1 = float4(1, 0, 0, SHADING_MODEL_UNLIT);
+    output.RT1 = float4(1, 0, 0, 0.0);
+    output.RT2.a = SHADING_MODEL_UNLIT / 255.0;
     return output;
 }
 

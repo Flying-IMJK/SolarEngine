@@ -51,6 +51,11 @@ namespace SE
         GlobalSurfaceAtlas = 1 << 6,
 
         /// <summary>
+        /// Water surfaces opt in explicitly. Keep this bit out of the scene and shadow masks.
+        /// </summary>
+        Water = 1 << 7,
+
+        /// <summary>
         /// The debug quad overdraw rendering (editor-only).
         /// </summary>
         QuadOverdraw = 1 << 20,
@@ -61,7 +66,7 @@ namespace SE
         Default = Depth | GBuffer | Forward | Distortion | MotionVectors | GlobalSDF | GlobalSurfaceAtlas,
 
         /// <summary>
-        /// The all draw passes combined into a single mask.
+        /// All general scene passes used by the shadow casting mask.
         /// </summary>
         All = Depth | GBuffer | Forward | Distortion | MotionVectors | GlobalSDF | GlobalSurfaceAtlas,
     };

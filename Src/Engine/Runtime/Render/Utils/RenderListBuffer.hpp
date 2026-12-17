@@ -14,7 +14,7 @@ namespace SE
     /// </summary>
     /// <typeparam name="T">The type of elements in the array.</typeparam>
     /// <typeparam name="AllocationType">The type of memory allocator.</typeparam>
-    template<typename T, typename AllocationType = HeapAllocation>
+    template<typename T, typename AllocationType = RendererAllocation>
     class RenderListBuffer
     {
         friend RenderListBuffer;

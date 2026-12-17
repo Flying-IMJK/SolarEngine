@@ -164,8 +164,8 @@ struct Model_VS2PS
 };
 
 // GBuffer 0. RGB: Color, A: AO
-// GBuffer 1. RGB: Normal, A: ShadingModel
-// GBuffer 2. R: Roughness, G: Metalness, B:Specular
+// GBuffer 1. RGB: Normal, A: Reserved
+// GBuffer 2. R: Roughness, G: Metalness, B: Specular, A: ShadingModel / 255
 // GBuffer 3. RGBA: Custom Data
 struct GBufferOutput
 {

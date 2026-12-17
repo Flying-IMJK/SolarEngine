@@ -1,0 +1,57 @@
+#define MATERIAL 0
+#define USE_PER_VIEW_CONSTANTS 1
+
+#include "Shaders/Common.slangh"
+#include "Shaders/GBufferCommon.slangh"
+#include "Shaders/MaterialCommon.slangh"
+
+SHADER_MATERIAL(
+    MAT_DOMAIN(__MaterialDomain.Surface),
+    MAT_BLEND_MODE(__MaterialBlendMode.Transparent),
+    MAT_SHADING_MODE(__MaterialShadingMode.Unlit),
+    MAT_CULL_MODE(__MaterialCullMode.Normal)
+)
+
+ParameterBlock<PreObjectData> ObjectData;
+
+float4 VS_Marker(ModelInput input) : SV_Position
+{
+#if USE_INSTANCING
+    float4x4 world = float4x4(
+        float4(input.InstanceTransform1.xyz, 0),
+        float4(input.InstanceTransform2.xyz, 0),
+        float4(input.InstanceTransform3.xyz, 0),
+        float4(input.InstanceOrigin.xyz, 1));
+#else
+    float4x4 world = ObjectData.WorldMatrix;
+#endif
+    return mul(mul(float4(input.Position, 1), world), ViewProjectionMatrix);
+}
+
+float4 PS_Marker(float4 position : SV_Position) : SV_Target0
+{
+    return float4(0.9, 0.22, 0.04, 0.45);
+}
+
+float4 VS_Depth(ModelInput_PosOnly input) : SV_Position
+{
+#if USE_INSTANCING
+    float4x4 world = float4x4(
+        float4(input.InstanceTransform1.xyz, 0),
+        float4(input.InstanceTransform2.xyz, 0),
+        float4(input.InstanceTransform3.xyz, 0),
+        float4(input.InstanceOrigin.xyz, 1));
+#else
+    float4x4 world = ObjectData.WorldMatrix;
+#endif
+    float3 worldPosition = mul(float4(input.Position, 1), world).xyz;
+    return mul(float4(worldPosition, 1), ViewProjectionMatrix);
+}
+
+// Graphics Programs require a pixel entry even when only writing depth.
+void PS_Depth(float4 position : SV_Position) {}
+
+SHADER_PROGRAM(Forward, PROGRAM_VS(VS_Marker), PROGRAM_PS(PS_Marker))
+SHADER_PROGRAM(ForwardInstanced, PROGRAM_VS(VS_Marker), PROGRAM_PS(PS_Marker), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))
+SHADER_PROGRAM(Depth, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth))
+SHADER_PROGRAM(DepthInstanced, PROGRAM_VS(VS_Depth), PROGRAM_PS(PS_Depth), PROGRAM_MACRO(INSTANCING, USE_INSTANCING))

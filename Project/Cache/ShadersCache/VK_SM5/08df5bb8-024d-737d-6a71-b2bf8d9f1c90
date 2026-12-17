@@ -1,0 +1,935 @@
+{
+	"format": "SLC2",
+	"version": 7,
+	"compilerBuildTag": "SolarSlangCompiler/1;Slang/2026.18;SLC2/7",
+	"programs": [
+		{
+			"programId": "Build1",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "7d3ee24efd2f38e12b6ac27d4db0348af00ce695e8ed76ddce83f76caf09c83e",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 1,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 2,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "InputDepth",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output0",
+												"typeId": 1,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 2,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 0,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 1,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "cs",
+									"entryPoint": "CS_Build1",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "45c9c2dbda7aba90012d08ab66432da933ce2e5961c2b6965dae80df995ac9af"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"programId": "Build2",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "73770e7281fc9be5ec1bdb11db8812dd99790cb681e8839b4667b7e5dd0f7247",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 1,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 2,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 3,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "InputDepth",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output0",
+												"typeId": 1,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output1",
+												"typeId": 2,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 2
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 3,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 0,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 1,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 2,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "cs",
+									"entryPoint": "CS_Build2",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "cc078c72432e23b01ff45e6b98dc19a2d35ab0accedde752ec33cdf6f079cc16"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"programId": "Build3",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "d9f5903e7f31bf40aa11dca12d1a9244b0e17ed2c2abec06ca7e3b8838ff4f41",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 1,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 2,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 3,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 4,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "InputDepth",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output0",
+												"typeId": 1,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output1",
+												"typeId": 2,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output2",
+												"typeId": 3,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 3,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 2
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 3
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 4,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 0,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 1,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 2,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 3,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 3,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "cs",
+									"entryPoint": "CS_Build3",
+									"outputControlPoints": 0,
+									"code": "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",
+									"codeHash": "6dd82ff12c95ee43c35647c45e0ba9408d202b3ce414ae9fd7ee5779cf54d998"
+								}
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"programId": "Build4",
+			"variantGroups": [],
+			"targets": [
+				{
+					"shaderProfile": "Vulkan SM5",
+					"variants": [
+						{
+							"variant": "",
+							"layout": {
+								"schema": 3,
+								"rootBlockId": 0,
+								"pipelineLayoutFingerprint": "29f119c383d18e1b8ad96de0c6b004f080baa875a36e7ab28976b5b56545abe1",
+								"types": [
+									{
+										"id": 0,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "1",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 1,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 2,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 3,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 4,
+										"kind": "Resource",
+										"name": "_Texture",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "Resource",
+										"shape": "2",
+										"access": "2",
+										"members": [],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											}
+										]
+									},
+									{
+										"id": 5,
+										"kind": "Struct",
+										"name": "",
+										"uniformByteSize": 0,
+										"elementTypeId": 0,
+										"elementCount": 0,
+										"elementByteStride": 0,
+										"resourceKind": "",
+										"shape": "",
+										"access": "",
+										"members": [
+											{
+												"name": "InputDepth",
+												"typeId": 0,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 0,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output0",
+												"typeId": 1,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 1,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output1",
+												"typeId": 2,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 2,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output2",
+												"typeId": 3,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 3,
+												"resourceIndexOffset": 0
+											},
+											{
+												"name": "Output3",
+												"typeId": 4,
+												"uniformOffset": 0,
+												"resourceRangeOffset": 4,
+												"resourceIndexOffset": 0
+											}
+										],
+										"resourceRanges": [
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 0
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 1
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 2
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 3
+											},
+											{
+												"resourceKind": "Resource",
+												"count": 1,
+												"baseIndex": 4
+											}
+										]
+									}
+								],
+								"parameterBlocks": [
+									{
+										"id": 0,
+										"name": "$root",
+										"elementTypeId": 5,
+										"uniformByteSize": 0,
+										"defaultUniformBuffer": null,
+										"rangeBindings": [
+											{
+												"rangeIndex": 0,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 0,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 1,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 1,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 2,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 2,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 3,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 3,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											},
+											{
+												"rangeIndex": 4,
+												"flavor": "simple",
+												"subBlockId": null,
+												"descriptorRanges": [
+													{
+														"role": "primary",
+														"set": 0,
+														"binding": 4,
+														"arrayElementBase": 0,
+														"logicalElementStride": 1,
+														"descriptorCount": 1,
+														"descriptorType": "Texture",
+														"stageMask": "cs",
+														"flags": []
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							"stages": [
+								{
+									"stage": "cs",
+									"entryPoint": "CS_Build4",
+									"outputControlPoints": 0,
+									"code": "AwIjBwAAAQAAACgACAIAAAAAAAARAAIAMgAAABEAAgA3AAAAEQACADgAAAARAAIAAQAAAAsABgAvAAAAR0xTTC5zdGQuNDUwAAAAAA4AAwAAAAAAAQAAAA8ACAAFAAAAAgAAAENTX0J1aWxkNAAAAAkAAAANAAAAEAAGAAIAAAARAAAACAAAAAgAAAABAAAAAwADAAsAAAABAAAABQAFAB4AAABJbnB1dERlcHRoAAAFAAQAXQAAAFRpbGUAAAAABQAEAGcAAABPdXRwdXQwAAUABACnAAAAT3V0cHV0MQAFAAQA5gAAAE91dHB1dDIABQAEACUBAABPdXRwdXQzAAUABQACAAAAQ1NfQnVpbGQ0AAAARwAEAAkAAAALAAAAHAAAAEcABAANAAAACwAAABsAAABHAAQAHgAAACEAAAAAAAAARwAEAB4AAAAiAAAAAAAAAEcABABnAAAAIQAAAAEAAABHAAQAZwAAACIAAAAAAAAARwAEAKcAAAAhAAAAAgAAAEcABACnAAAAIgAAAAAAAABHAAQA5gAAACEAAAADAAAARwAEAOYAAAAiAAAAAAAAAEcABAAlAQAAIQAAAAQAAABHAAQAJQEAACIAAAAAAAAAEwACAAEAAAAhAAMAAwAAAAEAAAAVAAQABQAAACAAAAAAAAAAFwAEAAYAAAAFAAAAAwAAACAABAAIAAAAAQAAAAYAAAAXAAQACgAAAAUAAAACAAAAFgADABoAAAAgAAAAGQAJABsAAAAaAAAAAQAAAAIAAAAAAAAAAAAAAAEAAAAAAAAAIAAEAB0AAAAAAAAAGwAAABUABAAgAAAAIAAAAAEAAAArAAQAIAAAACEAAAAAAAAAKwAEAAUAAAApAAAAAQAAACsABAAFAAAALAAAAAIAAAAXAAQAMAAAACAAAAACAAAAFwAEADIAAAAgAAAAAwAAABcABAA2AAAAGgAAAAQAAAArAAQABQAAADsAAAAAAAAALAAFAAoAAAA6AAAAKQAAADsAAAAsAAUACgAAAEQAAAA7AAAAKQAAACwABQAKAAAATQAAACkAAAApAAAAKwAEACAAAABZAAAACAAAABwABABaAAAAGgAAAFkAAAAcAAQAWwAAAFoAAABZAAAAIAAEAFwAAAAEAAAAWwAAACAABABeAAAABAAAAFoAAAAgAAQAYQAAAAQAAAAaAAAAGQAJAGQAAAAaAAAAAQAAAAIAAAAAAAAAAAAAAAIAAAAAAAAAIAAEAGYAAAAAAAAAZAAAABQAAgBvAAAAFwAEAHAAAABvAAAAAgAAACsABAAFAAAAigAAAAgBAAArAAQABQAAADgBAAAEAAAAOwAEAAgAAAAJAAAAAQAAADsABAAIAAAADQAAAAEAAAA7AAQAHQAAAB4AAAAAAAAAOwAEAFwAAABdAAAABAAAADsABABmAAAAZwAAAAAAAAA7AAQAZgAAAKcAAAAAAAAAOwAEAGYAAADmAAAAAAAAADsABABmAAAAJQEAAAAAAAAsAAUACgAAAP8BAAAsAAAALAAAACwABQAKAAAAAAIAADsAAAA7AAAAKwAEAAUAAAABAgAAAwAAACwABQAKAAAAAgIAAAECAAABAgAALAAFAAoAAAADAgAAOAEAADgBAAArAAQABQAAAAQCAAAIAAAAKwAEAAUAAAAFAgAABwAAACwABQAKAAAABgIAAAUCAAAFAgAALAAFAAoAAAAHAgAABAIAAAQCAAA2AAUAAQAAAAIAAAAAAAAAAwAAAPgAAgAEAAAAPQAEAAYAAAAHAAAACQAAAE8ABwAKAAAACwAAAAcAAAAHAAAAAAAAAAEAAAA9AAQABgAAAAwAAAANAAAAPQAEABsAAAA9AQAAHgAAAGcABQAKAAAAPgEAAD0BAAAhAAAAUQAFAAUAAAA/AQAAPgEAAAAAAABRAAUABQAAAEABAAA+AQAAAQAAAFAABQAKAAAAQwEAAD8BAABAAQAAggAFAAoAAABFAQAAQwEAAE0AAACEAAUACgAAAEcBAAALAAAA/wEAAAwABwAKAAAASAEAAC8AAAAmAAAARwEAAEUBAAB8AAQAMAAAAEkBAABIAQAAUAAFADIAAABKAQAASQEAACEAAABPAAcAMAAAAEsBAABKAQAASgEAAAAAAAABAAAAPQAEABsAAABMAQAAHgAAAF8ABwA2AAAATQEAAEwBAABLAQAAAgAAACEAAABRAAUAGgAAAE4BAABNAQAAAAAAAIAABQAKAAAATwEAAEcBAAA6AAAADAAHAAoAAABQAQAALwAAACYAAABPAQAARQEAAHwABAAwAAAAUQEAAFABAABQAAUAMgAAAFIBAABRAQAAIQAAAE8ABwAwAAAAUwEAAFIBAABSAQAAAAAAAAEAAAA9AAQAGwAAAFQBAAAeAAAAXwAHADYAAABVAQAAVAEAAFMBAAACAAAAIQAAAFEABQAaAAAAVgEAAFUBAAAAAAAAgAAFAAoAAABXAQAARwEAAEQAAAAMAAcACgAAAFgBAAAvAAAAJgAAAFcBAABFAQAAfAAEADAAAABZAQAAWAEAAFAABQAyAAAAWgEAAFkBAAAhAAAATwAHADAAAABbAQAAWgEAAFoBAAAAAAAAAQAAAD0ABAAbAAAAXAEAAB4AAABfAAcANgAAAF0BAABcAQAAWwEAAAIAAAAhAAAAUQAFABoAAABeAQAAXQEAAAAAAACAAAUACgAAAF8BAABHAQAATQAAAAwABwAKAAAAYAEAAC8AAAAmAAAAXwEAAEUBAAB8AAQAMAAAAGEBAABgAQAAUAAFADIAAABiAQAAYQEAACEAAABPAAcAMAAAAGMBAABiAQAAYgEAAAAAAAABAAAAPQAEABsAAABkAQAAHgAAAF8ABwA2AAAAZQEAAGQBAABjAQAAAgAAACEAAABRAAUAGgAAAGYBAABlAQAAAAAAAAwABwAaAAAAZwEAAC8AAAAoAAAATgEAAFYBAAAMAAcAGgAAAGgBAAAvAAAAKAAAAF4BAABmAQAADAAHABoAAABpAQAALwAAACgAAABnAQAAaAEAAFEABQAFAAAAagEAAAwAAAABAAAAQQAFAF4AAABrAQAAXQAAAGoBAABRAAUABQAAAGwBAAAMAAAAAAAAAEEABQBhAAAAbQEAAGsBAABsAQAAPgADAG0BAABpAQAAPQAEAGQAAABuAQAAZwAAAGgABAAKAAAAbwEAAG4BAABRAAUABQAAAHABAABvAQAAAAAAAFEABQAFAAAAcQEAAG8BAAABAAAAUAAFAAoAAAB0AQAAcAEAAHEBAACwAAUAcAAAAHUBAAALAAAAdAEAAJsABABvAAAAdgEAAHUBAAD3AAMAegEAAAAAAAD6AAQAdgEAAHcBAAB6AQAA+AACAHcBAAA9AAQAZAAAAHgBAABnAAAAUAAHADYAAAB5AQAAaQEAAGkBAABpAQAAaQEAAGMABAB4AQAACwAAAHkBAAD5AAIAegEAAPgAAgB6AQAAPQAEAAYAAAB5AAAACQAAAE8ABwAKAAAAegAAAHkAAAB5AAAAAAAAAAEAAAA9AAQABgAAAHsAAAANAAAATwAHAAoAAAB8AAAAewAAAHsAAAAAAAAAAQAAAOAABAAsAAAALAAAAIoAAADHAAUACgAAAIEBAAB8AAAATQAAAKoABQBwAAAAgwEAAIEBAAAAAgAAmwAEAG8AAACEAQAAgwEAAPcAAwCmAQAAAAAAAPoABACEAQAAhQEAAKYBAAD4AAIAhQEAAFEABQAFAAAAhgEAAHsAAAABAAAAQQAFAF4AAACHAQAAXQAAAIYBAABRAAUABQAAAIgBAAB7AAAAAAAAAEEABQBhAAAAiQEAAIcBAACIAQAAPQAEABoAAACKAQAAiQEAAIAABQAFAAAAiwEAAIgBAAApAAAAQQAFAGEAAACMAQAAhwEAAIsBAAA9AAQAGgAAAI0BAACMAQAAgAAFAAUAAACOAQAAhgEAACkAAABBAAUAXgAAAI8BAABdAAAAjgEAAEEABQBhAAAAkAEAAI8BAACIAQAAPQAEABoAAACRAQAAkAEAAEEABQBhAAAAkgEAAI8BAACLAQAAPQAEABoAAACTAQAAkgEAAAwABwAaAAAAlAEAAC8AAAAoAAAAigEAAI0BAAAMAAcAGgAAAJUBAAAvAAAAKAAAAJEBAACTAQAADAAHABoAAACWAQAALwAAACgAAACUAQAAlQEAAD4AAwCJAQAAlgEAAD0ABABkAAAAlwEAAKcAAABoAAQACgAAAJgBAACXAQAAUQAFAAUAAACZAQAAmAEAAAAAAABRAAUABQAAAJoBAACYAQAAAQAAAIYABQAKAAAAnAEAAHoAAAD/AQAAUAAFAAoAAACfAQAAmQEAAJoBAACwAAUAcAAAAKABAACcAQAAnwEAAJsABABvAAAAoQEAAKABAAD3AAMApQEAAAAAAAD6AAQAoQEAAKIBAAClAQAA+AACAKIBAAA9AAQAZAAAAKMBAACnAAAAUAAHADYAAACkAQAAlgEAAJYBAACWAQAAlgEAAGMABACjAQAAnAEAAKQBAAD5AAIApQEAAPgAAgClAQAA+QACAKYBAAD4AAIApgEAAD0ABAAGAAAAugAAAAkAAABPAAcACgAAALsAAAC6AAAAugAAAAAAAAABAAAAPQAEAAYAAAC8AAAADQAAAE8ABwAKAAAAvQAAALwAAAC8AAAAAAAAAAEAAADgAAQALAAAACwAAACKAAAAxwAFAAoAAACtAQAAvQAAAAICAACqAAUAcAAAAK8BAACtAQAAAAIAAJsABABvAAAAsAEAAK8BAAD3AAMA0gEAAAAAAAD6AAQAsAEAALEBAADSAQAA+AACALEBAABRAAUABQAAALIBAAC8AAAAAQAAAEEABQBeAAAAswEAAF0AAACyAQAAUQAFAAUAAAC0AQAAvAAAAAAAAABBAAUAYQAAALUBAACzAQAAtAEAAD0ABAAaAAAAtgEAALUBAACAAAUABQAAALcBAAC0AQAALAAAAEEABQBhAAAAuAEAALMBAAC3AQAAPQAEABoAAAC5AQAAuAEAAIAABQAFAAAAugEAALIBAAAsAAAAQQAFAF4AAAC7AQAAXQAAALoBAABBAAUAYQAAALwBAAC7AQAAtAEAAD0ABAAaAAAAvQEAALwBAABBAAUAYQAAAL4BAAC7AQAAtwEAAD0ABAAaAAAAvwEAAL4BAAAMAAcAGgAAAMABAAAvAAAAKAAAALYBAAC5AQAADAAHABoAAADBAQAALwAAACgAAAC9AQAAvwEAAAwABwAaAAAAwgEAAC8AAAAoAAAAwAEAAMEBAAA+AAMAtQEAAMIBAAA9AAQAZAAAAMMBAADmAAAAaAAEAAoAAADEAQAAwwEAAFEABQAFAAAAxQEAAMQBAAAAAAAAUQAFAAUAAADGAQAAxAEAAAEAAACGAAUACgAAAMgBAAC7AAAAAwIAAFAABQAKAAAAywEAAMUBAADGAQAAsAAFAHAAAADMAQAAyAEAAMsBAACbAAQAbwAAAM0BAADMAQAA9wADANEBAAAAAAAA+gAEAM0BAADOAQAA0QEAAPgAAgDOAQAAPQAEAGQAAADPAQAA5gAAAFAABwA2AAAA0AEAAMIBAADCAQAAwgEAAMIBAABjAAQAzwEAAMgBAADQAQAA+QACANEBAAD4AAIA0QEAAPkAAgDSAQAA+AACANIBAAA9AAQABgAAAPkAAAAJAAAATwAHAAoAAAD6AAAA+QAAAPkAAAAAAAAAAQAAAD0ABAAGAAAA+wAAAA0AAABPAAcACgAAAPwAAAD7AAAA+wAAAAAAAAABAAAA4AAEACwAAAAsAAAAigAAAMcABQAKAAAA2QEAAPwAAAAGAgAAqgAFAHAAAADbAQAA2QEAAAACAACbAAQAbwAAANwBAADbAQAA9wADAP4BAAAAAAAA+gAEANwBAADdAQAA/gEAAPgAAgDdAQAAUQAFAAUAAADeAQAA+wAAAAEAAABBAAUAXgAAAN8BAABdAAAA3gEAAFEABQAFAAAA4AEAAPsAAAAAAAAAQQAFAGEAAADhAQAA3wEAAOABAAA9AAQAGgAAAOIBAADhAQAAgAAFAAUAAADjAQAA4AEAADgBAABBAAUAYQAAAOQBAADfAQAA4wEAAD0ABAAaAAAA5QEAAOQBAACAAAUABQAAAOYBAADeAQAAOAEAAEEABQBeAAAA5wEAAF0AAADmAQAAQQAFAGEAAADoAQAA5wEAAOABAAA9AAQAGgAAAOkBAADoAQAAQQAFAGEAAADqAQAA5wEAAOMBAAA9AAQAGgAAAOsBAADqAQAADAAHABoAAADsAQAALwAAACgAAADiAQAA5QEAAAwABwAaAAAA7QEAAC8AAAAoAAAA6QEAAOsBAAAMAAcAGgAAAO4BAAAvAAAAKAAAAOwBAADtAQAAPgADAOEBAADuAQAAPQAEAGQAAADvAQAAJQEAAGgABAAKAAAA8AEAAO8BAABRAAUABQAAAPEBAADwAQAAAAAAAFEABQAFAAAA8gEAAPABAAABAAAAhgAFAAoAAAD0AQAA+gAAAAcCAABQAAUACgAAAPcBAADxAQAA8gEAALAABQBwAAAA+AEAAPQBAAD3AQAAmwAEAG8AAAD5AQAA+AEAAPcAAwD9AQAAAAAAAPoABAD5AQAA+gEAAP0BAAD4AAIA+gEAAD0ABABkAAAA+wEAACUBAABQAAcANgAAAPwBAADuAQAA7gEAAO4BAADuAQAAYwAEAPsBAAD0AQAA/AEAAPkAAgD9AQAA+AACAP0BAAD5AAIA/gEAAPgAAgD+AQAA/QABADgAAQA=",
+									"codeHash": "23c6c039545719905bfcb926f7d81cf9b4771b145383a1e5ff088356dbe06402"
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

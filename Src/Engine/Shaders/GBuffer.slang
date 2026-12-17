@@ -3,16 +3,15 @@
 
 #include "Shaders/Common.slangh"
 #include "Shaders/GBuffer.slangh"
-#include "Shaders/BRDF.slangh"
+#include "Shaders/QuadCommon.slangh"
 
 struct Data
 {
 	GBufferData GBuffer;
 	float3 Dummy0;
 	int ViewMode;
-}
-
-DECLARE_GBUFFERDATA_ACCESS(GBuffer)
+};
+ConstantBuffer<Data> data;
 
 // View modes
 #define View_Mode_Default 0
@@ -42,6 +41,7 @@ float3 GetShadingModelColor(GBufferSample gBuffer)
 		case SHADING_MODEL_LIT: return float3(0.768f, 0.988f, 0.388f);
 		case SHADING_MODEL_SUBSURFACE: return float3(0.478f, 0.086, 0.098);
 		case SHADING_MODEL_FOLIAGE: return float3(0.182f, 0.711, 0.235);
+		case SHADING_MODEL_WATER: return float3(0.0f, 0.55f, 1.0f);
 	}
 	return 1;
 }
@@ -56,13 +56,12 @@ SHADER_PROGRAM(
 float4 PS_DebugView(Quad_VS2PS input) : SV_Target
 {
 	float3 result = float3(0, 0, 0);
-	GBufferData gBufferData = GetGBufferData();
-	GBufferSample gBuffer = SampleGBuffer(gBufferData, input.TexCoord);
-	switch (ViewMode)
+	GBufferSample gBuffer = SampleGBuffer(data.GBuffer, input.TexCoord);
+	switch (data.ViewMode)
 	{
 		case View_Mode_Diffuse: result = gBuffer.Color; break;
 		case View_Mode_Normals: result = gBuffer.Normal * 0.5 + 0.5; break;
-		case View_Mode_Depth: result = gBuffer.ViewPos.z / GBuffer.ViewFar; break;
+		case View_Mode_Depth: result = gBuffer.ViewPos.z / data.GBuffer.ViewFar; break;
 		case View_Mode_AmbientOcclusion: result = gBuffer.AO; break;
 		case View_Mode_Metalness: result = gBuffer.Metalness; break;
 		case View_Mode_Rougness: result = gBuffer.Roughness; break;

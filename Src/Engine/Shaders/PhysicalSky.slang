@@ -89,7 +89,8 @@ GBufferOutput PS_PhysicalSky(Quad_VS2PS input)
 {
     GBufferOutput output = (GBufferOutput)0;
     output.Light = float4(0.0, 0.0, 0.0, 1.0);
-    output.RT1 = float4(1.0, 0.0, 0.0, SHADING_MODEL_UNLIT);
+    output.RT1 = float4(1.0, 0.0, 0.0, 0.0);
+    output.RT2.a = SHADING_MODEL_UNLIT / 255.0;
 
     float4 viewPosition = mul(float4(input.TexCoord * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.5, 1.0), data.View.InvProjection);
     if (abs(viewPosition.w) < 1.e-9)

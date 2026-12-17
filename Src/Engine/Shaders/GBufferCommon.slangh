@@ -8,6 +8,12 @@
 #define SHADING_MODEL_LIT 1
 #define SHADING_MODEL_SUBSURFACE 2
 #define SHADING_MODEL_FOLIAGE 3
+#define SHADING_MODEL_WATER 4
+
+#define ECODE_SHADING_MODEL(model) model / 255.0
+#define DECODE_SHADING_MODEL(model) int(round(model * 255.0))
+
+static const float3 WaterF0 = float3(0.0204, 0.0204, 0.0204);
 
 // Per-object parameters populated by the scene draw bindings.
 struct PreObjectData

@@ -1,6 +1,6 @@
 #include <Runtime/Render/RenderFeatures/SkyLightRender.h>
 
-#include "Runtime/Core/Profiler/Profiler.h"
+#include <Runtime/Core/Profiler/Profiler.h>
 
 #include <Runtime/Graphics/Base/GPUPipelineState.h>
 #include <Runtime/Graphics/GPUContext.h>
@@ -11,6 +11,7 @@
 #include <Runtime/Render/RenderContext.h>
 #include <Runtime/Render/RenderList.h>
 #include <Runtime/Render/RenderPass/GBufferPass.h>
+#include <Runtime/Render/RenderPass/SSRPass.h>
 #include <Runtime/Render/RenderTask.h>
 #include <Runtime/Render/Renderer.h>
 
@@ -60,7 +61,7 @@ namespace SE
             return false;
 
         const Char* names[] = {SE_TEXT("PrepareSource"), SE_TEXT("DownsampleFace"), SE_TEXT("ProjectDiffuse"),
-                               SE_TEXT("FilterSpecular"), SE_TEXT("IntegrateGF"), SE_TEXT("ApplyEnvironment")};
+                               SE_TEXT("FilterSpecular"), SE_TEXT("IntegrateGF"), SE_TEXT("ApplyDiffuse"), SE_TEXT("ApplySpecular")};
         for (int32 i = 0; i < ProgramCount; ++i)
         {
             if (m_Programs[i])
@@ -69,7 +70,7 @@ namespace SE
             if (!m_Shader->SelectProgram(names[i], {}, program))
                 return false;
             auto description = GPUPipelineState::Description::DefaultFullscreenTriangle;
-            if (i == ApplyEnvironment)
+            if (i == ApplyDiffuse || i == ApplySpecular)
             {
                 description.BlendMode = BlendingMode::Add;
                 description.BlendMode.RenderTargetWriteMask = BlendingMode::ColorWrite::RGB;
@@ -147,6 +148,24 @@ namespace SE
 
         PROFILE_GPU_CPU("EnvironmentMap");
 
+        // A cold view without a sky light still needs the integration table for screen reflections.
+        auto       gpu   = context.gpuContext;
+        const auto flags = GPUTextureFlags::RenderTarget | GPUTextureFlags::ShaderResource;
+        if (!m_PreIntegratedGF || !m_PreIntegratedGF->IsAllocated())
+        {
+            constexpr int32 width = 128;
+            constexpr int32 height = 32;
+            if (!PrepareTexture(m_PreIntegratedGF, SE_TEXT("SkyLight.PreIntegratedGF"),
+                                GPUTextureDescription::New2D(width, height, PixelFormat::R16G16_Float, flags, 1)))
+                return;
+            gpu->SetRenderTarget(m_PreIntegratedGF->View());
+            gpu->SetViewportAndScissors(width, height);
+            gpu->SetState(m_Pipelines[IntegrateGF]);
+            gpu->DrawFullscreenTriangle(m_Programs[IntegrateGF]);
+            gpu->ResetRenderTarget();
+            gpu->SetViewportAndScissors(context.task->GetViewport());
+        }
+
         auto& env = context.buffers->SkyLight;
         const RendererSkyLightData* light = nullptr;
         for (const auto& candidate : context.list->SkyLights)
@@ -205,7 +224,6 @@ namespace SE
 
 
         const int32 write = env.Published == 0 ? 1 : 0;
-        const auto flags = GPUTextureFlags::RenderTarget | GPUTextureFlags::ShaderResource;
         const auto cubeFlags = flags | GPUTextureFlags::PerMipViews;
         const auto format = PixelFormat::R32G32B32A32_Float;
         if (!PrepareTexture(env.Source, SE_TEXT("SkyLight.Source"), GPUTextureDescription::NewCube(EnvironmentSize, 0, format, cubeFlags)) ||
@@ -240,22 +258,8 @@ namespace SE
             input = image->GetTexture()->View();
         }
 
-        auto gpu = context.gpuContext;
         const int32 mipCount = env.Specular[write]->MipLevels();
         const int32 endMip = incremental ? env.NextMip + 1 : mipCount;
-        if (!m_PreIntegratedGF || !m_PreIntegratedGF->IsAllocated())
-        {
-            constexpr int32 width = 128;
-            constexpr int32 height = 32;
-            if (!PrepareTexture(m_PreIntegratedGF, SE_TEXT("SkyLight.PreIntegratedGF"),
-                                GPUTextureDescription::New2D(width, height, PixelFormat::R16G16_Float, flags, 1)))
-                return;
-            gpu->SetRenderTarget(m_PreIntegratedGF->View());
-            gpu->SetViewportAndScissors(width, height);
-            gpu->SetState(m_Pipelines[IntegrateGF]);
-            gpu->DrawFullscreenTriangle(m_Programs[IntegrateGF]);
-        }
-
         auto filter = m_Programs[FilterSpecular];
         bool submitted = env.NextMip != 0 || PrepareSourceMips(context, input);
         if (submitted)
@@ -302,37 +306,92 @@ namespace SE
         }
     }
 
-    void SkyLightRender::Render(RenderContext& context, GPUTexture* lightBuffer)
+    GPUTextureView* SkyLightRender::GetPreIntegratedGF() const
     {
-        auto buffers = context.buffers;
-        const auto& env = buffers->SkyLight;
-        auto program = m_Programs[ApplyEnvironment];
-        if (env.Published < 0 || !program || !m_PreIntegratedGF)
-            return;
-        auto specular = env.Specular[env.Published];
-        struct EnvironmentData
+        if (!m_PreIntegratedGF || !m_PreIntegratedGF->IsAllocated())
+        {
+            return nullptr;
+        }
+        return m_PreIntegratedGF->View();
+    }
+
+    void SkyLightRender::BindReflections(RenderContext& context, ShaderProgramInstance& program, GPUTextureView* pSSR) const
+    {
+        struct ReflectionData
         {
             GBufferData GBuffer;
-            Float3 Color;
-            float LastMip;
-            Float4 OrthoViewDirection;
-        } data;
+            Float3      SkyColor;
+            float       LastMip;
+            Float3      ViewDirection;
+            uint32      IsOrthographic;
+            uint32      HasSky;
+            uint32      HasSSR;
+            Float2      Padding;
+        } data = {};
+        auto            buffers     = context.buffers;
+        const auto&     env         = buffers->SkyLight;
+        GPUTextureView* environment = nullptr;
         GBufferPass::SetInputs(context.view, data.GBuffer);
-        data.Color = env.Color;
-        data.OrthoViewDirection = Float4(-context.view.Direction, context.view.IsOrthographicProjection() ? 1.0f : 0.0f);
-        data.LastMip = static_cast<float>(specular->MipLevels() - 1);
-        program->SetConstantBuffer(SE_TEXT("lighting"), &data, sizeof(data));
+        data.ViewDirection  = context.view.Direction;
+        data.IsOrthographic = context.view.IsOrthographicProjection();
+        data.HasSSR         = pSSR != nullptr;
+        if (env.Published >= 0)
+        {
+            auto specular = env.Specular[env.Published];
+            environment   = specular->ViewArray();
+            data.HasSky   = 1;
+            data.SkyColor = env.Color;
+            data.LastMip  = static_cast<float>(specular->MipLevels() - 1);
+        }
+
+        program.SetConstantBuffer(SE_TEXT("lighting"), &data, sizeof(data));
+        program.SetTexture(SE_TEXT("GBuffer1"), buffers->GBuffer1->View());
+        program.SetTexture(SE_TEXT("GBuffer2"), buffers->GBuffer2->View());
+        program.SetTexture(SE_TEXT("Depth"), buffers->DepthBuffer->View());
+        program.SetTexture(SE_TEXT("PreIntegratedGF"), GetPreIntegratedGF());
+        program.SetTexture(SE_TEXT("Environment"), environment);
+        program.SetTexture(SE_TEXT("SSRResult"), pSSR);
+    }
+
+    void SkyLightRender::Render(RenderContext& context, GPUTexture* lightBuffer)
+    {
+        auto        buffers = context.buffers;
+        auto        gpu     = context.gpuContext;
+        const auto& env     = buffers->SkyLight;
+        if (!GetPreIntegratedGF())
+        {
+            return;
+        }
+        if (env.Published >= 0)
+        {
+            PROFILE_GPU_CPU("SkyDiffuse");
+            auto program = m_Programs[ApplyDiffuse];
+            const Float4 color(env.Color, 0.0f);
+            program->SetConstantBuffer(SE_TEXT("diffuseLight"), &color, sizeof(color));
+            program->SetTexture(SE_TEXT("GBuffer0"), buffers->GBuffer0->View());
+            program->SetTexture(SE_TEXT("GBuffer1"), buffers->GBuffer1->View());
+            program->SetTexture(SE_TEXT("GBuffer2"), buffers->GBuffer2->View());
+            program->SetTexture(SE_TEXT("DiffuseSH"), env.Diffuse[env.Published]->View());
+            gpu->SetRenderTarget(lightBuffer->View());
+            gpu->SetState(m_Pipelines[ApplyDiffuse]);
+            gpu->DrawFullscreenTriangle(program);
+            gpu->ResetRenderTarget();
+        }
+
+        GPUTextureView* ssr = SSRPass::Instance().Render(context, lightBuffer, SSRSurface::Opaque);
+        if (!ssr && env.Published < 0)
+        {
+            return;
+        }
+
+        PROFILE_GPU_CPU("OpaqueComposite");
+        auto program = m_Programs[ApplySpecular];
+        BindReflections(context, *program, ssr);
         program->SetTexture(SE_TEXT("GBuffer0"), buffers->GBuffer0->View());
-        program->SetTexture(SE_TEXT("GBuffer1"), buffers->GBuffer1->View());
-        program->SetTexture(SE_TEXT("GBuffer2"), buffers->GBuffer2->View());
-        program->SetTexture(SE_TEXT("Depth"), buffers->DepthBuffer->View());
-        program->SetTexture(SE_TEXT("PreIntegratedGF"), m_PreIntegratedGF->View());
-        program->SetTexture(SE_TEXT("DiffuseSH"), env.Diffuse[env.Published]->View());
-        program->SetTexture(SE_TEXT("Environment"), specular->ViewArray());
-        auto gpu = context.gpuContext;
         gpu->SetRenderTarget(lightBuffer->View());
-        gpu->SetState(m_Pipelines[ApplyEnvironment]);
+        gpu->SetState(m_Pipelines[ApplySpecular]);
         gpu->DrawFullscreenTriangle(program);
         gpu->ResetRenderTarget();
+        program->SetTexture(SE_TEXT("SSRResult"), nullptr);
     }
-}
+} // namespace SE

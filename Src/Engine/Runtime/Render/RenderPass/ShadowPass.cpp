@@ -587,6 +587,21 @@ namespace SE
         LastDirLightShadowMap = nullptr;
     }
 
+    bool ShadowsPass::TryGetDirectionalShadow(int32 lightIndex, LightShadowData& data, GPUTextureView*& shadowMap, GPUSampler*& sampler) const
+    {
+        shadowMap = nullptr;
+        sampler   = nullptr;
+        if (lightIndex != LastDirLightIndex || !LastDirLightShadowMap || !m_ShadowSamplerPCF ||
+            LastDirLight.NumCascades == 0 || LastDirLight.NumCascades > MAX_CSM_CASCADES)
+        {
+            return false;
+        }
+        data      = LastDirLight;
+        shadowMap = LastDirLightShadowMap;
+        sampler   = m_ShadowSamplerPCF;
+        return true;
+    }
+
     void ShadowsPass::SetupShadows(RenderContext& renderContext, RenderContextBatch& renderContextBatch)
     {
         PROFILE_CPU();
@@ -885,17 +900,16 @@ namespace SE
 
         context->SetViewportAndScissors(shadowMapsSizeCSM, shadowMapsSizeCSM);
 
-        Function<void(IMaterial*)> preDraw = [&](IMaterial* material) {
-            
-        };
-        // Render shadow map for each projection
+        // The next light overwrites this same array even if its mask program later fails.
+        LastDirLightIndex     = -1;
+        LastDirLightShadowMap = nullptr;
         for (int32 cascadeIndex = 0; cascadeIndex < shadowData.ContextCount; cascadeIndex++)
         {
             const auto rt = m_ShadowMapCSM->View(cascadeIndex);
             context->SetRenderTarget(nullptr, rt);
             context->ClearDepth(rt);
             auto& shadowContext = renderContextBatch.Contexts[shadowData.ContextIndex + cascadeIndex];
-            shadowContext.list->ExecuteDrawCalls(shadowContext, DrawCallsListType::Depth/*, preDraw*/);
+            shadowContext.list->ExecuteDrawCalls(shadowContext, DrawCallsListType::Depth);
             shadowContext.list->ExecuteDrawCalls(shadowContext, shadowContext.list->ShadowDepthDrawCallsList, renderContext.list->DrawCalls, {} ,nullptr);
         }
 

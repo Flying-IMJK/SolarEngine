@@ -52,6 +52,11 @@ namespace SE
         /// </summary>
         VolumeParticle = 7,
 
+        /// <summary>
+        /// Water surfaces rendered in the dedicated water pass.
+        /// </summary>
+        Water = 8,
+
         MAX
     };
 

@@ -1,0 +1,819 @@
+{
+	"ID": "08df5ad115913baf709dd2b58f3ffd9f",
+	"TypeID": 2155423824,
+	"Data": [
+		{
+			"ID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"TypeName": "SE.Scene",
+			"TypeID": 2807480033,
+			"IsActive": true,
+			"Name": "WaterShowcase",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15
+		},
+		{
+			"ID": "08df5ad115924daa709df24b8f401d38",
+			"TypeName": "SE.DirectionalLight",
+			"TypeID": 2908765324,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Sun",
+			"Transform": {
+				"Orientation": {
+					"X": 0.3634791672229767,
+					"Y": -0.22430607676506042,
+					"Z": 0.09062553942203522,
+					"W": 0.8996425271034241
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15
+		},
+		{
+			"ID": "08df5ad115930648709e95ba8f40c093",
+			"TypeName": "SE.Sky",
+			"TypeID": 3465779948,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Sky",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"AtmosphereData": {}
+		},
+		{
+			"ID": "08df5ad11594316e709eb3d98f40dec2",
+			"TypeName": "SE.SkyLight",
+			"TypeID": 1411715148,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Sky Light",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"Source": 1
+		},
+		{
+			"ID": "08df5ad115950eee709ec7dc8f40f2cb",
+			"TypeName": "SE.ExponentialHeightFog",
+			"TypeID": 680133003,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Height Fog",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"FogData": {}
+		},
+		{
+			"ID": "08df5ad115967fc3709ecbbd8f40f6b1",
+			"TypeName": "SE.Water",
+			"TypeID": 2200331146,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Lake",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"Model": "08df5ad1138c500d6ff1bdd78e93e8b6",
+			"Material": "08df5ad1139a13086ffbd9bf8e9e04a9",
+			"Overrides": [
+				{
+					"ParameterID": "08df5ad1158c5dd5709b91208f3dbc16",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 0.20000000298023224
+				}
+			]
+		},
+		{
+			"ID": "08df5ad116395826709f19d58f4144c7",
+			"TypeName": "SE.Water",
+			"TypeID": 2200331146,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "River",
+			"Transform": {
+				"Translation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 18.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"Model": "08df5ad1138e251d6ff3c23e8e95ed2c",
+			"Material": "08df5ad1139a13086ffbd9bf8e9e04a9",
+			"Overrides": [
+				{
+					"ParameterID": "08df5ad115836bcb709b90ce8f3dbbc4",
+					"Type": 2,
+					"TypeName": "WaterFlowMode",
+					"Value": 1
+				},
+				{
+					"ParameterID": "08df5ad115865f1e709b90f28f3dbbe7",
+					"Type": 8,
+					"TypeName": "Texture2D<vector<float,4>>",
+					"Value": "08df5ad113943aec6ff9ccf58e9bf7de"
+				},
+				{
+					"ParameterID": "08df5ad1158c5dd5709b91208f3dbc16",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 1.5
+				}
+			]
+		},
+		{
+			"ID": "08df5ad116c91464709f36fc8f4161eb",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Depth 0.1m",
+			"Transform": {
+				"Translation": {
+					"X": -10.0,
+					"Y": -6.050000190734863,
+					"Z": 9.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 4.0,
+					"Y": 11.899999618530273,
+					"Z": 18.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116ca3917709f62c78f418dad",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Depth 0.5m",
+			"Transform": {
+				"Translation": {
+					"X": -6.0,
+					"Y": -6.25,
+					"Z": 9.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 4.0,
+					"Y": 11.5,
+					"Z": 18.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116cb574c709f65268f419019",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Depth 1m",
+			"Transform": {
+				"Translation": {
+					"X": -2.0,
+					"Y": -6.5,
+					"Z": 9.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 4.0,
+					"Y": 11.0,
+					"Z": 18.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116cc68ae709f66928f419187",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Depth 3m",
+			"Transform": {
+				"Translation": {
+					"X": 2.0,
+					"Y": -7.5,
+					"Z": 9.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 4.0,
+					"Y": 9.0,
+					"Z": 18.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116cd7db3709f67968f41928c",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Depth 5m",
+			"Transform": {
+				"Translation": {
+					"X": 6.0,
+					"Y": -8.5,
+					"Z": 9.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 4.0,
+					"Y": 7.0,
+					"Z": 18.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116ce7b93709f68948f419389",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Depth 10m",
+			"Transform": {
+				"Translation": {
+					"X": 10.0,
+					"Y": -11.0,
+					"Z": 9.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 4.0,
+					"Y": 2.0,
+					"Z": 18.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116cf41d9709f69838f419478",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Riverbed",
+			"Transform": {
+				"Translation": {
+					"X": 0.0,
+					"Y": -1.5,
+					"Z": 33.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 13.0,
+					"Y": 1.0,
+					"Z": 30.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116d00b43709f6a7e8f419573",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Pillar",
+			"Transform": {
+				"Translation": {
+					"X": -3.0,
+					"Y": 0.0,
+					"Z": 5.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 5.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116d1067e709f6bad8f4196a2",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Sun screen",
+			"Transform": {
+				"Translation": {
+					"X": 4.0,
+					"Y": 1.0,
+					"Z": 14.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 6.0,
+					"Y": 6.0,
+					"Z": 0.44999998807907104
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116d249d6709f6ca78f41979b",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Bend rock",
+			"Transform": {
+				"Translation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 33.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 0.800000011920929,
+					"Y": 1.7999999523162842,
+					"Z": 1.25
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad1139634d56ffa790b8e9ca3f8",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116d36e66709f6d9d8f419892",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Glass above",
+			"Transform": {
+				"Translation": {
+					"X": 2.0,
+					"Y": 0.8500000238418579,
+					"Z": 6.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.5,
+					"Y": 1.5,
+					"Z": 0.20000000298023224
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad113980f7c6ffb0f468e9d3a33",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116d44bdc709f6e928f419987",
+			"TypeName": "SE.StaticModel",
+			"TypeID": 2838394889,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Glass below",
+			"Transform": {
+				"Translation": {
+					"X": 5.0,
+					"Y": -1.0,
+					"Z": 6.0
+				},
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.5,
+					"Y": 1.5,
+					"Z": 0.20000000298023224
+				}
+			},
+			"StaticFlags": 15,
+			"ScaleInLightmap": 1.0,
+			"BoundsScale": 1.0,
+			"Model": "08df5ad1139073076ff54e078e9778f3",
+			"ForcedLOD": -1,
+			"Buffer": {
+				"Entries": [
+					{
+						"Material": "08df5ad113980f7c6ffb0f468e9d3a33",
+						"ShadowsMode": 3,
+						"Visible": true,
+						"ReceiveDecals": true
+					}
+				]
+			}
+		},
+		{
+			"ID": "08df5ad116d54d3a709f73e38f419ed6",
+			"TypeName": "SE.Camera",
+			"TypeID": 680084019,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Overview",
+			"Transform": {
+				"Translation": {
+					"X": 0.0,
+					"Y": 24.0,
+					"Z": -5.0
+				},
+				"Orientation": {
+					"X": 0.48480960726737976,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 0.874619722366333
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"UsePerspective": true,
+			"FOV": 60.0,
+			"Near": 0.05000000074505806,
+			"Far": 40000.0,
+			"OrthoScale": 1.0
+		},
+		{
+			"ID": "08df5ad116d64a4e709f84f08f41afe0",
+			"TypeName": "SE.Camera",
+			"TypeID": 680084019,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Grazing",
+			"Transform": {
+				"Translation": {
+					"X": 2.0,
+					"Y": 0.6499999761581421,
+					"Z": 0.20000000298023224
+				},
+				"Orientation": {
+					"X": 0.03489949554204941,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 0.9993908405303955
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"UsePerspective": true,
+			"FOV": 60.0,
+			"Near": 0.05000000074505806,
+			"Far": 40000.0,
+			"OrthoScale": 1.0
+		},
+		{
+			"ID": "08df5ad116d72439709f86bb8f41b1af",
+			"TypeName": "SE.Camera",
+			"TypeID": 680084019,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Shore",
+			"Transform": {
+				"Translation": {
+					"X": -6.0,
+					"Y": 1.7999999523162842,
+					"Z": 1.0
+				},
+				"Orientation": {
+					"X": 0.1604873239994049,
+					"Y": 0.23024380207061768,
+					"Z": -0.03852959722280502,
+					"W": 0.9590344429016113
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"UsePerspective": true,
+			"FOV": 60.0,
+			"Near": 0.05000000074505806,
+			"Far": 40000.0,
+			"OrthoScale": 1.0
+		},
+		{
+			"ID": "08df5ad116d864f1709f87d88f41b2cd",
+			"TypeName": "SE.Camera",
+			"TypeID": 680084019,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Bend",
+			"Transform": {
+				"Translation": {
+					"X": 0.0,
+					"Y": 8.0,
+					"Z": 17.0
+				},
+				"Orientation": {
+					"X": 0.27537500858306885,
+					"Y": 0.04192964732646942,
+					"Z": -0.012023132294416428,
+					"W": 0.9603468179702759
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"UsePerspective": true,
+			"FOV": 60.0,
+			"Near": 0.05000000074505806,
+			"Far": 40000.0,
+			"OrthoScale": 1.0
+		}
+	]
+}

@@ -109,9 +109,9 @@ GBufferOutput PS_GBuffer(VertexOutput input)
     #endif
     
     output.RT0 = float4(saturate(baseColor), lerp(1.0, orm.r, saturate(AOStrength)));
-    output.RT1 = float4(EncodeNormal(worldNormal), SHADING_MODEL_LIT * (1.0 / 3.0));
+    output.RT1 = float4(EncodeNormal(worldNormal), 0.0);
     // Keep perceptual roughness above zero for GGX. Specular 0.5 gives dielectric F0 = 0.04.
-    output.RT2 = float4(clamp(orm.g * Roughness, 0.04, 1.0), saturate(orm.b * Metallic), 0.5, 0);
+    output.RT2 = float4(clamp(orm.g * Roughness, 0.04, 1.0), saturate(orm.b * Metallic), 0.5, ECODE_SHADING_MODEL(SHADING_MODEL_LIT));
     output.RT3 = 0;
     return output;
 }
