@@ -67,7 +67,15 @@ namespace SE
 
 	void GPUTask::Enqueue()
 	{
-		GPUDevice::instance->GetTasksSystem()->_tasks.Add(this);
+		auto tasksSystem = GPUDevice::instance->GetTasksSystem();
+		if (m_Type == Type::UploadBuffer)
+		{
+			tasksSystem->_highQueue.Tasks.Add(this);
+		}
+		else
+		{
+			tasksSystem->_defaultQueue.Tasks.Add(this);
+		}
 	}
 
 	bool GPUTask::Run()
@@ -129,8 +137,11 @@ namespace SE
 
     GPUTasksSystem::GPUTasksSystem()
 	{
-		_buffers[0].EnsureCapacity(64);
-		_buffers[1].EnsureCapacity(64);
+		for (auto queue : { &_highQueue, &_defaultQueue })
+		{
+			queue->Buffers[0].EnsureCapacity(64);
+			queue->Buffers[1].EnsureCapacity(64);
+		}
 	}
 
 	void GPUTasksSystem::SetExecutor(GPUTasksExecutor* value)
@@ -151,11 +162,13 @@ namespace SE
 		// Cancel all performed tasks (that are waiting for sync)
 		SAFE_DELETE(_executor);
 
-		// Cleanup
-		Threading::Task::CancelAll(_buffers[0]);
-		Threading::Task::CancelAll(_buffers[1]);
-		_bufferIndex = 0;
-		_tasks.CancelAll();
+		for (auto queue : { &_highQueue, &_defaultQueue })
+		{
+			Threading::Task::CancelAll(queue->Buffers[0]);
+			Threading::Task::CancelAll(queue->Buffers[1]);
+			queue->BufferIndex = 0;
+			queue->Tasks.CancelAll();
+		}
 	}
 
 	void GPUTasksSystem::FrameBegin()
@@ -170,52 +183,58 @@ namespace SE
 
 	int32 GPUTasksSystem::RequestWork(GPUTask** buffer, int32 maxCount)
 	{
-		const auto b1Index = _bufferIndex;
-		const auto b2Index = (_bufferIndex + 1) % 2;
-		auto& b1 = _buffers[b1Index];
-		auto& b2 = _buffers[b2Index];
-
-		// Take maximum amount of tasks to the buffer at once
-		ASSERT(b1.IsEmpty());
-		const int32 takenTasksCount = (int32)_tasks.try_dequeue_bulk(b1.Get(), maxCount);
-		b2.Add(b1.Get(), takenTasksCount);
-
-		int32 count = 0;
-
-		// Filter taken tasks to keep maxTotalComplexity limit
-		b1.Clear();
-		int32 i = 0;
-		for (; i < b2.Count() && count < maxCount; i++)
+		int32 count = RequestWork(_highQueue, buffer, maxCount);
+		if (count < maxCount)
 		{
-			auto task = b2[i];
-			const auto state = task->GetState();
-			switch (state)
-			{
-			case Threading::TaskState::Failed:
-			case Threading::TaskState::Canceled:
-			case Threading::TaskState::Finished:
-				// Skip task
-				break;
-			case Threading::TaskState::Queued:
-				// Run queued task
-				buffer[count++] = task;
-				break;
-			case Threading::TaskState::Created:
-			case Threading::TaskState::Running:
-			default:
-				// Keep task for the next RequestWork
-				b1.Add(task);
-				break;
-			}
+			count += RequestWork(_defaultQueue, buffer + count, maxCount - count);
 		}
-		const int32 itemsLeft = b2.Count() - i;
-		if (itemsLeft > 0)
-			b1.Add(&b2[i], itemsLeft);
-		b2.Clear();
+		return count;
+	}
 
-		// Swap buffers
-		_bufferIndex = b2Index;
+	int32 GPUTasksSystem::RequestWork(TaskQueue& queue, GPUTask** pBuffer, int32 maxCount)
+	{
+		auto& pending = queue.Buffers[queue.BufferIndex];
+		auto& deferred = queue.Buffers[1 - queue.BufferIndex];
+		ENGINE_ASSERT(deferred.IsEmpty());
+		int32 count = 0;
+		while (count < maxCount)
+		{
+			const int32 remaining = maxCount - count;
+			const int32 offset = pending.Count();
+			pending.AddUninitialized(remaining);
+			const int32 taken = static_cast<int32>(queue.Tasks.try_dequeue_bulk(pending.Get() + offset, remaining));
+			pending.Resize(offset + taken);
 
+			int32 i = 0;
+			for (; i < pending.Count() && count < maxCount; i++)
+			{
+				auto task = pending[i];
+				switch (task->GetState())
+				{
+				case Threading::TaskState::Failed:
+				case Threading::TaskState::Canceled:
+				case Threading::TaskState::Finished:
+					break;
+				case Threading::TaskState::Queued:
+					pBuffer[count++] = task;
+					break;
+				case Threading::TaskState::Created:
+				case Threading::TaskState::Running:
+				default:
+					deferred.Add(task);
+					break;
+				}
+			}
+			if (i < pending.Count())
+				deferred.Add(pending.Get() + i, pending.Count() - i);
+			pending.Clear();
+
+			// A full batch may contain canceled tasks. Refill from this priority first.
+			if (taken < remaining)
+				break;
+		}
+
+		queue.BufferIndex = 1 - queue.BufferIndex;
 		return count;
 	}
 }

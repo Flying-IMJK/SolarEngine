@@ -40,20 +40,19 @@ namespace SE
 			_context = CreateContext();
 
 		_context->OnFrameBegin();
-	}
 
-	void DefaultGPUTasksExecutor::FrameEnd()
-	{
-		ENGINE_ASSERT(_context != nullptr);
-
-		// Default implementation performs async operations on end of the frame which is synchronized with a rendering thread
+		// Record queued GPU work before this frame's draw calls.
 		GPUTask* buffer[32];
 		const int32 count = GPUDevice::instance->GetTasksSystem()->RequestWork(buffer, 32);
 		for (int32 i = 0; i < count; i++)
 		{
 			_context->Run(buffer[i]);
 		}
+	}
 
+	void DefaultGPUTasksExecutor::FrameEnd()
+	{
+		ENGINE_ASSERT(_context != nullptr);
 		_context->OnFrameEnd();
 	}
 } // SE

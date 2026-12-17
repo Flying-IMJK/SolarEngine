@@ -19,10 +19,18 @@ namespace SE
 		friend GPUTask;
 		NON_COPYABLE(GPUTasksSystem)
 	private:
+		struct TaskQueue
+		{
+			Threading::ConcurrentTaskQueue<GPUTask> Tasks;
+			List<GPUTask*> Buffers[2];
+			int32 BufferIndex = 0;
+		};
+
 		GPUTasksExecutor* _executor = nullptr;
-		Threading::ConcurrentTaskQueue<GPUTask> _tasks;
-		List<GPUTask*> _buffers[2];
-		int32 _bufferIndex = 0;
+		TaskQueue _highQueue;
+		TaskQueue _defaultQueue;
+
+		int32 RequestWork(TaskQueue& queue, GPUTask** pBuffer, int32 maxCount);
 
 	public:
 		GPUTasksSystem();
@@ -42,11 +50,11 @@ namespace SE
 		void SetExecutor(GPUTasksExecutor* value);
 
 		/// <summary>
-		/// Gets the amount of enqueued tasks to perform.
+		/// Gets the estimated number of tasks in both concurrent queues.
 		/// </summary>
 		FORCE_INLINE int32 GetTaskCount() const
 		{
-			return _tasks.Count();
+			return _highQueue.Tasks.Count() + _defaultQueue.Tasks.Count();
 		}
 
 	public:
@@ -68,7 +76,8 @@ namespace SE
 
 	public:
 		/// <summary>
-		/// Requests work to do. Should be used only by GPUTasksExecutor.
+		/// Requests buffer uploads first, then fills the remaining slots with default tasks.
+		/// Only the GPU tasks executor may consume the queues.
 		/// </summary>
 		/// <param name="buffer">The output buffer.</param>
 		/// <param name="maxCount">The maximum allowed amount of tasks to get.</param>
