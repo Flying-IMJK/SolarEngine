@@ -79,28 +79,20 @@ namespace SE
         return true;
     }
 
-    void ExponentialHeightFogRender::Render(RenderContext& renderContext, GPUTextureView* pOutput)
+    bool ExponentialHeightFogRender::BindAirSegment(const RenderContext& renderContext, ShaderProgramInstance& program, GPUTextureView* pAtmosphere) const
     {
         auto list = renderContext.list;
         if (!list->AtmosphericFog)
         {
-            return;
+            return false;
         }
         ExponentialHeightFogData fog;
         list->AtmosphericFog->ApplyAtmosphericFog(fog);
         if ((fog.FogDensity <= 0.0f && fog.SecondFogDensity <= 0.0f) || fog.FogMaxOpacity <= 0.0f)
         {
-            return;
+            return false;
         }
 
-        auto       buffers       = renderContext.buffers;
-        const bool useAtmosphere = list->SkyAtmosphere && buffers->SkyAtmosphereHeightFogSubmitted && buffers->SkyAtmosphereDistantSkyLightLut && buffers->SkyAtmosphereDistantSkyLightLut->IsAllocated();
-        if (!SetupResources(useAtmosphere))
-        {
-            return;
-        }
-
-        PROFILE_GPU_CPU("ExponentialHeightFog");
         const auto& view = renderContext.view;
         struct FogData
         {
@@ -132,27 +124,54 @@ namespace SE
             lightDirection   = -light.Direction;
             lightIlluminance = light.Illuminance;
         }
-        if (useAtmosphere)
+        if (pAtmosphere)
         {
-            atmosphereContribution = buffers->SkyAtmosphereView.SunIlluminance.W;
+            atmosphereContribution = renderContext.buffers->SkyAtmosphereView.SunIlluminance.W;
         }
         const float lightLuminance  = Math::Max(Float3::Dot(lightIlluminance, Float3(0.2126f, 0.7152f, 0.0722f)), 0.0f);
         data.LightDirection         = Float4(Float3::Normalize(lightDirection), Math::Clamp(fog.DirectionalInscatteringExponent, 0.000001f, 1000.0f));
         data.DirectionalColor       = Float4(fog.DirectionalInscatteringColor.ToFloat3() * lightLuminance, atmosphereContribution);
         data.AtmosphereAmbientScale = Float4(fog.SkyAtmosphereAmbientContributionColorScale.ToFloat3(), 0.0f);
 
+        program.SetConstantBuffer(SE_TEXT("fogData"), &data, sizeof(data));
+        if (pAtmosphere)
+        {
+            program.SetTexture(SE_TEXT("AtmosphereFogLighting"), pAtmosphere);
+        }
+        return true;
+    }
+
+    GPUTextureView* ExponentialHeightFogRender::Render(RenderContext& renderContext, GPUTextureView* pOutput)
+    {
+        if (!renderContext.list->AtmosphericFog)
+        {
+            return nullptr;
+        }
+        auto buffers = renderContext.buffers;
+        const bool useAtmosphere = renderContext.list->SkyAtmosphere && buffers->SkyAtmosphereHeightFogSubmitted && buffers->SkyAtmosphereDistantSkyLightLut && buffers->SkyAtmosphereDistantSkyLightLut->IsAllocated();
+        if (!SetupResources(useAtmosphere))
+        {
+            return nullptr;
+        }
+
+        PROFILE_GPU_CPU("ExponentialHeightFog");
         const int32 index   = useAtmosphere ? 1 : 0;
         auto        program = m_Programs[index];
-        program->SetConstantBuffer(SE_TEXT("fogData"), &data, sizeof(data));
-        program->SetTexture(SE_TEXT("SceneDepth"), buffers->DepthBuffer->View());
+        GPUTextureView* atmosphere = nullptr;
         if (useAtmosphere)
         {
-            program->SetTexture(SE_TEXT("AtmosphereFogLighting"), buffers->SkyAtmosphereDistantSkyLightLut->View());
+            atmosphere = buffers->SkyAtmosphereDistantSkyLightLut->View();
         }
+        if (!BindAirSegment(renderContext, *program, atmosphere))
+        {
+            return nullptr;
+        }
+        program->SetTexture(SE_TEXT("SceneDepth"), buffers->DepthBuffer->View());
         auto context = renderContext.gpuContext;
         context->ResetRenderTarget();
         context->SetRenderTarget(pOutput);
         context->SetState(m_Pipelines[index]);
         context->DrawFullscreenTriangle(program);
+        return atmosphere;
     }
 } // namespace SE

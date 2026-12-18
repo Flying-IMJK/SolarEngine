@@ -1,9 +1,7 @@
 
 #define USE_GBUFFER_CUSTOM_DATA
 
-#include "Shaders/Common.slangh"
 #include "Shaders/GBuffer.slangh"
-#include "Shaders/QuadCommon.slangh"
 
 struct Data
 {
@@ -68,7 +66,16 @@ float4 PS_DebugView(Quad_VS2PS input) : SV_Target
 		case View_Mode_Specular: result = gBuffer.Specular; break;
 		case View_Mode_SpecularColor: result = GetSpecularColor(gBuffer); break;
 		case View_Mode_ShadingModel: result = GetShadingModelColor(gBuffer); break;
-		case View_Mode_SubsurfaceColor: result = gBuffer.CustomData.rgb; break;
+		case View_Mode_SubsurfaceColor:
+			if (gBuffer.ShadingModel == SHADING_MODEL_FOLIAGE)
+			{
+				result = gBuffer.Color * gBuffer.TransmissionStrength;
+			}
+			else if (gBuffer.ShadingModel == SHADING_MODEL_SUBSURFACE)
+			{
+				result = gBuffer.CustomData.rgb;
+			}
+			break;
 		case View_Mode_Unlit: result = gBuffer.Color * gBuffer.AO; break;
 	}
 	return float4(result, 1);

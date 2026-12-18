@@ -331,14 +331,12 @@ namespace SE
         CalculateSortKey(renderContext, drawCall, sortOrder);
         const int32 index = DrawCalls.Add(drawCall);
 
-        // Only explicit water submissions belong here. Shadow masks are merged by the batch overload.
-        if (drawModes == DrawPass::Water)
+        // Add draw call to proper draw lists
+        if (drawModes == DrawPass::WaterSurface)
         {
             DrawCallsLists[(int32)DrawCallsListType::Water].Indices.Add(index);
             return;
         }
-
-        // Add draw call to proper draw lists
         if (EnumHasAllFlags(drawModes, DrawPass::Depth))
         {
             DrawCallsLists[(int32)DrawCallsListType::Depth].Indices.Add(index);
@@ -605,8 +603,7 @@ namespace SE
         }
 
         IMaterial::BindParameters params(context, renderContext);
-        params.Input      = input;
-
+        params.Input = input;
 
         DrawSubmitContext submitContext = {};
 
@@ -708,19 +705,22 @@ namespace SE
 
         if (list.Batches.IsEmpty())
         {
-            
-            submitContext.pInstances        = nullptr;
-            submitContext.offset            = 0;
+            ExecuteDrawCalls(params, ToSpan(indices, list.Indices.Count()), drawCalls, prepareDraw);
+        }
+    }
 
-            for (int32 index : list.Indices)
-            {
-                const DrawCall& draw = drawCalls[index];
-
-                submitContext.draw = &draw;
-                submitContext.instanceCount = draw.InstanceCount;
-
-                DrawSubmit(submitContext);
-            }
+    void RenderList::ExecuteDrawCalls(IMaterial::BindParameters& params, Span<int32> indices, const RenderListBuffer<DrawCall>& drawCalls, Function<void(IMaterial*)>& prepareDraw)
+    {
+        DrawSubmitContext submitContext = {};
+        submitContext.renderContext     = &params.renderContext;
+        submitContext.bindParameters    = &params;
+        submitContext.PrepareDraw       = &prepareDraw;
+        for (int32 index : indices)
+        {
+            const DrawCall& draw        = drawCalls[index];
+            submitContext.draw          = &draw;
+            submitContext.instanceCount = draw.InstanceCount;
+            DrawSubmit(submitContext);
         }
     }
 

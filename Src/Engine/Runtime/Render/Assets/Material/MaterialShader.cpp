@@ -77,6 +77,13 @@ namespace SE
         if (info.Domain == MaterialDomain::Water)
         {
             required = SE_TEXT("WaterSurface");
+            if (!shader->HasProgram(SE_TEXT("WaterCoverage")) || !shader->HasProgram(SE_TEXT("Underwater")))
+            {
+                LOG_ERROR("Render", "Water material {0} requires WaterCoverage and Underwater. Reimport the material source.", name);
+                Delete(material);
+                DeleteObjectSafe(shader);
+                return nullptr;
+            }
         }
         else if (info.Domain == MaterialDomain::GUI)
         {

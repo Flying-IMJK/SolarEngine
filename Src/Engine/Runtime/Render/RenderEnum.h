@@ -51,9 +51,19 @@ namespace SE
         GlobalSurfaceAtlas = 1 << 6,
 
         /// <summary>
-        /// Water surfaces opt in explicitly. Keep this bit out of the scene and shadow masks.
+        /// Only water surfaces are submitted to the water draw list.
         /// </summary>
-        Water = 1 << 7,
+        WaterSurface = 1 << 7,
+
+        /// <summary>
+        /// Draw the coverage map when used alone, or enable two-sided rendering with WaterSurface.
+        /// </summary>
+        WaterCoverage = 1 << 8,
+
+        /// <summary>
+        /// Fullscreen underwater composition.
+        /// </summary>
+        Underwater = 1 << 9,
 
         /// <summary>
         /// The debug quad overdraw rendering (editor-only).

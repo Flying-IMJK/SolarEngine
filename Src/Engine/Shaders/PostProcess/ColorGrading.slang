@@ -1,8 +1,7 @@
 
-#include "Shaders/Common.slangh"
-#include "Shaders/PostProcess/GammaCorrectionCommon.slangh"
-#include "Shaders/PostProcess/ACES.slangh"
-#include "Shaders/QuadCommon.slangh"
+#define USE_ACES
+
+#include "Shaders/Color.slangh"
 
 #ifndef USE_VOLUME_LUT
 #define USE_VOLUME_LUT 0

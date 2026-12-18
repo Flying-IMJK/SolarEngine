@@ -14,7 +14,9 @@ namespace SE
 {
     Water::Water(const SpawnParams& params) : RenderActor(params)
     {
-        m_DrawCategory = SceneRendering::SceneDraw;
+        // The surface can be behind the camera while the eye is submerged.
+        m_DrawNoCulling = true;
+        m_DrawCategory  = SceneRendering::SceneDraw;
         Model.Changed.Bind<Water, &Water::UpdateBounds>(this);
         Model.Loaded.Bind<Water, &Water::UpdateBounds>(this);
         Material.Changed.Bind<Water, &Water::OnMaterialChanged>(this);
@@ -275,14 +277,7 @@ namespace SE
 
     void Water::RenderDraw(RenderContextBatch& renderContextBatch)
     {
-        // A batch can pass culling solely because of a shadow frustum.
-        RenderContext& main = renderContextBatch.GetMainContext();
-        BoundingSphere bounds = m_Sphere;
-        bounds.Center -= main.view.Origin;
-        if (main.view.cullingFrustum.Intersects(bounds))
-        {
-            RenderDraw(main);
-        }
+        RenderDraw(renderContextBatch.GetMainContext());
     }
 
     void Water::RenderDraw(RenderContext& renderContext)
@@ -293,7 +288,7 @@ namespace SE
             return;
         }
 
-        const auto& view = renderContext.view;
+        const auto&  view   = renderContext.view;
         const Float3 center = m_Sphere.Center - view.Origin;
         int32 lod = RenderUtils::ComputeModelLOD(Model.Get(), center, m_Sphere.Radius, renderContext);
         if (lod < 0)
@@ -326,7 +321,7 @@ namespace SE
             draw.Surface.PrevWorld       = world;
             draw.Surface.LightmapUVsArea = Rectangle::Empty;
             draw.Surface.LODDitherFactor = 0.0f;
-            renderContext.list->AddDrawCall(renderContext, DrawPass::Water, GetStaticFlags(), draw, false);
+            renderContext.list->AddDrawCall(renderContext, DrawPass::WaterSurface, GetStaticFlags(), draw, false);
         }
     }
 } // namespace SE

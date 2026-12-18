@@ -25,14 +25,24 @@ void PS_Forward(in PixelInput input, out float4 output : SV_Target0)
     GBufferSample gBuffer = (GBufferSample)0;
     gBuffer.Normal = material.WorldNormal;
     gBuffer.Roughness = material.Roughness;
-    gBuffer.Metalness = material.Metalness;
     gBuffer.Color = material.Color;
-    gBuffer.Specular = material.Specular;
     gBuffer.AO = material.AO;
     gBuffer.ViewPos = mul(float4(materialInput.WorldPosition, 1), ViewMatrix).xyz;
     gBuffer.WorldPos = materialInput.WorldPosition;
     gBuffer.ShadingModel = MATERIAL_SHADING_MODEL;
+#if MATERIAL_SHADING_MODEL == SHADING_MODEL_FOLIAGE
+    float2 foliage = saturate(material.SubsurfaceColor.rg);
+    gBuffer.Metalness = 0;
+    gBuffer.Specular = FoliageSpecular;
+    gBuffer.TransmissionStrength = foliage.r;
+    gBuffer.Thickness = foliage.g;
+#else
+    gBuffer.Metalness = material.Metalness;
+    gBuffer.Specular = material.Specular;
+#if MATERIAL_SHADING_MODEL == SHADING_MODEL_SUBSURFACE
     gBuffer.CustomData = float4(material.SubsurfaceColor, material.Opacity);
+#endif
+#endif
     float4 light = GetLighting(ViewPos, DirectionalLight, gBuffer, 1.0, false, false);
     LOOP
     for (uint i = 0; i < LocalLightsCount; ++i)

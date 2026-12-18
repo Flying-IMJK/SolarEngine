@@ -2,10 +2,10 @@
 // Version: @0
 
 #define MATERIAL 1
+#define NO_GBUFFER_SAMPLING
 @3
-#include "Shaders/Common.slangh"
+#include "Shaders/GBuffer.slangh"
 #include "Shaders/MaterialCommon.slangh"
-#include "Shaders/GBufferCommon.slangh"
 #include "Shaders/GUICommon.slangh"
 @7
 // Primary constant buffer (with additional material parameters)

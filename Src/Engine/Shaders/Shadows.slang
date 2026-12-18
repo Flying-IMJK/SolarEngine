@@ -1,11 +1,8 @@
 
 #define USE_GBUFFER_CUSTOM_DATA
 
-#include "Shaders/Common.slangh"
-#include "Shaders/QuadCommon.slangh"
-#include "Shaders/GBuffer.slangh"
+#include "Shaders/Shadows.slangh"
 #include "Shaders/MaterialCommon.slangh"
-#include "Shaders/ShadowsSampling.slangh"
 
 struct PerLight
 {

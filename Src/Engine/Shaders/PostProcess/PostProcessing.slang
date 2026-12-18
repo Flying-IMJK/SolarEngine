@@ -16,10 +16,7 @@
 // http://machinesdontcare.wordpress.com/2009/06/25/3d-perlin-noise-sphere-vertex-shader-sourcecode/
 //
 
-#include "Shaders/Common.slangh"
-#include "Shaders/Random.slangh"
-#include "Shaders/PostProcess/GammaCorrectionCommon.slangh"
-#include "Shaders/QuadCommon.slangh"
+#include "Shaders/Color.slangh"
 
 #ifndef USE_3D_LUT
 #define USE_3D_LUT 0

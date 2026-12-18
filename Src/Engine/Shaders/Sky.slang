@@ -1,8 +1,7 @@
-#include "Shaders/Common.slangh"
+#define USE_ENVIRONMENT_CUBE
+
+#include "Shaders/Lighting.slangh"
 #include "Shaders/MaterialCommon.slangh"
-#include "Shaders/GBuffer.slangh"
-#include "Shaders/QuadCommon.slangh"
-#include "Shaders/EnvironmentCube.slangh"
 
 struct SkyData
 {

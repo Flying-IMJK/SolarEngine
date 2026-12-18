@@ -1,6 +1,6 @@
 
+#include "Shaders/Common.slangh"
 #include "Shaders/GUICommon.slangh"
-#include "Shaders/QuadCommon.slangh"
 
 
 #ifndef BLUR_V
@@ -28,8 +28,6 @@ ParameterBlock<Data> data;
 ParameterBlock<BlurData> blurData;
 Texture2D ImageTex;
 TextureCube CubeTex;
-SamplerState SamplerLinearClamp;
-SamplerState SamplerPointClamp;
 
 SHADER_PROGRAM(Image,
 	PROGRAM_VS(VS),

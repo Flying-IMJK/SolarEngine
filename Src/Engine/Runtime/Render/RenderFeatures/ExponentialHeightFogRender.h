@@ -17,7 +17,11 @@ namespace SE
 
         /// Blends into an existing HDR target without reading its color or writing scene depth.
         /// Skips absent fog and unavailable draw resources; atmosphere data must belong to this view.
-        void Render(RenderContext& renderContext, GPUTextureView* pOutput);
+        /// Returns the borrowed atmosphere LUT for other air segments in this view, or null.
+        GPUTextureView* Render(RenderContext& renderContext, GPUTextureView* pOutput);
+
+        /// Bind the same air integral to a refracted ray on the render thread. Returns false for inactive fog.
+        bool BindAirSegment(const RenderContext& renderContext, ShaderProgramInstance& program, GPUTextureView* pAtmosphere) const;
 
     private:
         bool SetupResources(bool useAtmosphere);
