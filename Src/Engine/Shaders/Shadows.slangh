@@ -1,11 +1,67 @@
 // Copyright (c) 2012-2024 Wojciech Figat. All rights reserved.
 
-#ifndef __SHADOWS_SAMPLING__
-#define __SHADOWS_SAMPLING__
+#ifndef __SHADOWS__
+#define __SHADOWS__
 
-#include "Shaders/ShadowsCommon.slangh"
-#include "Shaders/GBufferCommon.slangh"
-#include "Shaders/LightingCommon.slangh"
+#include "Shaders/Lighting.slangh"
+
+// Maximum number of directional light shadows cascaded splits
+#define MaxNumCascades 4
+
+// Set default macros if not provided
+#ifndef SHADOWS_QUALITY
+#define SHADOWS_QUALITY 0
+#endif
+#ifndef CSM_BLENDING
+#define CSM_BLENDING 0
+#endif
+
+// Structure that contains information about light
+struct LightShadowData
+{
+    float2 ShadowMapSize;
+    float Sharpness;
+    float Fade;
+
+    float NormalOffsetScale;
+    float Bias;
+    float FadeDistance;
+    uint NumCascades;
+
+    float4 CascadeSplits;
+    float4x4 ShadowVP[6];
+};
+
+#ifdef PLATFORM_ANDROID
+// #AdrenoVK_CB_STRUCT_MEMBER_ACCESS_BUG
+#define DECLARE_LIGHTSHADOWDATA_ACCESS(uniformName) LightShadowData Get##uniformName##Data() { LightShadowData tmp; tmp.ShadowMapSize = uniformName.ShadowMapSize; tmp.Sharpness = uniformName.Sharpness; tmp.Fade = uniformName.Fade; tmp.NormalOffsetScale = uniformName.NormalOffsetScale; tmp.Bias = uniformName.Bias; tmp.FadeDistance = uniformName.FadeDistance; tmp.NumCascades = uniformName.NumCascades; tmp.CascadeSplits = uniformName.CascadeSplits; tmp.ShadowVP[0] = uniformName.ShadowVP[0]; tmp.ShadowVP[1] = uniformName.ShadowVP[1]; tmp.ShadowVP[2] = uniformName.ShadowVP[2]; tmp.ShadowVP[3] = uniformName.ShadowVP[3]; tmp.ShadowVP[4] = uniformName.ShadowVP[4]; tmp.ShadowVP[5] = uniformName.ShadowVP[5]; return tmp; }
+#else
+#define DECLARE_LIGHTSHADOWDATA_ACCESS(uniformName) LightShadowData Get##uniformName##Data() { return uniformName; }
+#endif
+
+float3 GetShadowPositionOffset(float offsetScale, float NoL, float3 normal)
+{
+    float normalOffsetScale = saturate(1.0f - NoL);
+    return normal * (offsetScale * normalOffsetScale);
+}
+
+float CalculateSubsurfaceOcclusion(GBufferSample gBuffer, float sceneDepth, float shadowMapDepth)
+{
+    if (shadowMapDepth > 0.99f)
+        return 1;
+
+    float opacity;
+    if (gBuffer.ShadingModel == SHADING_MODEL_FOLIAGE)
+    {
+        opacity = gBuffer.Thickness;
+    }
+    else
+    {
+        opacity = gBuffer.CustomData.a;
+    }
+    float depthDelta = max(sceneDepth - shadowMapDepth, 0);
+    return 1 - depthDelta * lerp(1.0f, 100.0f, opacity);
+}
 
 // Select shadows filter based on quality
 // Supported sampling kernel sizes fo each shadowing technique:
@@ -23,39 +79,173 @@
 	#define FilterSizeCSM 3
 	#define FilterSizeCube 5
 	#define FilterSizeSpot 5
-	
+
 #elif SHADOWS_QUALITY == 2
 
 	#define FilterSizeCSM 5
 	#define FilterSizeCube 12
 	#define FilterSizeSpot 12
-	
+
 #else // SHADOWS_QUALITY == 3
 
 	#define FilterSizeCSM 7
 	#define FilterSizeCube 12
 	#define FilterSizeSpot 12
-	
+
 #endif
 
 #if SHADOWS_QUALITY != 0
-#include "Shaders/PCFKernels.slangh"
+// Cascades Shadow Mapping
+
+#if FilterSizeCSM == 2
+
+#elif FilterSizeCSM == 3
+
+static const float CSMFilterWeightsSum = 7;
+static const float CSMFilterWeights[3][3] =
+{
+    { 0.5,1.0,0.5 },
+    { 1.0,1.0,1.0 },
+    { 0.5,1.0,0.5 }
+};
+
+#elif FilterSizeCSM == 5
+
+static const float CSMFilterWeightsSum = 17;
+static const float CSMFilterWeights[5][5] =
+{
+    { 0.0,0.5,1.0,0.5,0.0 },
+    { 0.5,1.0,1.0,1.0,0.5 },
+    { 1.0,1.0,1.0,1.0,1.0 },
+    { 0.5,1.0,1.0,1.0,0.5 },
+    { 0.0,0.5,1.0,0.5,0.0 }
+};
+
+#elif FilterSizeCSM == 7
+
+static const float CSMFilterWeightsSum = 33;
+static const float CSMFilterWeights[7][7] =
+{
+    { 0.0,0.0,0.5,1.0,0.5,0.0,0.0 },
+    { 0.0,1.0,1.0,1.0,1.0,1.0,0.0 },
+    { 0.5,1.0,1.0,1.0,1.0,1.0,0.5 },
+    { 1.0,1.0,1.0,1.0,1.0,1.0,1.0 },
+    { 0.5,1.0,1.0,1.0,1.0,1.0,0.5 },
+    { 0.0,1.0,1.0,1.0,1.0,1.0,0.0 },
+    { 0.0,0.0,0.5,1.0,0.5,0.0,0.0 }
+};
+
+#elif FilterSizeCSM == 9
+
+static const float CSMFilterWeightsSum = 53;
+static const float CSMFilterWeights[9][9] =
+{
+    { 0.0,0.0,0.0,0.5,1.0,0.5,0.0,0.0,0.0 },
+    { 0.0,0.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0 },
+    { 0.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.0 },
+    { 0.5,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.5 },
+    { 1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0 },
+    { 0.5,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.5 },
+    { 0.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.0 },
+    { 0.0,0.0,1.0,1.0,1.0,1.0,1.0,0.0,0.0 },
+    { 0.0,0.0,0.0,0.5,1.0,0.5,0.0,0.0,0.0 }
+};
+
+#endif
+
+// Cube Map Shadows
+
+#if FilterSizeCube == 5
+
+// 5 random points in disc with radius 2.5
+static const float2 PCFDiscSamples[5] =
+{
+	float2(0.000000, 2.500000),
+	float2(2.377641, 0.772542),
+	float2(1.469463, -2.022543),
+	float2(-1.469463, -2.022542),
+	float2(-2.377641, 0.772543),
+};
+
+#elif FilterSizeCube == 12
+
+// 12 random points in disc with radius 2.5
+static const float2 PCFDiscSamples[12] =
+{
+	float2(0.000000, 2.500000),
+	float2(1.767767, 1.767767),
+	float2(2.500000, -0.000000),
+	float2(1.767767, -1.767767),
+	float2(-0.000000, -2.500000),
+	float2(-1.767767, -1.767767),
+	float2(-2.500000, 0.000000),
+	float2(-1.767766, 1.767768),
+	float2(-1.006119, -0.396207),
+	float2(1.000015, 0.427335),
+	float2(0.416807, -1.006577),
+	float2(-0.408872, 1.024430),
+};
+
+#elif FilterSizeCube == 29
+
+// 29 random points in disc with radius 2.5
+static const float2 PCFDiscSamples[29] =
+{
+	float2(0.000000, 2.500000),
+	float2(1.016842, 2.283864),
+	float2(1.857862, 1.672826),
+	float2(2.377641, 0.772542),
+	float2(2.486305, -0.261321),
+	float2(2.165063, -1.250000),
+	float2(1.469463, -2.022543),
+	float2(0.519779, -2.445369),
+	float2(-0.519779, -2.445369),
+	float2(-1.469463, -2.022542),
+	float2(-2.165064, -1.250000),
+	float2(-2.486305, -0.261321),
+	float2(-2.377641, 0.772543),
+	float2(-1.857862, 1.672827),
+	float2(-1.016841, 2.283864),
+	float2(0.091021, -0.642186),
+	float2(0.698035, 0.100940),
+	float2(0.959731, -1.169393),
+	float2(-1.053880, 1.180380),
+	float2(-1.479156, -0.606937),
+	float2(-0.839488, -1.320002),
+	float2(1.438566, 0.705359),
+	float2(0.067064, -1.605197),
+	float2(0.728706, 1.344722),
+	float2(1.521424, -0.380184),
+	float2(-0.199515, 1.590091),
+	float2(-1.524323, 0.364010),
+	float2(-0.692694, -0.086749),
+	float2(-0.082476, 0.654088),
+};
+
+#endif
 #endif
 
 // Gets the cube texture face index to use for shadow map sampling for the given view-to-light direction vector
 // Where: direction = normalize(worldPosition - lightPosition)
 int GetCubeFaceIndex(float3 direction)
 {
-    int cubeFaceIndex;
     float3 absDirection = abs(direction);
     float maxDirection = max(absDirection.x, max(absDirection.y, absDirection.z));
     if (maxDirection == absDirection.x)
-        cubeFaceIndex = absDirection.x == direction.x ? 0 : 1;
-    else if (maxDirection == absDirection.y)
-        cubeFaceIndex = absDirection.y == direction.y ? 2 : 3;
-    else
-        cubeFaceIndex = absDirection.z == direction.z ? 4 : 5;
-    return cubeFaceIndex;
+    {
+        if (absDirection.x == direction.x)
+            return 0;
+        return 1;
+    }
+    if (maxDirection == absDirection.y)
+    {
+        if (absDirection.y == direction.y)
+            return 2;
+        return 3;
+    }
+    if (absDirection.z == direction.z)
+        return 4;
+    return 5;
 }
 
 // Samples the shadow map with a fixed-size PCF kernel optimized with GatherCmpRed.
@@ -91,7 +281,7 @@ float SampleShadowMapFixedSizePCF(Texture2DArray shadowMap, float2 shadowMapSize
 
 	fc.xy = stc - tcs;
 	tc.xy = tcs * shadowMapSizeInv;
-	
+
 	// Loop over the rows
 	UNROLL
 	for (row = -FS_2; row <= FS_2; row += 2)
@@ -121,20 +311,20 @@ float SampleShadowMapFixedSizePCF(Texture2DArray shadowMap, float2 shadowMapSize
 			{
 				// Gather returns xyzw which is counter clockwise order starting with the sample to the lower left of the queried location
 #if CAN_USE_GATHER
-				
+
 					v1[(col + FS_2) / 2] = shadowMap.GatherCmp(ShadowSampler, baseUV, sceneDepth, int2(col, row));
-				
+
 #else
-				
+
 					float4 gather;
-					
+
 					gather.x = sceneDepth < shadowMap.SampleLevel(SamplerPointClamp, float3(tc.xy + float2(0, 1) * shadowMapSizeInv, cascadeIndex), 0, int2(col, row)).r;
 					gather.y = sceneDepth < shadowMap.SampleLevel(SamplerPointClamp, float3(tc.xy + float2(1, 1) * shadowMapSizeInv, cascadeIndex), 0, int2(col, row)).r;
 					gather.z = sceneDepth < shadowMap.SampleLevel(SamplerPointClamp, float3(tc.xy + float2(1, 0) * shadowMapSizeInv, cascadeIndex), 0, int2(col, row)).r;
 					gather.w = sceneDepth < shadowMap.SampleLevel(SamplerPointClamp, float3(tc.xy + float2(0, 0) * shadowMapSizeInv, cascadeIndex), 0, int2(col, row)).r;
-					
+
 					v1[(col + FS_2) / 2] = gather;
-				
+
 #endif
 			}
 			else
@@ -213,7 +403,7 @@ float SampleShadowMapFixedSizePCF(Texture2DArray shadowMap, float2 shadowMapSize
 	}
 
 	return dot(s, 1.0f) / CSMFilterWeightsSum;
-	
+
 #endif
 }
 
@@ -387,7 +577,9 @@ float SampleShadow(LightData light, LightShadowData shadow, Texture2DArray shado
 	// Sample the next cascade, and blend between the two results to smooth the transition
 	const float BlendThreshold = 0.1f;
 	float nextSplit = shadow.CascadeSplits[cascadeIndex];
-	float splitSize = cascadeIndex == 0 ? nextSplit : nextSplit - shadow.CascadeSplits[cascadeIndex - 1];
+	float splitSize = nextSplit;
+	if (cascadeIndex != 0)
+		splitSize -= shadow.CascadeSplits[cascadeIndex - 1];
 	float splitDist = (nextSplit - viewDepth) / splitSize;
 	BRANCH
 	if (splitDist <= BlendThreshold && cascadeIndex != shadow.NumCascades - 1)
@@ -436,14 +628,10 @@ float SampleShadow(LightData light, LightShadowData shadow, Texture2DArray shado
             cascadeIndex = i + 1;
     }
 
-#if defined(USE_GBUFFER_CUSTOM_DATA)
-	// Subsurface shadowing
+	// Transmission shadows for foliage and subsurface materials
 	BRANCH
 	if (IsSubsurfaceMode(gBuffer.ShadingModel))
 	{
-		// Get subsurface material info
-		float opacity = gBuffer.CustomData.a;
-
 		// Project into shadow space
 		float4 shadowPosition = mul(float4(gBuffer.WorldPos, 1.0f), shadow.ShadowVP[cascadeIndex]);
 		shadowPosition.xy /= shadowPosition.w;
@@ -451,12 +639,11 @@ float SampleShadow(LightData light, LightShadowData shadow, Texture2DArray shado
 
 		// Sample shadow map (single hardware sample with hardware filtering)
 		float shadowMapDepth = shadowMap.SampleLevel(SamplerLinearClamp, float3(shadowPosition.xy, cascadeIndex), 0).r;
-		subsurfaceShadow = CalculateSubsurfaceOcclusion(opacity, shadowPosition.z, shadowMapDepth);
+		subsurfaceShadow = CalculateSubsurfaceOcclusion(gBuffer, shadowPosition.z, shadowMapDepth);
 
 		// Apply shadow fade
 		subsurfaceShadow = lerp(1.0f, subsurfaceShadow, (1 - fade) * shadow.Fade);
 	}
-#endif
 
     float3 samplePosWS = gBuffer.WorldPos;
 
@@ -559,14 +746,10 @@ float SampleShadow(LightData light, LightShadowData shadow, Texture2D shadowMap,
         return 1;
     }
 
-#if defined(USE_GBUFFER_CUSTOM_DATA)
-	// Subsurface shadowing
+	// Transmission shadows for foliage and subsurface materials
 	BRANCH
 	if (IsSubsurfaceMode(gBuffer.ShadingModel))
 	{
-		// Get subsurface material info
-		float opacity = gBuffer.CustomData.a;
-
 		// Project into shadow space
 		float4 shadowPosition = mul(float4(gBuffer.WorldPos, 1.0f), shadow.ShadowVP[0]);
 		shadowPosition.z -= shadow.Bias;
@@ -574,13 +757,12 @@ float SampleShadow(LightData light, LightShadowData shadow, Texture2D shadowMap,
 
 		// Sample shadow map (use single hardware sample with filtering)
 		float shadowMapDepth = shadowMap.SampleLevel(SamplerLinearClamp, shadowPosition.xy * float2(0.5f, -0.5f) + float2(0.5f, 0.5f), 0).r;
-		subsurfaceShadow = CalculateSubsurfaceOcclusion(opacity, shadowPosition.z, shadowMapDepth);
+		subsurfaceShadow = CalculateSubsurfaceOcclusion(gBuffer, shadowPosition.z, shadowMapDepth);
 
 		// Apply shadow fade
 		subsurfaceShadow = lerp(1.0f, subsurfaceShadow, shadow.Fade);
 	}
-#endif
-    
+
     float3 samplePosWS = gBuffer.WorldPos;
 
 #if !LIGHTING_NO_DIRECTIONAL
@@ -679,14 +861,10 @@ float SampleShadow(LightData light, LightShadowData shadow, TextureCube<float> s
     // Figure out which cube face we're sampling from
     int cubeFaceIndex = GetCubeFaceIndex(toLight);
 
-#if defined(USE_GBUFFER_CUSTOM_DATA)
-	// Subsurface shadowing
+	// Transmission shadows for foliage and subsurface materials
 	BRANCH
 	if (IsSubsurfaceMode(gBuffer.ShadingModel))
 	{
-		// Get subsurface material info
-		float opacity = gBuffer.CustomData.a;
-
 		// Project into shadow space
 		float4 shadowPosition = mul(float4(gBuffer.WorldPos, 1.0f), shadow.ShadowVP[cubeFaceIndex]);
 		shadowPosition.z -= shadow.Bias;
@@ -694,13 +872,12 @@ float SampleShadow(LightData light, LightShadowData shadow, TextureCube<float> s
 
 		// Sample shadow map (use single hardware sample with filtering)
 		float shadowMapDepth = shadowMap.SampleLevel(SamplerLinearClamp, toLight, 0).r;
-		subsurfaceShadow = CalculateSubsurfaceOcclusion(opacity, shadowPosition.z, shadowMapDepth);
+		subsurfaceShadow = CalculateSubsurfaceOcclusion(gBuffer, shadowPosition.z, shadowMapDepth);
 
 		// Apply shadow fade
 		subsurfaceShadow = lerp(1.0f, subsurfaceShadow, shadow.Fade);
 	}
-#endif
-    
+
     float3 samplePosWS = gBuffer.WorldPos;
 
 #if !LIGHTING_NO_DIRECTIONAL

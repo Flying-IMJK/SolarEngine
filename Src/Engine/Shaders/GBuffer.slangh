@@ -1,10 +1,111 @@
-
 #ifndef __GBUFFER__
 #define __GBUFFER__
 
-#include "Shaders/GBufferCommon.slangh"
- 
+#include "Shaders/Common.slangh"
 
+#define SHADING_MODEL_UNLIT 0
+#define SHADING_MODEL_LIT 1
+#define SHADING_MODEL_SUBSURFACE 2
+#define SHADING_MODEL_FOLIAGE 3
+#define SHADING_MODEL_WATER 4
+
+#define ECODE_SHADING_MODEL(model) model / 255.0
+#define DECODE_SHADING_MODEL(model) int(round(model * 255.0))
+
+static const float FoliageSpecular = 0.42;
+static const float3 WaterF0 = float3(0.0204, 0.0204, 0.0204);
+
+// Per-object parameters populated by the scene draw bindings.
+struct PreObjectData
+{
+    float4x4 WorldMatrix;
+    float4x4 PrevWorldMatrix;
+    float WorldDeterminantSign;
+    float LODDitherFactor;
+    float PerInstanceRandom;
+    float3 GeometrySize;
+};
+
+// GBuffer sample data structure
+struct GBufferSample
+{
+    float3 Normal;
+    float Roughness;
+    float3 WorldPos;
+    float Metalness;
+    float3 Color;
+    float Specular;
+    float3 ViewPos;
+    float AO;
+    int ShadingModel;
+    float TransmissionStrength;
+    float Thickness;
+    // Subsurface color and opacity from GBuffer3.
+    float4 CustomData;
+};
+
+// Structure that contains information about GBuffer
+struct GBufferData
+{
+    float4 ViewInfo; // x-1/Projection[0,0], y-1/Projection[1,1], z-(Far / (Far - Near), w-(-Far * Near) / (Far - Near) / Far)
+    float4 ScreenSize; // x-Width, y-Height, z-1/Width, w-1/Height
+    float3 ViewPos; // view position (in world space)
+    float ViewFar; // view far plane distance (in world space)
+    float4x4 InvViewMatrix; // inverse view matrix (4 rows by 4 columns)
+    float4x4 InvProjectionMatrix; // inverse projection matrix (4 rows by 4 columns)
+};
+
+#ifdef PLATFORM_ANDROID
+// #AdrenoVK_CB_STRUCT_MEMBER_ACCESS_BUG
+#define DECLARE_GBUFFERDATA_ACCESS(uniformName) GBufferData Get##uniformName##Data() { GBufferData tmp; tmp.ViewInfo = uniformName.ViewInfo; tmp.ScreenSize = uniformName.ScreenSize; tmp.ViewPos = uniformName.ViewPos; tmp.ViewFar = uniformName.ViewFar; tmp.InvViewMatrix = uniformName.InvViewMatrix; tmp.InvProjectionMatrix = uniformName.InvProjectionMatrix; return tmp; }
+#else
+#define DECLARE_GBUFFERDATA_ACCESS(uniformName) GBufferData Get##uniformName##Data() { return uniformName; }
+#endif
+
+bool IsSubsurfaceMode(int shadingModel)
+{
+    return shadingModel == SHADING_MODEL_SUBSURFACE || shadingModel == SHADING_MODEL_FOLIAGE;
+}
+
+float3 GetDiffuseColor(in float3 color, in float metalness)
+{
+    return color - color * metalness;
+}
+
+float3 GetSpecularColor(in float3 color, in float specular, in float metalness)
+{
+    return lerp(0.08 * specular.xxx, color.rgb, metalness.xxx);
+}
+
+// Calculate material diffuse color
+float3 GetDiffuseColor(in GBufferSample gBuffer)
+{
+    return gBuffer.Color - gBuffer.Color * gBuffer.Metalness;
+}
+
+// Calculate material specular color
+float3 GetSpecularColor(in GBufferSample gBuffer)
+{
+    return lerp(0.08 * gBuffer.Specular.xxx, gBuffer.Color.rgb, gBuffer.Metalness.xxx);
+}
+
+// Compact Normal Storage for Small G-Buffers
+// [Aras Pranckevièius 2010, http://aras-p.info/texts/CompactNormalStorage.html]
+float3 EncodeNormal(float3 n)
+{
+    // Pack to [0;1] range
+    return n * 0.5 + 0.5;
+}
+
+// Compact Normal Storage for Small G-Buffers
+// [Aras Pranckevièius 2010, http://aras-p.info/texts/CompactNormalStorage.html]
+float3 DecodeNormal(float3 enc)
+{
+    // Unpack from [0;1] range
+    return normalize(enc * 2 - 1);
+}
+
+// Depth reconstruction and GBuffer sampling
 #if !defined(NO_GBUFFER_SAMPLING)
 
 // GBuffer
@@ -17,10 +118,11 @@ Texture2D GBuffer3;
 #endif
 
 // GBuffer Layout:
-// GBuffer0 = [RGB] Color, [A] AO 
+// GBuffer0 = [RGB] Color, [A] AO
 // GBuffer1 = [RGB] Normal, [A] Reserved
 // GBuffer2 = [R] Roughness, [G] Metalness, [B] Specular, [A] ShadingModel / 255
-// GBuffer3 = [RGBA] Custom Data (per shading mode)
+// Foliage reuses GBuffer2 [G] TransmissionStrength, [B] Thickness
+// GBuffer3 = [RGB] Subsurface color, [A] Opacity (Subsurface only)
 
 #endif
 
@@ -94,19 +196,15 @@ float3 SampleNormal(float2 uv, out int shadingModel)
 // Sample GBuffer
 GBufferSample SampleGBuffer(GBufferData gBuffer, float2 uv)
 {
-    GBufferSample result;
+    GBufferSample result = (GBufferSample)0;
 
     // Sample GBuffer
     float4 gBuffer0 = SAMPLE_RT_LINEAR(GBuffer0, uv);
     float4 gBuffer1 = SAMPLE_RT_LINEAR(GBuffer1, uv);
-    float4 gBuffer2 = SAMPLE_RT_LINEAR(GBuffer2, uv);
-#if defined(USE_GBUFFER_CUSTOM_DATA)
-	float4 gBuffer3 = SAMPLE_RT(GBuffer3, uv);
-#endif
-
-    // Keep the discrete material ID point sampled at geometry boundaries.
+    // Sample the model ID and its model-specific channels from the same texel.
+    float4 gBuffer2 = SAMPLE_RT(GBuffer2, uv);
     result.Normal = DecodeNormal(gBuffer1.rgb);
-    result.ShadingModel = DECODE_SHADING_MODEL(SAMPLE_RT(GBuffer2, uv).a);
+    result.ShadingModel = DECODE_SHADING_MODEL(gBuffer2.a);
 
     // Calculate view space and world space positions
     result.ViewPos = GetViewPos(gBuffer, uv);
@@ -116,10 +214,23 @@ GBufferSample SampleGBuffer(GBufferData gBuffer, float2 uv)
     result.Color = gBuffer0.rgb;
     result.AO = gBuffer0.a;
     result.Roughness = gBuffer2.r;
+    if (result.ShadingModel == SHADING_MODEL_FOLIAGE)
+    {
+        result.Metalness = 0;
+        result.Specular = FoliageSpecular;
+        result.TransmissionStrength = gBuffer2.g;
+        result.Thickness = gBuffer2.b;
+        return result;
+    }
+
     result.Metalness = gBuffer2.g;
     result.Specular = gBuffer2.b;
 #if defined(USE_GBUFFER_CUSTOM_DATA)
-	result.CustomData = gBuffer3;
+    BRANCH
+    if (result.ShadingModel == SHADING_MODEL_SUBSURFACE)
+    {
+        result.CustomData = SAMPLE_RT(GBuffer3, uv);
+    }
 #endif
 
     return result;
@@ -128,7 +239,7 @@ GBufferSample SampleGBuffer(GBufferData gBuffer, float2 uv)
 // Sample GBuffer (fast - only few parameters are being sampled)
 GBufferSample SampleGBufferFast(GBufferData gBuffer, float2 uv)
 {
-    GBufferSample result;
+    GBufferSample result = (GBufferSample)0;
 
     // Sample GBuffer
     float4 gBuffer1 = SAMPLE_RT(GBuffer1, uv);
@@ -146,10 +257,16 @@ GBufferSample SampleGBufferFast(GBufferData gBuffer, float2 uv)
 
 #if defined(USE_GBUFFER_CUSTOM_DATA)
 
-// Sample GBuffer custom data only
+// Sample only the subsurface color and opacity.
 float4 SampleGBufferCustomData(float2 uv)
 {
-	return SAMPLE_RT(GBuffer3, uv);
+    int shadingModel = DECODE_SHADING_MODEL(SAMPLE_RT(GBuffer2, uv).a);
+    BRANCH
+    if (shadingModel == SHADING_MODEL_SUBSURFACE)
+    {
+        return SAMPLE_RT(GBuffer3, uv);
+    }
+    return 0;
 }
 
 #endif

@@ -1,4 +1,6 @@
-#include "Shaders/SkyAtmosphereCommon.slangh"
+#define USE_SKY_ATMOSPHERE
+
+#include "Shaders/Atmosphere.slangh"
 
 SHADER_PROGRAM(Transmittance, PROGRAM_CS(CS_Transmittance))
 SHADER_PROGRAM(MultiScattering, PROGRAM_CS(CS_MultiScattering))

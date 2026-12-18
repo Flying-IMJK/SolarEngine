@@ -1,8 +1,8 @@
 #define MATERIAL 0
 #define USE_PER_VIEW_CONSTANTS 1
+#define NO_GBUFFER_SAMPLING
 
-#include "Shaders/Common.slangh"
-#include "Shaders/GBufferCommon.slangh"
+#include "Shaders/GBuffer.slangh"
 #include "Shaders/MaterialCommon.slangh"
 
 SHADER_MATERIAL(

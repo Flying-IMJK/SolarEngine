@@ -285,11 +285,14 @@ namespace SE
         rendererData->SkyLight.Render(renderContext, lightBuffer);
         auto frameBuffer = RenderTargetPool::Get(tempDesc);
         RENDER_TARGET_POOL_SET_NAME(frameBuffer, "FrameBuffer");
-        if (WaterPass::Instance().Render(renderContext, lightBuffer, frameBuffer, rendererData->SkyLight))
+        if (WaterPass::Instance().Render(renderContext, lightBuffer, frameBuffer, rendererData->SkyLight, rendererData->HeightFog))
         {
             Swap(lightBuffer, frameBuffer);
         }
-        rendererData->HeightFog.Render(renderContext, lightBuffer->View());
+        else
+        {
+            rendererData->HeightFog.Render(renderContext, lightBuffer->View());
+        }
 
         // Run forward pass
 		ForwardPass::Instance().Render(renderContext, lightBuffer, frameBuffer);

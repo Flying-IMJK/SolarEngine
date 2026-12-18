@@ -1,18 +1,23 @@
 #define MATERIAL 0
 #define USE_PER_VIEW_CONSTANTS 1
+#define NO_GBUFFER_SAMPLING
 
-#include "Shaders/Common.slangh"
-#include "Shaders/GBufferCommon.slangh"
+#include "Shaders/GBuffer.slangh"
 #include "Shaders/MaterialCommon.slangh"
 
 SHADER_MATERIAL(
     MAT_DOMAIN(__MaterialDomain.Surface),
     MAT_BLEND_MODE(__MaterialBlendMode.Opaque),
-    MAT_SHADING_MODE(__MaterialShadingMode.Lit),
+    MAT_SHADING_MODE(__MaterialShadingMode.Foliage),
     MAT_CULL_MODE(__MaterialCullMode.TwoSided)
 )
 
 ParameterBlock<PreObjectData> ObjectData;
+
+[ShaderParam("Transmission Strength", "Foliage")]
+float TransmissionStrength = 0.5;
+[ShaderParam("Thickness", "Foliage")]
+float Thickness = 0.5;
 
 [ShaderParam("Base Color Texture", "Textures")]
 Texture2D BaseColorTexture;
@@ -66,8 +71,13 @@ VertexOutput VS_GBuffer(ModelInput input)
     return output;
 }
 
-
-GBufferOutput PS_GBuffer(VertexOutput input)
+void PS_GBuffer(
+    VertexOutput input,
+    bool isFrontFace : SV_IsFrontFace,
+    out float4 light : SV_Target0,
+    out float4 rt0 : SV_Target1,
+    out float4 rt1 : SV_Target2,
+    out float4 rt2 : SV_Target3)
 {
     float4 baseColor = BaseColorTexture.Sample(SamplerLinearWrap, input.TexCoord);
     clip(baseColor.a - 0.32);
@@ -75,8 +85,6 @@ GBufferOutput PS_GBuffer(VertexOutput input)
     float2 normalXY = NormalTexture.Sample(SamplerLinearWrap, input.TexCoord).rg * 2.0 - 1.0;
     normalXY *= 0.48;
     float3 N = normalize(input.WorldNormal);
-    N.y = abs(N.y) + 0.48;
-    N = normalize(N);
     orm.g = max(0.64, orm.g);
     orm.r = lerp(0.4, 1.0, orm.r);
     baseColor.rgb *= float3(1.14, 1.08, 0.96);
@@ -86,13 +94,18 @@ GBufferOutput PS_GBuffer(VertexOutput input)
     float normalZ = sqrt(saturate(1.0 - dot(normalXY, normalXY)));
     float3 worldNormal = normalize(mul(float3(normalXY, normalZ), float3x3(T, B, N)));
 
-    GBufferOutput output;
-    output.Light = float4(0, 0, 0, 1);
-    output.RT0 = float4(saturate(baseColor.rgb), orm.r);
-    output.RT1 = float4(EncodeNormal(worldNormal), 0.0);
-    output.RT2 = float4(clamp(orm.g, 0.08, 1.0), 0, 0.42, ECODE_SHADING_MODEL(SHADING_MODEL_LIT));
-    output.RT3 = 0;
-    return output;
+    // Mirroring reverses winding. Flip the complete mapped normal on the visible back face.
+    float faceSign = ObjectData.WorldDeterminantSign;
+    if (!isFrontFace)
+    {
+        faceSign = -faceSign;
+    }
+    worldNormal *= faceSign;
+
+    light = float4(0, 0, 0, 1);
+    rt0 = float4(saturate(baseColor.rgb), orm.r);
+    rt1 = float4(EncodeNormal(worldNormal), 0.0);
+    rt2 = float4(saturate(orm.g), saturate(TransmissionStrength), saturate(Thickness), ECODE_SHADING_MODEL(SHADING_MODEL_FOLIAGE));
 }
 
 VertexOutput VS_Depth(ModelInput input)

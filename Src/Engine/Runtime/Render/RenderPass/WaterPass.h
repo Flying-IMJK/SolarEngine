@@ -9,6 +9,7 @@ namespace SE
     class GPUConstantBuffer;
     class GPUPipelineState;
     class GPUTexture;
+    class ExponentialHeightFogRender;
     class SkyLightRender;
     struct RenderContext;
 
@@ -23,7 +24,7 @@ namespace SE
         void   Dispose() override;
 
         /// Render thread only. The caller owns both distinct HDR targets and swaps them on true.
-        bool Render(RenderContext& renderContext, GPUTexture* pInput, GPUTexture* pOutput, const SkyLightRender& skyLight);
+        bool Render(RenderContext& renderContext, GPUTexture* pInput, GPUTexture* pOutput, const SkyLightRender& skyLight, ExponentialHeightFogRender& heightFog);
 
     protected:
         bool SetupResources() override;

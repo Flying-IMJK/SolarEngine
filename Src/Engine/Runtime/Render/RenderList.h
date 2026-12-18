@@ -594,6 +594,9 @@ namespace SE
         /// <param name="input">The input scene color. It's optional and used in forward/postFx rendering.</param>
         void ExecuteDrawCalls(const RenderContext& renderContext, DrawCallsList& list, const RenderListBuffer<DrawCall>& drawCalls, Function<void(IMaterial*)> prepareDraw, GPUTextureView* input);
 
+        /// Submit an ordered subset of draw calls without batching.
+        void ExecuteDrawCalls(IMaterial::BindParameters& params, Span<int32> indices, const RenderListBuffer<DrawCall>& drawCalls, Function<void(IMaterial*)>& prepareDraw);
+
 
     private:
         struct VolumeBlend

@@ -1,8 +1,7 @@
-#include "Shaders/Common.slangh"
-#include "Shaders/GBuffer.slangh"
-#include "Shaders/ReflectionCommon.slangh"
-#include "Shaders/QuadCommon.slangh"
-#include "Shaders/EnvironmentCube.slangh"
+#define USE_REFLECTION_LIGHTING
+#define USE_ENVIRONMENT_CUBE
+
+#include "Shaders/Lighting.slangh"
 
 SHADER_PROGRAM(PrepareSource, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_PrepareSource))
 SHADER_PROGRAM(DownsampleFace, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_DownsampleFace))
@@ -175,24 +174,44 @@ float4 PS_ApplyDiffuse(Quad_VS2PS input) : SV_Target0
 {
     int3 pixel = int3(int2(input.Position.xy), 0);
     float4 attributes = GBuffer2.Load(pixel);
-    if (uint(round(attributes.a * 255.0)) != SHADING_MODEL_LIT)
+    int shadingModel = DECODE_SHADING_MODEL(attributes.a);
+    if (shadingModel != SHADING_MODEL_LIT && shadingModel != SHADING_MODEL_FOLIAGE)
         return 0;
 
     float4 base = GBuffer0.Load(pixel);
     float3 n = DecodeNormal(GBuffer1.Load(pixel).rgb);
-    float3 diffuse = 0;
+    // Only the first-order band changes sign when evaluating SH at -N.
+    float3 evenBands = 0;
+    float3 firstOrder = 0;
     UNROLL
     for (uint i = 0; i < 9; ++i)
     {
-        diffuse += DiffuseSH.Load(int3(i, 0, 0)).rgb * SHBasis(i, n);
+        float3 term = DiffuseSH.Load(int3(i, 0, 0)).rgb * SHBasis(i, n);
+        if (i >= 1 && i <= 3)
+            firstOrder += term;
+        else
+            evenBands += term;
     }
-    return float4(max(diffuse, 0) * GetDiffuseColor(base.rgb, attributes.g) * base.a * diffuseLight.Color, 0);
+
+    float3 diffuse = max(evenBands + firstOrder, 0);
+    float3 color;
+    if (shadingModel == SHADING_MODEL_FOLIAGE)
+    {
+        float3 backDiffuse = max(evenBands - firstOrder, 0);
+        float3 transmissionColor = base.rgb * attributes.g;
+        color = diffuse * base.rgb + backDiffuse * transmissionColor * (1.0 - attributes.b);
+    }
+    else
+    {
+        color = diffuse * GetDiffuseColor(base.rgb, attributes.g);
+    }
+    return float4(color * base.a * diffuseLight.Color, 0);
 }
 
 float4 PS_ApplySpecular(Quad_VS2PS input) : SV_Target0
 {
     GBufferSample surface = SampleGBuffer(lighting.GBuffer, input.TexCoord);
-    if (surface.ShadingModel != SHADING_MODEL_LIT)
+    if (surface.ShadingModel != SHADING_MODEL_LIT && surface.ShadingModel != SHADING_MODEL_FOLIAGE)
         return 0;
 
     float3 n = surface.Normal;

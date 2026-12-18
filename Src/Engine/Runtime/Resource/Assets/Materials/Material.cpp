@@ -761,7 +761,7 @@ namespace SE
         // Prepare
         auto&      info                           = m_ShaderHeader.Material.Info;
         const bool isSurfaceOrTerrainOrDeformable = info.Domain == MaterialDomain::Surface || info.Domain == MaterialDomain::Terrain || info.Domain == MaterialDomain::Deformable;
-        const bool useCustomData = info.ShadingModel == MaterialShadingModel::Subsurface || info.ShadingModel == MaterialShadingModel::Foliage;
+        const bool useCustomData = info.ShadingModel == MaterialShadingModel::Subsurface;
         const bool useForward = ((info.Domain == MaterialDomain::Surface || info.Domain == MaterialDomain::Deformable) && info.BlendMode != MaterialBlendMode::Opaque) || info.Domain == MaterialDomain::Particle;
         const bool useTess = info.TessellationMode != TessellationMethod::None &&
                              GPUUtils::CanSupportTessellation(request.Targets[0]) && isSurfaceOrTerrainOrDeformable;

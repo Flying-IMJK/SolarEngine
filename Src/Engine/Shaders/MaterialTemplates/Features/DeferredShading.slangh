@@ -39,8 +39,11 @@ void PS_GBuffer(
 #endif
 
 #if USE_LIGHTMAP
+#if MATERIAL_SHADING_MODEL == SHADING_MODEL_FOLIAGE
+	float3 diffuseColor = material.Color;
+#else
 	float3 diffuseColor = GetDiffuseColor(material.Color, material.Metalness);
-	float3 specularColor = GetSpecularColor(material.Color, material.Specular, material.Metalness);
+#endif
 
 	// Sample lightmap
 	float3 diffuseIndirectLighting = SampleLightmap(material, materialInput);
@@ -54,17 +57,16 @@ void PS_GBuffer(
 	// Pack material properties to GBuffer
 	RT0 = float4(material.Color, material.AO);
 	RT1 = float4(material.WorldNormal * 0.5 + 0.5, 0.0);
-	RT2 = float4(material.Roughness, material.Metalness, material.Specular, MATERIAL_SHADING_MODEL / 255.0);
-
-	// Custom data
-#if USE_GBUFFER_CUSTOM_DATA
-#if MATERIAL_SHADING_MODEL == SHADING_MODEL_SUBSURFACE
-	RT3 = float4(material.SubsurfaceColor, material.Opacity);
-#elif MATERIAL_SHADING_MODEL == SHADING_MODEL_FOLIAGE
-	RT3 = float4(material.SubsurfaceColor, material.Opacity);
+#if MATERIAL_SHADING_MODEL == SHADING_MODEL_FOLIAGE
+	// Foliage graphs pack transmission strength and thickness in SubsurfaceColor.rg.
+	float2 foliage = saturate(material.SubsurfaceColor.rg);
+	RT2 = float4(material.Roughness, foliage, ECODE_SHADING_MODEL(SHADING_MODEL_FOLIAGE));
 #else
-	RT3 = float4(0, 0, 0, 0);
+	RT2 = float4(material.Roughness, material.Metalness, material.Specular, MATERIAL_SHADING_MODEL / 255.0);
 #endif
+
+#if USE_GBUFFER_CUSTOM_DATA
+	RT3 = float4(material.SubsurfaceColor, material.Opacity);
 #endif
 
 	// Add light emission

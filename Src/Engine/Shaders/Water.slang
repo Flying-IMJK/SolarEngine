@@ -1,7 +1,6 @@
-#include "Shaders/Common.slangh"
-#include "Shaders/QuadCommon.slangh"
-#include "Shaders/GBuffer.slangh"
-#include "Shaders/ReflectionCommon.slangh"
+#define USE_REFLECTION_LIGHTING
+
+#include "Shaders/Lighting.slangh"
 
 SHADER_PROGRAM(PrepareWater, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_PrepareWater))
 SHADER_PROGRAM(WaterComposite, PROGRAM_VS(VS_Quad), PROGRAM_PS(PS_WaterComposite))
@@ -32,7 +31,10 @@ float4 PS_WaterComposite(Quad_VS2PS input) : SV_Target0
         return 0;
 
     // Only the nearest water layer wrote these two attachments. GBuffer0 still holds the bed.
-    float3 n = DecodeNormal(GBuffer1.Load(pixel).rgb);
+    float4 normal = GBuffer1.Load(pixel);
+    if (normal.a > 0.5)
+        return 0;
+    float3 n = DecodeNormal(normal.rgb);
     float3 surface = GetViewPos(lighting.GBuffer, input.TexCoord, Depth.Load(pixel).r);
     float3 position = mul(float4(surface, 1), lighting.GBuffer.InvViewMatrix).xyz;
     float3 v = normalize(lighting.GBuffer.ViewPos - position);

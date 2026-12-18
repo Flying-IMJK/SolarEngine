@@ -1,5 +1,7 @@
-#ifndef SKY_ATMOSPHERE_COMMON
-#define SKY_ATMOSPHERE_COMMON
+#ifndef __ATMOSPHERE__
+#define __ATMOSPHERE__
+
+#if defined(USE_SKY_ATMOSPHERE)
 
 // Hillaire 2020 / UE 5.8 LUT parameterization and integration conventions.
 // Planet-relative positions are km. Coefficients are km^-1; light uses engine linear units.
@@ -81,7 +83,9 @@ float2 AtmosphereSphereIntersections(float3 origin, float3 direction, float radi
 float AtmosphereNearestIntersection(float3 origin, float3 direction, float radius)
 {
     float2 intersections = AtmosphereSphereIntersections(origin, direction, radius);
-    return intersections.x >= 0.0 ? intersections.x : intersections.y;
+    if (intersections.x >= 0.0)
+        return intersections.x;
+    return intersections.y;
 }
 
 // Moves an exterior ray just inside the top boundary and shortens its remaining interval.
@@ -108,7 +112,10 @@ void AtmosphereTransmittanceParameters(float2 uv, out float radius, out float mu
     float rho = h * uv.y;
     radius = sqrt(rho * rho + bottom * bottom);
     float distance = lerp(top - radius, rho + h, uv.x);
-    mu = distance == 0.0 ? 1.0 : clamp((h * h - rho * rho - distance * distance) / (2.0 * radius * distance), -1.0, 1.0);
+    if (distance == 0.0)
+        mu = 1.0;
+    else
+        mu = clamp((h * h - rho * rho - distance * distance) / (2.0 * radius * distance), -1.0, 1.0);
 }
 
 float2 AtmosphereTransmittanceUv(float radius, float mu)
@@ -164,8 +171,11 @@ float2 AtmosphereSkyViewUv(float3 localDirection, float radius)
     float beta = acos(clamp(sqrt(max(0.0, radius * radius - bottom * bottom)) / radius, 0.0, 1.0));
     float horizonAngle = AtmospherePi - beta;
     float angle = acos(clamp(localDirection.z, -1.0, 1.0));
-    float v = angle < horizonAngle ? 0.5 * (1.0 - sqrt(saturate(1.0 - angle / horizonAngle))) :
-                                   0.5 + 0.5 * sqrt(saturate((angle - horizonAngle) / max(beta, 1.e-6)));
+    float v;
+    if (angle < horizonAngle)
+        v = 0.5 * (1.0 - sqrt(saturate(1.0 - angle / horizonAngle)));
+    else
+        v = 0.5 + 0.5 * sqrt(saturate((angle - horizonAngle) / max(beta, 1.e-6)));
     float u = atan2(localDirection.y, localDirection.x) / (2.0 * AtmospherePi);
     if (u < 0.0)
         u += 1.0;
@@ -221,18 +231,38 @@ AtmosphereIntegrationResult IntegrateAtmosphere(float3 origin, float3 direction,
 
     float mu = dot(direction, lightDirection);
     float uniformPhase = 1.0 / (4.0 * AtmospherePi);
-    float rayleighPhase = isotropicPhase ? uniformPhase : (3.0 / (16.0 * AtmospherePi)) * (1.0 + mu * mu);
-    float g = data.Atmosphere.MieScattering.w;
-    float miePhase = isotropicPhase ? uniformPhase : (1.0 - g * g) / (4.0 * AtmospherePi * pow(max(1.e-6, 1.0 + g * g - 2.0 * g * mu), 1.5));
-    float count = variableSamples ? lerp(4.0, 32.0, saturate(distance / 150.0)) : sampleCount;
+    float rayleighPhase = uniformPhase;
+    float miePhase = uniformPhase;
+    if (!isotropicPhase)
+    {
+        rayleighPhase = (3.0 / (16.0 * AtmospherePi)) * (1.0 + mu * mu);
+        float g = data.Atmosphere.MieScattering.w;
+        miePhase = (1.0 - g * g) / (4.0 * AtmospherePi * pow(max(1.e-6, 1.0 + g * g - 2.0 * g * mu), 1.5));
+    }
+    float count = sampleCount;
+    if (variableSamples)
+        count = lerp(4.0, 32.0, saturate(distance / 150.0));
     float countFloor = floor(count);
     float floorDistance = distance * countFloor / count;
     for (float i = 0.0; i < count; i += 1.0)
     {
         float start = i / countFloor;
         float end = (i + 1.0) / countFloor;
-        float t0 = variableSamples ? floorDistance * start * start : distance * i / count;
-        float t1 = variableSamples ? (end > 1.0 ? distance : floorDistance * end * end) : distance * (i + 1.0) / count;
+        float t0;
+        float t1;
+        if (variableSamples)
+        {
+            t0 = floorDistance * start * start;
+            if (end > 1.0)
+                t1 = distance;
+            else
+                t1 = floorDistance * end * end;
+        }
+        else
+        {
+            t0 = distance * i / count;
+            t1 = distance * (i + 1.0) / count;
+        }
         float dt = t1 - t0;
         float3 position = origin + direction * lerp(t0, t1, 0.3);
         AtmosphereMedium medium = SampleAtmosphereMedium(position);
@@ -240,7 +270,9 @@ AtmosphereIntegrationResult IntegrateAtmosphere(float3 origin, float3 direction,
         float3 up = normalize(position);
         float3 phaseScattering = medium.Rayleigh * rayleighPhase + medium.Mie * miePhase;
         // Offset the test sphere away from a surface origin to avoid self-shadowing.
-        float planetShadow = AtmosphereNearestIntersection(position - up * AtmosphereBoundaryOffset, lightDirection, data.Atmosphere.RadiiDensity.x) < 0.0 ? 1.0 : 0.0;
+        float planetShadow = 0.0;
+        if (AtmosphereNearestIntersection(position - up * AtmosphereBoundaryOffset, lightDirection, data.Atmosphere.RadiiDensity.x) < 0.0)
+            planetShadow = 1.0;
         float3 source = planetShadow * AtmosphereTransmittance(position, lightDirection) * phaseScattering;
         if (multipleScattering)
             source += AtmosphereMultipleScattering(position, dot(up, lightDirection)) * medium.Scattering;
@@ -261,5 +293,81 @@ AtmosphereIntegrationResult IntegrateAtmosphere(float3 origin, float3 direction,
     }
     return result;
 }
+
+#endif
+
+#if defined(USE_HEIGHT_FOG)
+
+struct HeightFogParameters
+{
+    float4x4 InvProjection;
+    float4x4 InvView;
+    // XYZ: camera relative to the rendering origin; W: height relative to the fog actor.
+    float4 CameraPosition;
+    // Density and falloff in meters, then layer height relative to the actor.
+    float4 FogLayer0;
+    float4 FogLayer1;
+    float4 FogColorOpacity;
+    // Start distance, cutoff distance, directional start distance, orthographic flag.
+    float4 Distances;
+    float4 LightDirection;
+    // Artist directional color weighted by light luminance; W: atmosphere contribution.
+    float4 DirectionalColor;
+    float4 AtmosphereAmbientScale;
+};
+
+ConstantBuffer<HeightFogParameters> fogData;
+// Two texels: uniform-phase distant sky luminance, then sunlight after ground transmittance.
+Texture2D<float4> AtmosphereFogLighting;
+
+// UE's analytic integral, expressed in log space to avoid 0 * infinity on long downward rays.
+// Returns log2 of the integral per meter; zero-density layers contribute no optical depth.
+float HeightFogLayerLogIntegral(float3 layer, float originHeight, float heightDelta)
+{
+    if (layer.x <= 0.0)
+        return -3.402823e38;
+
+    float falloff = layer.y * heightDelta;
+    float exponent = -layer.y * (originHeight - layer.z);
+    float logIntegral;
+    if (abs(falloff) < 0.01)
+    {
+        const float ln2 = 0.69314718056;
+        logIntegral = exponent + log2(ln2 - 0.5 * ln2 * ln2 * falloff);
+    }
+    else
+    {
+        float magnitude = abs(falloff);
+        logIntegral = max(exponent, exponent - falloff) + log2((1.0 - exp2(-magnitude)) / magnitude);
+    }
+    return log2(layer.x) + logIntegral;
+}
+
+float4 IntegrateHeightFog(float originHeight, float3 direction, float rayLength, float3 ambientColor, float3 directionalColor)
+{
+    if (rayLength <= fogData.Distances.x || (fogData.Distances.y > 0.0 && rayLength > fogData.Distances.y))
+        return float4(0.0, 0.0, 0.0, 1.0);
+
+    originHeight += direction.y * fogData.Distances.x;
+    rayLength -= fogData.Distances.x;
+    float heightDelta = direction.y * rayLength;
+    float2 logIntegral = float2(HeightFogLayerLogIntegral(fogData.FogLayer0.xyz, originHeight, heightDelta),
+                               HeightFogLayerLogIntegral(fogData.FogLayer1.xyz, originHeight, heightDelta));
+    // Optical depths beyond 2^32 are already opaque; clamp before exponentiation to keep finite values.
+    float2 opticalDepth = exp2(min(logIntegral + log2(rayLength), 32.0));
+    float transmittance = max(exp2(-opticalDepth.x - opticalDepth.y), 1.0 - fogData.FogColorOpacity.w);
+    float3 scattering = ambientColor * (1.0 - transmittance);
+
+    float directionalLength = max(rayLength - fogData.Distances.z, 0.0);
+    if (directionalLength > 0.0)
+    {
+        float2 directionalDepth = exp2(min(logIntegral + log2(directionalLength), 32.0));
+        float phase = pow(saturate(dot(direction, fogData.LightDirection.xyz)), fogData.LightDirection.w) / (4.0 * 3.14159265358979323846);
+        scattering += directionalColor * phase * (1.0 - exp2(-directionalDepth.x - directionalDepth.y));
+    }
+    return float4(scattering, transmittance);
+}
+
+#endif
 
 #endif

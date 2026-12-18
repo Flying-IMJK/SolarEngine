@@ -1,8 +1,10 @@
-#include "Shaders/Common.slangh"
-#include "Shaders/GBufferCommon.slangh"
+#define NO_GBUFFER_SAMPLING
+#define USE_SKY_ATMOSPHERE
+#define USE_ENVIRONMENT_CUBE
+
+#include "Shaders/Lighting.slangh"
 #include "Shaders/MaterialCommon.slangh"
-#include "Shaders/QuadCommon.slangh"
-#include "Shaders/SkyAtmosphereCommon.slangh"
+#include "Shaders/Atmosphere.slangh"
 
 SHADER_PROGRAM(PhysicalSky, PROGRAM_VS(VS_PhysicalSky), PROGRAM_PS(PS_PhysicalSky))
 
@@ -73,7 +75,6 @@ float3 PhysicalSkyRadiance(float3 origin, float3 direction, bool orthographic, b
     return renderSunDisk ? luminance + PhysicalSkySunDisk(origin, direction) : luminance;
 }
 
-#include "Shaders/EnvironmentCube.slangh"
 SHADER_PROGRAM(CapturePhysicalSky,
     PROGRAM_VS(VS_Quad),
     PROGRAM_PS(PS_CapturePhysicalSky)

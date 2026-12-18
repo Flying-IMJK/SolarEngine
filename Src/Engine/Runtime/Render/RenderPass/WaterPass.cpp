@@ -1,5 +1,6 @@
 #include <Runtime/Render/RenderPass/WaterPass.h>
 
+#include <Runtime/Core/Math/BoundingVolumes.h>
 #include <Runtime/Core/Profiler/Profiler.h>
 #include <Runtime/Graphics/Base/GPULimits.h>
 #include <Runtime/Graphics/Base/GPUPipelineState.h>
@@ -11,6 +12,7 @@
 #include <Runtime/Graphics/Textures/GPUTexture.h>
 #include <Runtime/Render/RenderBuffers.h>
 #include <Runtime/Render/RenderContext.h>
+#include <Runtime/Render/RenderFeatures/ExponentialHeightFogRender.h>
 #include <Runtime/Render/RenderFeatures/SkyLightRender.h>
 #include <Runtime/Render/RenderList.h>
 #include <Runtime/Render/RenderPass/GBufferPass.h>
@@ -33,7 +35,7 @@ namespace SE
         uint32          IsOrthographic;
         Float2          WorldOriginXZ;
         float           MaxWaveAmplitude;
-        float           Padding;
+        float           MapSpan;
     };
 
     String WaterPass::ToString() const
@@ -121,10 +123,50 @@ namespace SE
         return true;
     }
 
-    bool WaterPass::Render(RenderContext& renderContext, GPUTexture* pInput, GPUTexture* pOutput, const SkyLightRender& skyLight)
+    bool WaterPass::Render(RenderContext& renderContext, GPUTexture* pInput, GPUTexture* pOutput, const SkyLightRender& skyLight, ExponentialHeightFogRender& heightFog)
     {
-        auto& list = *renderContext.list;
-        if (list.DrawCallsLists[(int32)DrawCallsListType::Water].IsEmpty() || CheckIfSkipPass())
+        if (CheckIfSkipPass())
+        {
+            return false;
+        }
+
+        auto&       list  = *renderContext.list;
+        auto&       view  = renderContext.view;
+        const auto& water = list.DrawCallsLists[(int32)DrawCallsListType::Water];
+        if (water.IsEmpty())
+        {
+            return false;
+        }
+
+        float margin = view.Near * (1.0f + Math::Abs(view.ViewInfo.X) + Math::Abs(view.ViewInfo.Y));
+        if (view.IsOrthographicProjection())
+        {
+            margin = view.Near + Math::Abs(view.ViewInfo.X) + Math::Abs(view.ViewInfo.Y);
+        }
+
+        List<int32, InlinedAllocation<8>> surface;
+        List<int32, InlinedAllocation<8>> coverage;
+        for (int32 index : water.Indices)
+        {
+            const DrawCall&      draw = list.DrawCalls[index];
+            const BoundingSphere bounds(draw.ObjectPosition, draw.ObjectRadius);
+            if (view.cullingFrustum.Intersects(bounds))
+            {
+                surface.Add(index);
+            }
+
+            // Test the upward ray from the eye against the sphere expanded to include the near plane.
+            // A submerged camera can be below the entire sphere with the surface outside the frustum.
+            Float3 offset = view.Position - bounds.Center;
+            offset.Y = Math::Max(offset.Y, 0.0f);
+            const float radius = bounds.Radius + margin;
+            if (offset.LengthSquared() <= radius * radius)
+            {
+                coverage.Add(index);
+            }
+        }
+
+        if (surface.IsEmpty() && coverage.IsEmpty())
         {
             return false;
         }
@@ -139,7 +181,6 @@ namespace SE
         RENDER_TARGET_POOL_SET_NAME(sceneDepth, "Water.SceneDepth");
         GPUContext* gpu = renderContext.gpuContext;
         GPUTexture* depth = renderContext.buffers->DepthBuffer;
-        auto& view = renderContext.view;
         {
             PROFILE_GPU_CPU("PrepareWater");
             // Preserve the original opaque depth for every surface, including overlapping meshes.
@@ -156,7 +197,10 @@ namespace SE
             m_Programs[PrepareWater]->SetTexture(SE_TEXT("SceneDepth"), nullptr);
         }
 
-        WaterViewData data = {};
+        // Sample the displaced mesh at the lake grid spacing, with a texel centered on the eye.
+        constexpr int32 size = 1025;
+        WaterViewData   data = {};
+        data.MapSpan         = size * 0.125f;
         GBufferPass::SetInputs(view, data.GBuffer);
         data.IsOrthographic   = view.IsOrthographicProjection();
         data.WorldOriginXZ    = Float2(view.Origin.X, view.Origin.Z);
@@ -172,49 +216,140 @@ namespace SE
 
         const auto& env = renderContext.buffers->SkyLight;
         GPUTextureView* diffuseSH = nullptr;
+        GPUTextureView* sky = nullptr;
         if (env.Published >= 0)
         {
+            sky                = env.Specular[env.Published]->ViewArray();
             diffuseSH          = env.Diffuse[env.Published]->View();
             data.SkyLightColor = env.Color;
             data.HasSkyLight   = 1;
         }
         gpu->UpdateCB(m_WaterViewBuffer, &data);
 
+        const DrawPass previous = view.Pass;
+        Function<void(IMaterial*)> prepareDraw = [&](IMaterial* pMaterial)
+        {
+            ShaderProgramInstance* program = pMaterial->GetProgram();
+            program->SetConstantBuffer(SE_TEXT("WaterView"), m_WaterViewBuffer);
+            program->SetTexture(SE_TEXT("SceneColorWithoutWater"), pInput->View());
+            program->SetTexture(SE_TEXT("SceneDepthWithoutWater"), sceneDepth->View());
+            program->SetTexture(SE_TEXT("SceneBaseColorWithoutWater"), renderContext.buffers->GBuffer0->View());
+            program->SetTexture(SE_TEXT("DiffuseSH"), diffuseSH);
+            program->SetTexture(SE_TEXT("ShadowMapDir"), shadowMap);
+            program->SetSampler(SE_TEXT("ShadowSamplerPCF"), shadowSampler);
+        };
+        GPUTextureView* ssr = nullptr;
+        if (!surface.IsEmpty())
         {
             PROFILE_GPU_CPU("WaterSurface");
-            const DrawPass previous = view.Pass;
-            view.Pass = DrawPass::Water;
             GPUTextureView* targets[] = {pOutput->View(), renderContext.buffers->GBuffer1->View(), renderContext.buffers->GBuffer2->View()};
             gpu->SetRenderTarget(ToSpan(targets, ARRAY_SIZE(targets)), depth->View());
-            Function<void(IMaterial*)> prepareDraw = [&](IMaterial* pMaterial)
+            view.Pass = DrawPass::WaterSurface;
+            if (!coverage.IsEmpty())
             {
-                ShaderProgramInstance* program = pMaterial->GetProgram();
-                program->SetConstantBuffer(SE_TEXT("WaterView"), m_WaterViewBuffer);
-                program->SetTexture(SE_TEXT("SceneColorWithoutWater"), pInput->View());
-                program->SetTexture(SE_TEXT("SceneDepthWithoutWater"), sceneDepth->View());
-                program->SetTexture(SE_TEXT("SceneBaseColorWithoutWater"), renderContext.buffers->GBuffer0->View());
-                program->SetTexture(SE_TEXT("DiffuseSH"), diffuseSH);
-                program->SetTexture(SE_TEXT("ShadowMapDir"), shadowMap);
-                program->SetSampler(SE_TEXT("ShadowSamplerPCF"), shadowSampler);
-            };
-            list.ExecuteDrawCalls(renderContext, DrawCallsListType::Water, prepareDraw);
-            gpu->ResetRenderTarget();
+                view.Pass |= DrawPass::WaterCoverage;
+            }
+            IMaterial::BindParameters surfaceParams(gpu, renderContext);
+            list.ExecuteDrawCalls(surfaceParams, ToSpan(surface), list.DrawCalls, prepareDraw);
             view.Pass = previous;
+            gpu->ResetRenderTarget();
+
+            // Trace from the nearest water layer against the original opaque hierarchy and HDR.
+            ssr = SSRPass::Instance().Render(renderContext, pInput, SSRSurface::Water);
+            if (skyLight.GetPreIntegratedGF() && (ssr || env.Published >= 0))
+            {
+                PROFILE_GPU_CPU("WaterComposite");
+                skyLight.BindReflections(renderContext, *m_Programs[WaterComposite], ssr);
+                m_Programs[WaterComposite]->SetTexture(SE_TEXT("SceneDepth"), sceneDepth->View());
+                gpu->SetRenderTarget(pOutput->View());
+                gpu->SetState(m_Pipelines[WaterComposite]);
+                gpu->DrawFullscreenTriangle(m_Programs[WaterComposite]);
+                gpu->ResetRenderTarget();
+                m_Programs[WaterComposite]->SetTexture(SE_TEXT("SceneDepth"), nullptr);
+                m_Programs[WaterComposite]->SetTexture(SE_TEXT("SSRResult"), nullptr);
+            }
         }
 
-        // Trace from the nearest water layer against the original opaque hierarchy and HDR.
-        GPUTextureView* ssr = SSRPass::Instance().Render(renderContext, pInput, SSRSurface::Water);
-        if (skyLight.GetPreIntegratedGF() && (ssr || env.Published >= 0))
+        // Air pixels keep this result. Submerged rays below use the untouched opaque HDR instead.
+        GPUTextureView* atmosphere = heightFog.Render(renderContext, pOutput->View());
+        if (!coverage.IsEmpty())
         {
-            PROFILE_GPU_CPU("WaterComposite");
-            skyLight.BindReflections(renderContext, *m_Programs[WaterComposite], ssr);
-            m_Programs[WaterComposite]->SetTexture(SE_TEXT("SceneDepth"), sceneDepth->View());
-            gpu->SetRenderTarget(pOutput->View());
-            gpu->SetState(m_Pipelines[WaterComposite]);
-            gpu->DrawFullscreenTriangle(m_Programs[WaterComposite]);
-            gpu->ResetRenderTarget();
-            m_Programs[WaterComposite]->SetTexture(SE_TEXT("SceneDepth"), nullptr);
-            m_Programs[WaterComposite]->SetTexture(SE_TEXT("SSRResult"), nullptr);
+            PROFILE_GPU_CPU("Underwater");
+            GPUTexture* waterMap = RenderTargetPool::Get(GPUTextureDescription::New2D(size, size, PixelFormat::R32G32B32A32_Float, flags));
+            GPUTexture* mapDepth = RenderTargetPool::Get(GPUTextureDescription::New2D(size, size, depth->Format(), GPUTextureFlags::DepthStencil));
+            if (waterMap && mapDepth)
+            {
+                RENDER_TARGET_POOL_SET_NAME(waterMap, "Water.Coverage");
+                RENDER_TARGET_POOL_SET_NAME(mapDepth, "Water.CoverageDepth");
+                // Each Water actor owns a distinct virtual material. Reserve zero for dry pixels.
+                List<IMaterial*, InlinedAllocation<4>> materials;
+                for (int32 index : coverage)
+                {
+                    materials.AddUnique(list.DrawCalls[index].Material);
+                }
+                gpu->ResetRenderTarget();
+                gpu->Clear(waterMap->View(), Color(0, 0, 0, 0));
+                gpu->ClearDepth(*mapDepth);
+                gpu->SetViewportAndScissors(size, size);
+                GPUTextureView* target[] = {waterMap->View()};
+                gpu->SetRenderTarget(ToSpan(target, ARRAY_SIZE(target)), mapDepth->View());
+                Function<void(IMaterial*)> prepareCoverage = [&](IMaterial* pMaterial)
+                {
+                    auto program = pMaterial->GetProgram();
+                    program->SetConstantBuffer(SE_TEXT("WaterView"), m_WaterViewBuffer);
+                    program->SetFloat(SE_TEXT("WaterDraw.WaterIndex"), static_cast<float>(materials.Find(pMaterial) + 1));
+                };
+                view.Pass = DrawPass::WaterCoverage;
+                IMaterial::BindParameters coverageParams(gpu, renderContext);
+                list.ExecuteDrawCalls(coverageParams, ToSpan(coverage), list.DrawCalls, prepareCoverage);
+                gpu->ResetRenderTarget();
+                gpu->SetViewportAndScissors(static_cast<float>(pInput->Width()), static_cast<float>(pInput->Height()));
+                gpu->SetRenderTarget(pOutput->View());
+                view.Pass = DrawPass::Underwater;
+                const Matrix viewProjection = view.ViewProjection();
+                for (int32 i = 0; i < materials.Count(); ++i)
+                {
+                    IMaterial* material = materials[i];
+                    IMaterial::BindParameters params(gpu, renderContext);
+                    material->Bind(params);
+                    auto program = material->GetProgram();
+                    if (!program)
+                    {
+                        continue;
+                    }
+                    prepareDraw(material);
+                    program->SetFloat(SE_TEXT("WaterDraw.WaterIndex"), static_cast<float>(i + 1));
+                    program->SetFloat(SE_TEXT("ViewData.TimeParam"), params.timeParam);
+                    program->SetUniform(SE_TEXT("ViewData.ViewMatrix"), &view.View, sizeof(Matrix));
+                    program->SetUniform(SE_TEXT("ViewData.ViewProjectionMatrix"), &viewProjection, sizeof(Matrix));
+                    program->SetUInt(SE_TEXT("WaterDraw.HasAirFog"), heightFog.BindAirSegment(renderContext, *program, atmosphere));
+                    program->SetUInt(SE_TEXT("WaterDraw.HasWaterSSR"), ssr != nullptr);
+                    program->SetTexture(SE_TEXT("WaterSSR"), ssr);
+                    program->SetTexture(SE_TEXT("AirEnvironment"), sky);
+                    program->SetTexture(SE_TEXT("WaterMap"), waterMap->View());
+                    program->SetTexture(SE_TEXT("WaterDepth"), depth->View());
+                    program->SetTexture(SE_TEXT("WaterNormals"), renderContext.buffers->GBuffer1->View());
+                    gpu->DrawFullscreenTriangle(program);
+                    program->SetTexture(SE_TEXT("WaterMap"), nullptr);
+                    program->SetTexture(SE_TEXT("WaterDepth"), nullptr);
+                    program->SetTexture(SE_TEXT("WaterNormals"), nullptr);
+                    program->SetTexture(SE_TEXT("WaterSSR"), nullptr);
+                }
+                view.Pass = previous;
+                gpu->ResetRenderTarget();
+            }
+            else
+            {
+                LOG_ERROR("Render", "Could not allocate underwater coverage targets.");
+            }
+            if (waterMap)
+            {
+                RenderTargetPool::Release(waterMap);
+            }
+            if (mapDepth)
+            {
+                RenderTargetPool::Release(mapDepth);
+            }
         }
         RenderTargetPool::Release(sceneDepth);
         return true;

@@ -166,7 +166,8 @@ struct Model_VS2PS
 // GBuffer 0. RGB: Color, A: AO
 // GBuffer 1. RGB: Normal, A: Reserved
 // GBuffer 2. R: Roughness, G: Metalness, B: Specular, A: ShadingModel / 255
-// GBuffer 3. RGBA: Custom Data
+// Foliage uses GBuffer 2 G: TransmissionStrength, B: Thickness and omits GBuffer 3.
+// GBuffer 3. RGBA: Subsurface color and opacity
 struct GBufferOutput
 {
     float4 Light : SV_Target0;

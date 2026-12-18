@@ -3,11 +3,10 @@
 
 #define MATERIAL 1
 #define USE_PER_VIEW_CONSTANTS 1
+#define NO_GBUFFER_SAMPLING
 @3
-#include "Shaders/Common.slangh"
-#include "Shaders/Math.slangh"
+#include "Shaders/GBuffer.slangh"
 #include "Shaders/MaterialCommon.slangh"
-#include "Shaders/GBufferCommon.slangh"
 @7
 // Primary constant buffer (with additional material parameters)
 cbuffer ObjectData

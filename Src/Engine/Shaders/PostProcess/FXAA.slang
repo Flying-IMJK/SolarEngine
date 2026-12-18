@@ -17,7 +17,6 @@
 // Enhanced and ported to the Flax Engine by Wojciech Figat 
 
 #include "Shaders/Common.slangh"
-#include "Shaders/QuadCommon.slangh"
 
 #define FXAA_ALPHA_PASSTHROUGH 1
 
