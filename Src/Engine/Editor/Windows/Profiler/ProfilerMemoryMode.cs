@@ -176,13 +176,5 @@ namespace SE.Editor
             float width = MathF.Max(m_View.RequiredWidth, m_Split.Panel1.GetDesireClientArea().Width);
             m_View.SetBounds(0, 0, width, m_View.RequiredHeight);
         }
-
-        protected override string GetDataInfo()
-        {
-            return $"Memory query: {ViewResult}; capture: {Profiler.Info.State}\n" +
-                $"Overview retains {Profiler.HistoryCapacity} engine samples. Paused samples remain available until refreshed or cleared.\n" +
-                "Process, system, GPU and CLR measurements overlap and are sampled independently. GC counters are process cumulative.\n" +
-                $"Last operation {Profiler.LastResult}; capture error {Profiler.Info.Error}.\n{Profiler.LoadError}";
-        }
     }
 }

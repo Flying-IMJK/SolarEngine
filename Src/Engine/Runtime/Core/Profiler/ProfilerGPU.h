@@ -93,11 +93,16 @@ namespace SE
             /// </summary>
             float PresentTime = 0;
 
+            // The render thread keeps this pooled query until the frame and all its events resolve.
+            IGPUTimerQueryProfile* FrameTimer  = nullptr;
+            float                  FrameTimeMs = -1;
+
             /// <summary>
             /// Determines whether this buffer has ready data (resolved and not empty).
             /// </summary>
             bool  HasData() const;
-            bool  IsReusable() const { return m_IsResolved || m_Data.IsEmpty(); }
+            bool  IsResolved() const { return m_IsResolved; }
+            bool  IsReusable() const { return m_IsResolved || (!FrameTimer && m_Data.IsEmpty()); }
             int32 Count() const { return m_Data.Count(); }
             bool  PresentMeasured = false;
 
@@ -107,7 +112,7 @@ namespace SE
             void EndAll();
 
             /// <summary>
-            /// Tries the resolve this frame. Skips if already resolved or has no collected events.
+            /// Polls the frame and event queries without waiting for the GPU.
             /// </summary>
             void TryResolve();
 
@@ -143,7 +148,7 @@ namespace SE
         static Function<void(const Char*)>            EventBeginCall;
         static Function<void()>                       EventEndCall;
         static Function<uint64()>                     GetFrameCountCall;
-        // Render-thread notification when a frame closes or its data resolves. HasData distinguishes resolution.
+        // Render-thread notification when a frame closes or its data resolves. IsResolved distinguishes resolution, including frames without events.
         // Consumers copy immediately; null means no recording buffer was available. History stays in the consumer.
         static Function<void(uint64, const EventBuffer*)> s_FrameDataCall;
 

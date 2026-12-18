@@ -117,14 +117,10 @@ class SolarShaderLspClientDescriptor(project: Project) : ProjectWideLspClientDes
     override fun getWorkspaceConfiguration(item: ConfigurationItem): Any? {
         return when (item.section) {
             "slang.predefinedMacros" -> configuration.predefinedMacros
-            "slang.additionalSearchPaths" -> configuration.searchPaths.map { entry ->
-                val path = Path.of(entry)
-                if (path.isAbsolute) path.normalize().toString()
-                else {
-                    val basePath = project.basePath
-                        ?: throw IllegalStateException("SolarShader search paths require a project directory.")
-                    Path.of(basePath).resolve(path).normalize().toString()
-                }
+            "slang.additionalSearchPaths" -> {
+                val basePath = project.basePath
+                    ?: throw IllegalStateException("SolarShader search paths require a project directory.")
+                configuration.resolveSearchPaths(Path.of(basePath))
             }
             else -> super.getWorkspaceConfiguration(item)
         }

@@ -6,7 +6,6 @@ using CaptureInfo = SE.ProfilerCaptureInfo;
 using CaptureFrame = SE.ProfilerCaptureFrame;
 using CaptureState = SE.ProfilerCaptureState;
 using CaptureResult = SE.ProfilerCaptureResult;
-using StopReason = SE.ProfilerStopReason;
 using FrameViewInfo = SE.ProfilerFrameViewInfo;
 using CpuThread = SE.ProfilerCpuThread;
 using CpuEvent = SE.ProfilerCpuEvent;
@@ -392,7 +391,6 @@ namespace SE.Editor
 
         public override string Title => "CPU";
         public override bool HasSnapshot => View.SnapshotId != 0;
-        protected override ScrollBars ContentScrollBars => ScrollBars.None;
 
         public void ShowStatistics(bool statistics)
         {
@@ -649,90 +647,6 @@ namespace SE.Editor
             float width = MathF.Max(1, m_Split.Panel1.GetDesireClientArea().Width);
             m_CpuTimeline.SetBounds(0, 0, width, m_CpuTimeline.RequiredHeight);
             m_CpuStatisticsControl.SetBounds(0, 0, MathF.Max(ProfilerCpuStatistics.MinimumWidth, width), m_CpuStatisticsControl.RequiredHeight);
-        }
-
-        protected override string GetDataInfo()
-        {
-            ProfilerModule profiler = Profiler;
-            CaptureInfo info = profiler.Info;
-            FrameViewInfo view = View;
-            string text = $"Snapshot: {view.SnapshotId}    Complete frames at snapshot: {view.TotalFrames}\n";
-            if (info.StopReason != StopReason.None)
-            {
-                text += $"Stop reason: {info.StopReason}\n";
-            }
-            text += $"Retained history: up to {profiler.HistoryCapacity} engine samples; oldest identity {profiler.OldestFrame}.\n";
-            if (view.FrameCount > 0)
-            {
-                text += $"Visible frames: {view.FirstFrame} - {view.FirstFrame + (ulong)view.FrameCount - 1} ({view.FrameCount} of {view.TotalFrames})\n";
-                text += $"View time: {view.BeginNs / 1_000_000.0:0.##} - {view.EndNs / 1_000_000.0:0.##} ms\n";
-                text += $"Selected frames: {view.SelectionFirst} - {view.SelectionFirst + view.SelectionCount - 1}\n";
-                text += $"Selection time: {view.SelectionBeginNs / 1_000_000.0:0.##} - {view.SelectionEndNs / 1_000_000.0:0.##} ms\n";
-                long duration = view.SelectionEndNs - view.SelectionBeginNs;
-                long sampleDuration = 0;
-                foreach (CaptureFrame frame in Frames)
-                {
-                    if (frame.Index >= view.SelectionFirst && frame.Index - view.SelectionFirst < view.SelectionCount)
-                        sampleDuration += Math.Max(0, frame.EndNs - frame.BeginNs);
-                }
-                text += $"Selection duration: {duration / 1_000_000.0:0.##} ms\n";
-                text += sampleDuration > 0 ?
-                    $"Average frame: {sampleDuration / 1_000_000.0 / view.SelectionCount:0.##} ms    FPS: {view.SelectionCount * 1_000_000_000.0 / sampleDuration:0.##}\n" :
-                    "FPS unavailable for a zero-duration interval.\n";
-                text += "Bars show sampling intervals; completed CPU calls may start before their extraction batch.\n";
-            }
-            else
-            {
-                text += "No complete captured frame is available.\n";
-            }
-            if (view.HasPartialFrame != 0)
-            {
-                text += "Final open frame is incomplete and excluded from the bars and selection.\n";
-            }
-            if (info.State == CaptureState.Stopped)
-            {
-                text += $"Recording cutoff (local monotonic time): {info.LastTimeNs / 1_000_000.0:0.##} ms\nNative history remains available until Clear.\n";
-                if (info.CompleteFrames > 0)
-                {
-                    text += $"Retained complete frames: {profiler.OldestFrame} - {info.CompleteFrames - 1}\n";
-                    text += $"Complete frame coverage: {info.CompleteBeginNs / 1_000_000.0:0.##} - {info.CompleteEndNs / 1_000_000.0:0.##} ms\n";
-                }
-            }
-            if (info.TailMayBeIncomplete != 0)
-            {
-                text += "The final partial frame and events may be incomplete.\n";
-            }
-            if (Profiler.IsViewPending)
-            {
-                text += "View refresh pending; the previous complete snapshot remains displayed.\n";
-            }
-            text += $"Query page limit: {ProfilerModule.MaxViewFrames} complete frames. Native snapshot, temporary List, interop arrays and managed copies cost additional memory.\n";
-            text += "CPU query limits: 65536 events, 256 threads, 128 levels, 1 MiB UTF-8 text (candidate limits; not performance measured).\n";
-            text += "CPU events belong to the selected extraction batches and explicit thread filter. Folding changes display only.\n";
-            text += "Native source statistics cover every CPU event in this successful snapshot, independently of display aggregation and name filtering.\n";
-            text += "Total/average/max use complete calls with original durations; unknown ends are counted separately. Self subtracts direct-child coverage once; missing child ends make self incomplete.\n";
-            text += "Cross-thread and nested inclusive totals can exceed elapsed time; they are not CPU utilization.\n";
-            if (ViewResult == CaptureResult.QueryTooLarge)
-            {
-                text += "Query exceeds frame/CPU capacity; the previous snapshot is retained. Select fewer frames or filter a thread, then Refresh.\n";
-            }
-            else if (ViewResult == CaptureResult.InvalidRange)
-            {
-                text += "Query range is invalid; the previous snapshot is retained.\n";
-            }
-            else if (ViewResult == CaptureResult.InvalidSnapshot)
-            {
-                text += "The requested snapshot has expired. Refresh to establish a new snapshot.\n";
-            }
-            if (info.Error != CaptureResult.Ok || profiler.LastResult != CaptureResult.Ok || ViewResult != CaptureResult.Ok)
-            {
-                text += $"Capture error: {info.Error}    Last capture operation: {profiler.LastResult}    View read: {ViewResult}\n";
-            }
-            if (!string.IsNullOrEmpty(profiler.LoadError))
-            {
-                text += $"Native profiler could not be loaded: {profiler.LoadError}\n";
-            }
-            return text;
         }
 
         private void ShowThreadFilterPage(int first)

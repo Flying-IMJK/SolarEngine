@@ -22,7 +22,20 @@ namespace SE.Editor
             TooltipText = "Click a header to sort. Click a source to inspect its largest complete instance. Double-click to locate it on the timeline.";
         }
 
-        public float RequiredHeight => MathF.Max(96, (m_Profiler.VisibleStatisticCount + 1) * RowHeight);
+        public float RequiredHeight
+        {
+            get
+            {
+                float height = (1 + Math.Max(1, m_Profiler.VisibleStatisticCount)) * RowHeight;
+                // Panel uses its full height for the scroll range, including the horizontal scrollbar.
+                if (Parent is Panel panel && MinimumWidth > panel.Width + 0.01f &&
+                    height > panel.Height - panel.GetScrollBarsSize())
+                {
+                    height += panel.GetScrollBarsSize();
+                }
+                return height;
+            }
+        }
 
         private Rectangle Cell(int row, int column)
         {
@@ -51,10 +64,15 @@ namespace SE.Editor
                 Render2D.RenderText(style.FontMedium, text, cell, style.TextColor);
                 Render2D.PopClip();
             }
-            float top = Parent != null ? PointFromParent(Float2.Zero).Y : 0;
-            float bottom = top + (Parent != null ? Parent.Height : Height);
+            float top = 0;
+            float bottom = Height;
+            if (Parent is Panel panel)
+            {
+                top = PointFromParent(-panel.GetViewOffset()).Y;
+                bottom = top + panel.GetDesireClientArea().Height;
+            }
             int first = Math.Clamp((int)(top / RowHeight) - 1, 0, m_Profiler.VisibleStatisticCount);
-            int end = Math.Min(m_Profiler.VisibleStatisticCount, (int)Math.Ceiling(bottom / RowHeight));
+            int end = Math.Clamp((int)Math.Ceiling(bottom / RowHeight) - 1, first, m_Profiler.VisibleStatisticCount);
             for (int i = first; i < end; i++)
             {
                 int index = m_Profiler.GetVisibleStatisticIndex(i);

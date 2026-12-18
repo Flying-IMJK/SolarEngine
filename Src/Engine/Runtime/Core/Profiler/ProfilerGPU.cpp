@@ -38,7 +38,10 @@ namespace SE
 
     void ProfilerGPU::EventBuffer::TryResolve()
     {
-        if (m_IsResolved || m_Data.IsEmpty())
+        if (IsReusable())
+            return;
+
+        if (FrameTimer && !FrameTimer->HasResult())
             return;
 
         // Check all the queries from the back to the front (in some cases inner queries are not finished)
@@ -50,6 +53,15 @@ namespace SE
             {
                 return;
             }
+        }
+
+        // Return the frame query to the pool only after all queries in this buffer are ready.
+        if (FrameTimer)
+        {
+            if (FrameTimer->IsSupported())
+                FrameTimeMs = FrameTimer->GetResult();
+            m_TimerQueriesFree.Add(FrameTimer);
+            FrameTimer = nullptr;
         }
 
         // Collect queries results and free them
@@ -85,6 +97,8 @@ namespace SE
         m_Data.Clear();
         m_IsResolved    = false;
         FrameIndex      = 0;
+        FrameTimer      = nullptr;
+        FrameTimeMs     = -1;
         PresentTime     = 0.0f;
         PresentMeasured = false;
     }

@@ -1,5 +1,6 @@
 package com.solar.shaderlanager
 
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import org.junit.Test
@@ -23,7 +24,7 @@ class SolarShaderLspProcessTest {
     private val uri = "file:///d%3A/project/Shader.material"
 
     @Test(timeout = 60000)
-    fun officialSlangResolvesProjectTypesMacrosAndUnsavedSourceWithoutInclude() {
+    fun officialSlangResolvesImplicitHeadersNestedIncludesAndUnsavedSource() {
         val archive = Path.of(".tools/slang-2026.18-windows-x86_64.zip")
         assumeTrue("Requires the official Slang 2026.18 Windows x64 archive in .tools", Files.isRegularFile(archive))
         val temporary = Files.createTempDirectory(Path.of(".tools").toAbsolutePath(), "builtin-protocol-")
@@ -70,6 +71,15 @@ class SolarShaderLspProcessTest {
             val file = temporary.resolve("NoInclude.material")
             Files.writeString(file, text)
             val fileUri = file.toUri().toString()
+            val engine = temporary.resolve("Engine")
+            val shaders = Files.createDirectories(engine.resolve("Shaders"))
+            val lighting = Files.writeString(shaders.resolve("Lighting.slangh"),
+                "#include \"Shaders/GBuffer.slangh\"\n\nfloat GetLighting() { return 1.0; }\n")
+            val gBuffer = Files.writeString(shaders.resolve("GBuffer.slangh"),
+                "\n\nfloat SampleGBuffer() { return 2.0; }\n")
+            val configuration = SolarShaderSettings.Configuration(mutableListOf(engine.toString().replaceFirstChar { it.uppercaseChar() }))
+            val searchPaths = JsonArray()
+            configuration.resolveSearchPaths(temporary).forEach { searchPaths.add(it) }
             raw = ProcessBuilder(temporary.resolve("bin/slangd.exe").toString()).directory(temporary.toFile()).start()
             val server = raw
             timeout.schedule({ server.destroyForcibly() }, 45, TimeUnit.SECONDS)
@@ -80,7 +90,8 @@ class SolarShaderLspProcessTest {
                     if (message.get("method")?.asString == "workspace/configuration") {
                         val result = message.getAsJsonObject("params").getAsJsonArray("items").map { item ->
                             when (item.asJsonObject.get("section").asString) {
-                                "slang.predefinedMacros", "slang.additionalSearchPaths" -> "[]"
+                                "slang.predefinedMacros" -> "[]"
+                                "slang.additionalSearchPaths" -> searchPaths.toString()
                                 "slang.searchInAllWorkspaceDirectories", "slang.format.enableFormatOnType" -> "false"
                                 else -> "null"
                             }
@@ -161,6 +172,34 @@ class SolarShaderLspProcessTest {
                     assertEquals(8, start.get("line").asInt)
                     assertEquals(15, start.get("character").asInt)
                     unknownReported = true
+                }
+            }
+            // Exercise both direct and nested includes before and after opening the target in Rider.
+            val call = "float PS_Directional() { return GetLighting() + SampleGBuffer(); }"
+            val source = JsonObject().apply {
+                addProperty("text", "#include \"Shaders/Lighting.slangh\"\n$call\n")
+            }
+            send(process, """{"method":"textDocument/didChange","params":{"textDocument":{"uri":"$fileUri","version":5},"contentChanges":[$source]}}""")
+            var id = 108
+            for ((target, symbol) in listOf(lighting to "GetLighting", gBuffer to "SampleGBuffer")) {
+                val column = call.indexOf(symbol)
+                for (opened in listOf(false, true)) {
+                    if (opened) {
+                        val openedDocument = JsonObject().apply {
+                            val path = target.toString().replaceFirstChar { it.lowercaseChar() }
+                            addProperty("uri", Path.of(path).toUri().toString())
+                            addProperty("languageId", "slang")
+                            addProperty("version", 1)
+                            addProperty("text", "\n" + Files.readString(target))
+                        }
+                        send(process, """{"method":"textDocument/didOpen","params":{"textDocument":$openedDocument}}""")
+                    }
+                    send(process, """{"id":$id,"method":"textDocument/definition","params":{"textDocument":{"uri":"$fileUri"},"position":{"line":1,"character":$column}}}""")
+                    val location = await(id).getAsJsonArray("result").single().asJsonObject
+                    assertEquals(target, Path.of(URI(location.get("uri").asString)))
+                    val expectedLine = if (opened) 3 else 2
+                    assertEquals(expectedLine, location.getAsJsonObject("range").getAsJsonObject("start").get("line").asInt, symbol)
+                    id++
                 }
             }
             assertEquals(text, Files.readString(file))

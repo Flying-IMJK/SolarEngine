@@ -21,6 +21,22 @@ import org.eclipse.lsp4j.Position
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 
+internal fun findSolarShaderDefinitionRange(text: CharSequence, lineStart: Int, lineEnd: Int,
+                                            name: String, reported: TextRange): TextRange {
+    // Slang 2026.18 converts cross-file columns using the requesting document's UTF-16 boundaries.
+    val lexer = SolarShaderLexer()
+    lexer.start(text, lineStart, lineEnd, 0)
+    var match: TextRange? = null
+    while (lexer.tokenType != null) {
+        if (lexer.tokenType == SolarShaderTokens.IDENTIFIER && lexer.tokenText == name) {
+            if (match != null) return reported
+            match = TextRange(lexer.tokenStart, lexer.tokenEnd)
+        }
+        lexer.advance()
+    }
+    return match ?: reported
+}
+
 class SolarShaderNavigationHandler : GotoDeclarationHandler {
     override fun getGotoDeclarationTargets(sourceElement: PsiElement?, offset: Int, editor: Editor): Array<PsiElement>? {
         val file = sourceElement?.containingFile ?: return null
@@ -57,9 +73,15 @@ class SolarShaderNavigationHandler : GotoDeclarationHandler {
             val startOffset = lineStart + start.character
             val endOffset = lineEnd + end.character
             if (endOffset < startOffset) return@mapNotNull null
-            val range = TextRange(startOffset, endOffset)
+            var range = TextRange(startOffset, endOffset)
+            if (virtualFile != file.virtualFile && virtualFile.fileType == SolarShaderFileType &&
+                start.line == end.line && sourceElement.node.elementType == SolarShaderTokens.IDENTIFIER &&
+                range.length == sourceElement.textLength) {
+                range = findSolarShaderDefinitionRange(targetDocument.charsSequence, lineStart,
+                                                       targetDocument.getLineEndOffset(start.line), sourceElement.text, range)
+            }
             val name = targetDocument.getText(range).ifBlank { targetFile.name }
-            DefinitionTarget(targetFile, range, name, "${targetFile.name}:${start.line + 1}:${start.character + 1}")
+            DefinitionTarget(targetFile, range, name, "${targetFile.name}:${start.line + 1}:${range.startOffset - lineStart + 1}")
         }
         if (targets.isEmpty()) return null
         return targets.distinctBy { it.containingFile.virtualFile to it.textOffset }.toTypedArray()

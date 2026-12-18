@@ -94,6 +94,15 @@ namespace SE
         auto context = GetMainContext();
 
         context->FrameBegin();
+#ifdef SE_PROFILER
+        IGPUTimerQueryProfile* frameTimer = nullptr;
+        if (ProfilerGPU::CurrentBuffer >= 0)
+        {
+            frameTimer = ProfilerGPU::GetTimerQuery();
+            ProfilerGPU::Buffers[ProfilerGPU::CurrentBuffer].FrameTimer = frameTimer;
+            frameTimer->Begin();
+        }
+#endif
         m_TasksManager->FrameBegin();
         Render2D::BeginFrame();
 
@@ -102,6 +111,10 @@ namespace SE
         Render2D::EndFrame();
         m_TasksManager->FrameEnd();
         context->FrameEnd();
+#ifdef SE_PROFILER
+        if (frameTimer)
+            frameTimer->End();
+#endif
 
         DrawEnd();
     }

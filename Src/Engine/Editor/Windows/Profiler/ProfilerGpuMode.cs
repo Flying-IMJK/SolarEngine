@@ -19,6 +19,7 @@ namespace SE.Editor
         private Dictionary<int, string> m_GpuText = new Dictionary<int, string>();
         private readonly HashSet<int> m_CollapsedGpu = new HashSet<int>();
         private ulong m_GpuFrameId = ulong.MaxValue;
+        private int m_FirstGpuFrame;
         private readonly List<int> m_VisibleGpuEvents = new List<int>();
         public int VisibleGpuEventCount => m_VisibleGpuEvents.Count;
         public int GpuLayoutVersion { get; private set; }
@@ -61,6 +62,19 @@ namespace SE.Editor
             int next = GpuView.SelectedIndex + (newer ? 1 : -1);
             if (next >= 0 && next < m_GpuFrames.Length)
                 SelectGpuFrame(m_GpuFrames[next].FrameId);
+        }
+
+        private void BrowseGpuPage(bool newer)
+        {
+            int index = m_FirstGpuFrame - 1;
+            if (newer)
+            {
+                index = m_FirstGpuFrame + ProfilerModule.MaxViewFrames;
+            }
+            if (index >= 0 && index < m_GpuFrames.Length)
+            {
+                SelectGpuFrame(m_GpuFrames[index].FrameId);
+            }
         }
 
         public string GetGpuText(int offset) => m_GpuText.TryGetValue(offset, out string text) ? text : string.Empty;
@@ -130,6 +144,7 @@ namespace SE.Editor
         internal override void Reset()
         {
             GpuView = default;
+            m_FirstGpuFrame = 0;
             m_GpuFrames = Array.Empty<GpuFrame>();
             m_GpuEvents = Array.Empty<GpuEvent>();
             m_GpuText.Clear();
@@ -154,8 +169,33 @@ namespace SE.Editor
             Dictionary<int, string> strings = DecodeText(text);
             bool sameFrame = HasSnapshot && GpuView.SelectedFrameId == view.SelectedFrameId;
             int selected = sameFrame ? SelectedGpuEvent : -1;
+            frames ??= Array.Empty<GpuFrame>();
+            int latest = Math.Max(0, frames.Length - ProfilerModule.MaxViewFrames);
+            if (Profiler.IsLive || m_GpuFrameId == ulong.MaxValue || m_GpuFrames.Length == 0)
+            {
+                m_FirstGpuFrame = latest;
+            }
+            else
+            {
+                // Keep the page anchored to an engine frame as older samples leave the history.
+                ulong firstId = m_GpuFrames[m_FirstGpuFrame].FrameId;
+                int first = Math.Min(m_FirstGpuFrame, latest);
+                while (first > 0 && frames[first].FrameId > firstId)
+                {
+                    first--;
+                }
+                if (view.SelectedIndex < first)
+                {
+                    first = Math.Min(view.SelectedIndex, first - ProfilerModule.MaxViewFrames);
+                }
+                else if (view.SelectedIndex >= first + ProfilerModule.MaxViewFrames)
+                {
+                    first = view.SelectedIndex;
+                }
+                m_FirstGpuFrame = Math.Clamp(first, 0, latest);
+            }
             GpuView = view;
-            m_GpuFrames = frames ?? Array.Empty<GpuFrame>();
+            m_GpuFrames = frames;
             m_GpuEvents = events ?? Array.Empty<GpuEvent>();
             m_GpuText = strings;
             if (!sameFrame)
@@ -172,6 +212,9 @@ namespace SE.Editor
             return result;
         }
 
+        private FrameOverview m_Overview;
+        private Button m_GpuOlder;
+        private Button m_GpuNewer;
         private Button m_GpuFrame;
         private Button m_GpuPrevious;
         private Button m_GpuNext;
@@ -179,12 +222,17 @@ namespace SE.Editor
 
         protected override void CreateControls()
         {
-            m_GpuFrame = m_Content.AddChild(new Button { Text = "GPU engine frame" });
-            m_GpuFrame.Clicked += () => ShowGpuFrames(0);
-            m_GpuPrevious = m_Content.AddChild(new Button { Text = "<", TooltipText = "Previous GPU engine frame" });
+            m_Overview = m_Content.AddChild(new FrameOverview(this));
+            m_GpuOlder = m_Overview.AddChild(new Button { Text = "<<", TooltipText = "Previous GPU page" });
+            m_GpuOlder.Clicked += () => BrowseGpuPage(false);
+            m_GpuPrevious = m_Overview.AddChild(new Button { Text = "<", TooltipText = "Previous GPU engine frame" });
             m_GpuPrevious.Clicked += () => BrowseGpuFrame(false);
-            m_GpuNext = m_Content.AddChild(new Button { Text = ">", TooltipText = "Next GPU engine frame" });
+            m_GpuFrame = m_Overview.AddChild(new Button { Text = "GPU engine frame" });
+            m_GpuFrame.Clicked += () => ShowGpuFrames(Math.Max(0, GpuView.SelectedIndex) / 64 * 64);
+            m_GpuNext = m_Overview.AddChild(new Button { Text = ">", TooltipText = "Next GPU engine frame" });
             m_GpuNext.Clicked += () => BrowseGpuFrame(true);
+            m_GpuNewer = m_Overview.AddChild(new Button { Text = ">>", TooltipText = "Next GPU page" });
+            m_GpuNewer.Clicked += () => BrowseGpuPage(true);
         }
 
         protected override void UpdateControls()
@@ -193,6 +241,8 @@ namespace SE.Editor
             {
                 m_Hierarchy = m_Split.Panel1.AddChild(new ProfilerGpuHierarchy(this));
             }
+            m_GpuOlder.Enabled = m_FirstGpuFrame > 0;
+            m_GpuNewer.Enabled = m_FirstGpuFrame + ProfilerModule.MaxViewFrames < GpuFrames.Length;
             m_GpuFrame.Enabled = GpuFrames.Length > 0;
             m_GpuFrame.Text = HasSnapshot && GpuView.SelectedIndex >= 0 ? $"GPU engine frame: {GpuView.SelectedFrameId}" : "GPU engine frame: none";
             m_GpuPrevious.Enabled = GpuView.SelectedIndex > 0;
@@ -202,7 +252,7 @@ namespace SE.Editor
             if (HasSnapshot && selected >= 0 && selected < GpuFrames.Length)
             {
                 GpuFrame frame = GpuFrames[selected];
-                frameStatus = $"GPU frame {frame.FrameId}: {frame.State}    Events: {frame.EventCount}";
+                frameStatus = $"GPU frame {frame.FrameId}: {frame.State}    {DescribeTiming(frame)}    Events: {frame.EventCount}";
                 if (frame.ResolvedAtFrame != 0)
                 {
                     frameStatus += $"    First resolved at frame {frame.ResolvedAtFrame} (+{frame.ResolvedAtFrame - frame.FrameId})";
@@ -214,12 +264,30 @@ namespace SE.Editor
             m_EventDetails.Text = GpuEventDetails;
         }
 
+        private static string DescribeTiming(GpuFrame frame)
+        {
+            if (frame.FrameTimingValid != 0)
+            {
+                return $"GPU: {frame.FrameTimeMs:0.###} ms";
+            }
+            if (frame.State == ProfilerGpuFrameState.Pending)
+            {
+                return "GPU: pending";
+            }
+            return "GPU: unavailable";
+        }
+
         protected override float LayoutControls(float width)
         {
-            m_GpuFrame.SetBounds(8, 4, MathF.Max(1, width - 68), 24);
-            m_GpuPrevious.SetBounds(8 + MathF.Max(1, width - 64), 4, 28, 24);
-            m_GpuNext.SetBounds(8 + MathF.Max(1, width - 32), 4, 28, 24);
-            return 32;
+            m_Overview.SetBounds(8, 4, width, Math.Clamp(m_Content.Height * 0.35f, 100, 180));
+            float buttonWidth = MathF.Min(28, width / 4);
+            m_GpuOlder.SetBounds(0, 2, buttonWidth, 20);
+            m_GpuPrevious.SetBounds(buttonWidth, 2, buttonWidth, 20);
+            m_GpuNext.SetBounds(width - buttonWidth * 2, 2, buttonWidth, 20);
+            m_GpuNewer.SetBounds(width - buttonWidth, 2, buttonWidth, 20);
+            float frameWidth = MathF.Min(200, width - 4 * buttonWidth);
+            m_GpuFrame.SetBounds((width - frameWidth) * 0.5f, 2, frameWidth, 20);
+            return m_Overview.Bottom + 4;
         }
 
         protected override void LayoutContent()
@@ -230,16 +298,6 @@ namespace SE.Editor
             }
             float width = MathF.Max(ProfilerGpuHierarchy.MinimumWidth, m_Split.Panel1.GetDesireClientArea().Width);
             m_Hierarchy.SetBounds(0, 0, width, m_Hierarchy.RequiredHeight);
-        }
-
-        protected override string GetDataInfo()
-        {
-            CaptureInfo info = Profiler.Info;
-            return $"Capture: {info.State}    Stop reason: {info.StopReason}\nGPU history: {info.GpuFrames} frames, {info.GpuPending} pending\n" +
-                $"History follows the latest {Profiler.HistoryCapacity} engine samples. GPU frame IDs retain their real engine identity.\n" +
-                "Pending and unavailable timings are not measured zero durations. Refresh a paused snapshot to observe resolution.\n" +
-                "After Stop, admitted pending results may finish on later render ticks. Clear releases history.\n" +
-                $"Capture error: {info.Error}    Last operation: {Profiler.LastResult}    View read: {ViewResult}\n{Profiler.LoadError}";
         }
 
         private void ShowGpuFrames(int first)
@@ -257,6 +315,195 @@ namespace SE.Editor
                 menu.AddButton($"Frame {id} ({frames[i].State})", () => SelectGpuFrame(id));
             }
             menu.Show(m_GpuFrame, new Float2(0, m_GpuFrame.Height));
+        }
+
+        private sealed class FrameOverview : ContainerControl
+        {
+            private readonly ProfilerGpuMode m_Profiler;
+            private int m_Hover = -1;
+            private bool m_Dragging;
+
+            public FrameOverview(ProfilerGpuMode profiler)
+            {
+                m_Profiler = profiler;
+            }
+
+            private Rectangle Plot => new Rectangle(4, 28, MathF.Max(1, Width - 8), MathF.Max(1, Height - 44));
+
+            private ReadOnlySpan<GpuFrame> Frames
+            {
+                get
+                {
+                    int first = m_Profiler.m_FirstGpuFrame;
+                    int count = Math.Min(ProfilerModule.MaxViewFrames, m_Profiler.GpuFrames.Length - first);
+                    return m_Profiler.GpuFrames.Slice(first, count);
+                }
+            }
+
+            public override void DrawSelf()
+            {
+                base.DrawSelf();
+                Style style = Style.Current;
+                Rectangle plot = Plot;
+                Render2D.FillRectangle(new Rectangle(Float2.Zero, Size), style.LightBackground);
+                ReadOnlySpan<GpuFrame> frames = Frames;
+                if (frames.IsEmpty)
+                {
+                    Render2D.RenderText(style.FontMedium, "No GPU frames in this view", plot, style.TextColor);
+                    return;
+                }
+
+                float maximum = -1;
+                foreach (GpuFrame frame in frames)
+                {
+                    if (frame.FrameTimingValid != 0)
+                    {
+                        maximum = MathF.Max(maximum, frame.FrameTimeMs);
+                    }
+                }
+                Rectangle scale = new Rectangle(60, 2, MathF.Max(0, m_Profiler.m_GpuFrame.X - 64), 20);
+                if (scale.Width > 0)
+                {
+                    string label = "GPU: --";
+                    if (maximum >= 0)
+                    {
+                        label = $"Max {maximum:0.###} ms";
+                    }
+                    Render2D.PushClip(scale);
+                    Render2D.RenderText(style.FontMedium, label, scale, style.TextColor);
+                    Render2D.PopClip();
+                }
+
+                // Leave a separate strip for unavailable timings inside the selectable area.
+                float baseline = plot.Bottom - 5;
+                float step = plot.Width / frames.Length;
+                float width = MathF.Min(step, MathF.Max(1, step - 1));
+                for (int i = 0; i < frames.Length; i++)
+                {
+                    GpuFrame frame = frames[i];
+                    float x = plot.X + i * step;
+                    Color color = style.Foreground;
+                    if (frame.FrameId == m_Profiler.GpuView.SelectedFrameId)
+                    {
+                        Render2D.FillRectangle(new Rectangle(x, plot.Y, step, plot.Height), style.BackgroundSelected);
+                        color = style.BorderSelected;
+                    }
+                    else if (i == m_Hover)
+                    {
+                        Render2D.FillRectangle(new Rectangle(x, plot.Y, step, plot.Height), style.BackgroundHighlighted);
+                    }
+
+                    if (frame.FrameTimingValid != 0)
+                    {
+                        float height = MathF.Max(1, frame.FrameTimeMs / MathF.Max(0.001f, maximum) * (baseline - plot.Y));
+                        Render2D.FillRectangle(new Rectangle(x, baseline - height, width, height), color);
+                    }
+                    else if (frame.State == ProfilerGpuFrameState.Pending)
+                    {
+                        Render2D.FillRectangle(new Rectangle(x, plot.Y, width, 3), style.ProgressNormal);
+                    }
+                    else
+                    {
+                        Render2D.FillRectangle(new Rectangle(x, plot.Bottom - 3, width, 3), style.ForegroundGrey);
+                    }
+                }
+
+                string footer = $"{frames[0].FrameId} - {frames[frames.Length - 1].FrameId}    Click / drag to select";
+                if (m_Hover >= 0 && m_Hover < frames.Length)
+                {
+                    GpuFrame frame = frames[m_Hover];
+                    footer = $"Frame {frame.FrameId}    {DescribeTiming(frame)}    Events: {frame.EventCount}    {frame.State}";
+                }
+                Rectangle caption = new Rectangle(4, Height - 16, plot.Width, 16);
+                Render2D.PushClip(caption);
+                Render2D.RenderText(style.FontMedium, footer, caption, style.TextColor);
+                Render2D.PopClip();
+            }
+
+            private int FrameAt(Float2 location)
+            {
+                Rectangle plot = Plot;
+                int count = Frames.Length;
+                if (count == 0 || (!m_Dragging && !plot.Contains(location)))
+                {
+                    return -1;
+                }
+                return Math.Clamp((int)((location.X - plot.X) / plot.Width * count), 0, count - 1);
+            }
+
+            public override bool OnMouseDown(Float2 location, MouseButton button)
+            {
+                int index = FrameAt(location);
+                if (button == MouseButton.Left && index >= 0)
+                {
+                    Focus();
+                    m_Hover = index;
+                    m_Dragging = true;
+                    StartMouseCapture();
+                    m_Profiler.SelectGpuFrame(Frames[index].FrameId);
+                    return true;
+                }
+                return base.OnMouseDown(location, button);
+            }
+
+            public override void OnMouseEnter(Float2 location)
+            {
+                m_Hover = FrameAt(location);
+                base.OnMouseEnter(location);
+            }
+
+            public override void OnMouseMove(Float2 location)
+            {
+                int previous = m_Hover;
+                m_Hover = FrameAt(location);
+                if (m_Dragging && m_Hover >= 0 && m_Hover != previous)
+                {
+                    ulong id = Frames[m_Hover].FrameId;
+                    if (id != m_Profiler.GpuView.SelectedFrameId)
+                    {
+                        m_Profiler.SelectGpuFrame(id);
+                    }
+                }
+                base.OnMouseMove(location);
+            }
+
+            public override void OnMouseLeave()
+            {
+                m_Hover = -1;
+                base.OnMouseLeave();
+            }
+
+            public override bool OnMouseUp(Float2 location, MouseButton button)
+            {
+                if (button == MouseButton.Left && m_Dragging)
+                {
+                    int index = FrameAt(location);
+                    EndMouseCapture();
+                    if (index >= 0 && index != m_Hover)
+                    {
+                        m_Profiler.SelectGpuFrame(Frames[index].FrameId);
+                    }
+                    m_Hover = FrameAt(location);
+                    return true;
+                }
+                return base.OnMouseUp(location, button);
+            }
+
+            public override void OnEndMouseCapture()
+            {
+                m_Dragging = false;
+                base.OnEndMouseCapture();
+            }
+
+            public override bool OnMouseWheel(Float2 location, float delta)
+            {
+                if (!m_Dragging && !Frames.IsEmpty && delta != 0)
+                {
+                    m_Profiler.BrowseGpuPage(delta < 0);
+                    return true;
+                }
+                return base.OnMouseWheel(location, delta);
+            }
         }
     }
 }

@@ -246,6 +246,11 @@ namespace SE
         int32 PresentAvailable = 0;
         SE_FIELD(API())
         int32 IncompleteEvents = 0;
+        // GPU render commands before Present, independent of event coverage and CPU PresentMs.
+        SE_FIELD(API())
+        float FrameTimeMs = -1;
+        SE_FIELD(API())
+        int32 FrameTimingValid = 0;
     };
 
     SE_STRUCT(API())

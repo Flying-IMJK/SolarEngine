@@ -56,16 +56,21 @@ namespace SE.Editor
         {
             get
             {
-                float height = RowHeight;
+                int rows = 0;
                 foreach (CpuThread thread in m_Profiler.CpuThreads)
                 {
                     if (m_Profiler.View.FilterThreadId != 0 && thread.Id != m_Profiler.View.FilterThreadId)
+                    {
                         continue;
-                    height += RowHeight;
+                    }
+                    rows++;
                     if (!m_Profiler.IsCpuThreadCollapsed(thread.Id))
-                        height += Math.Max(1, thread.MaxDepth) * RowHeight;
+                    {
+                        rows += thread.MaxDepth;
+                    }
                 }
-                return MathF.Max(100, height);
+                // The time ruler is followed by thread rows or the empty message.
+                return (1 + Math.Max(1, rows)) * RowHeight;
             }
         }
 
@@ -152,7 +157,7 @@ namespace SE.Editor
                         });
                     }
                 }
-                y += Math.Max(1, thread.MaxDepth) * RowHeight;
+                y += thread.MaxDepth * RowHeight;
             }
             // Group only neighbouring complete bars on the same row; nested rows remain independent.
             m_Bars.Sort((Bar left, Bar right) => left.Bounds.Y != right.Bounds.Y ? left.Bounds.Y.CompareTo(right.Bounds.Y) : left.BeginNs.CompareTo(right.BeginNs));
@@ -189,8 +194,13 @@ namespace SE.Editor
             BuildGeometry();
             Style style = Style.Current;
             Render2D.FillRectangle(new Rectangle(Float2.Zero, Size), style.LightBackground);
-            float top = Parent != null ? PointFromParent(Float2.Zero).Y : 0;
-            float bottom = top + (Parent != null ? Parent.Height : Height);
+            float top = 0;
+            float bottom = Height;
+            if (Parent is Panel panel)
+            {
+                top = PointFromParent(-panel.GetViewOffset()).Y;
+                bottom = top + panel.GetDesireClientArea().Height;
+            }
             Render2D.RenderText(style.FontMedium, $"{m_Begin / 1_000_000.0:0.##} - {m_End / 1_000_000.0:0.##} ms", new Rectangle(4, 0, Width - 8, RowHeight), style.TextColor);
             foreach (Header header in m_Headers)
             {

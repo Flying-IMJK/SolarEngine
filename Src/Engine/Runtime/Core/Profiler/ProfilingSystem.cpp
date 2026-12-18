@@ -176,7 +176,7 @@ namespace SE
         m_CaptureStateData.State = CaptureState::Idle;
 #endif
         ProfilerGPU::s_FrameDataCall = [this](uint64 frameId, const ProfilerGPU::EventBuffer* pFrame) {
-            if (pFrame && pFrame->HasData())
+            if (pFrame && pFrame->IsResolved())
                 OnGpuResolved(*pFrame);
             else
                 OnGpuSubmitted(frameId, pFrame);
@@ -452,9 +452,11 @@ namespace SE
                     if (retained->Info.FrameId != request->Gpu.FrameId ||
                         (retained->Info.State != ProfilerGpuFrameState::Pending && !retained->ResolutionMayBeLost))
                         continue;
-                    auto record                  = MakeRef<ProfilerLocalData::GpuSample>(*retained);
-                    record->ResolutionMayBeLost  = false;
-                    record->Info.ResolvedAtFrame = request->Gpu.ResolvedAtFrame;
+                    auto record                   = MakeRef<ProfilerLocalData::GpuSample>(*retained);
+                    record->ResolutionMayBeLost   = false;
+                    record->Info.ResolvedAtFrame  = request->Gpu.ResolvedAtFrame;
+                    record->Info.FrameTimeMs      = request->Gpu.FrameTimeMs;
+                    record->Info.FrameTimingValid = request->Gpu.FrameTimingValid;
                     record->Text.Add(0);
                     List<int32> parents;
                     int32       validTimings = 0;
@@ -501,10 +503,15 @@ namespace SE
                         record->Events.Add(event);
                     }
                     record->Info.EventCount = record->Events.Count();
-                    record->Info.State      = record->Info.IncompleteEvents ? ProfilerGpuFrameState::Incomplete :
-                                              validTimings                  ? ProfilerGpuFrameState::Resolved :
-                                                                              ProfilerGpuFrameState::TimingUnavailable;
-                    retained                = MoveTemp(record);
+                    if (record->Info.IncompleteEvents)
+                        record->Info.State = ProfilerGpuFrameState::Incomplete;
+                    else if (!record->Info.EventCount)
+                        record->Info.State = ProfilerGpuFrameState::NoEvents;
+                    else if (validTimings)
+                        record->Info.State = ProfilerGpuFrameState::Resolved;
+                    else
+                        record->Info.State = ProfilerGpuFrameState::TimingUnavailable;
+                    retained = MoveTemp(record);
                     break;
                 }
             }
@@ -681,13 +688,18 @@ namespace SE
         request->Type        = ProfilerLocalData::RequestType::GpuSubmitted;
         request->SubmittedNs = NowNs();
         request->Gpu.FrameId = frameId;
-        request->Gpu.State   = !pFrame              ? ProfilerGpuFrameState::BufferUnavailable :
-                               pFrame->Count() == 0 ? ProfilerGpuFrameState::NoEvents :
-                                                      ProfilerGpuFrameState::Pending;
         if (pFrame)
         {
+            // A frame without event markers can still have an outstanding whole-frame query.
+            if (!pFrame->FrameTimer && pFrame->Count() == 0)
+                request->Gpu.State = ProfilerGpuFrameState::NoEvents;
+            request->Gpu.EventCount       = pFrame->Count();
             request->Gpu.PresentMs        = pFrame->PresentTime;
             request->Gpu.PresentAvailable = pFrame->PresentMeasured;
+        }
+        else
+        {
+            request->Gpu.State = ProfilerGpuFrameState::BufferUnavailable;
         }
         {
             Threading::ScopeLock lock(m_Local->InboxLocker);
@@ -718,6 +730,11 @@ namespace SE
         request->SubmittedNs         = NowNs();
         request->Gpu.FrameId         = frame.FrameIndex;
         request->Gpu.ResolvedAtFrame = Engine::FrameCount;
+        if (frame.FrameTimeMs >= 0 && frame.FrameTimeMs < Math::POS_INFINITY)
+        {
+            request->Gpu.FrameTimeMs      = frame.FrameTimeMs;
+            request->Gpu.FrameTimingValid = 1;
+        }
         request->GpuEvents.EnsureCapacity(frame.Count());
         for (int32 i = 0; i < frame.Count(); ++i)
         {

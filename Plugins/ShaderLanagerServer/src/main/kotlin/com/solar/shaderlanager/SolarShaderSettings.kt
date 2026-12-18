@@ -49,7 +49,13 @@ class SolarShaderSettings(private val project: Project) : Disposable {
     data class Configuration(
         var searchPaths: MutableList<String> = mutableListOf(),
         var predefinedMacros: MutableList<String> = mutableListOf(),
-    )
+    ) {
+        fun resolveSearchPaths(projectDirectory: Path): List<String> = searchPaths.map { entry ->
+            // Slang matches includes to open documents case-sensitively. Rider lowercases the drive in file URIs.
+            val path = projectDirectory.resolve(entry).normalize().toString()
+            path.replaceFirstChar { it.lowercaseChar() }
+        }
+    }
 
     @Volatile
     var configuration = Configuration()
