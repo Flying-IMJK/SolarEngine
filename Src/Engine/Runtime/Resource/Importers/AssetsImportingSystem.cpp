@@ -235,7 +235,7 @@ namespace SE
 
     ENGINE_SYSTEM_REGISTER(AssetsImportingSystem);
 
-    bool AssetsImporting::UseImportPathRelative = false;
+    bool AssetsImporting::UseImportPathRelative = true;
 
     CreateAssetContext::CreateAssetContext(const StringView& inputPath, const StringView& outputPath, const UID& id, void* arg)
     {

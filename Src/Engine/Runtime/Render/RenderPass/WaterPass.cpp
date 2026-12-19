@@ -130,10 +130,11 @@ namespace SE
             return false;
         }
 
-        auto&       list  = *renderContext.list;
-        auto&       view  = renderContext.view;
-        const auto& water = list.DrawCallsLists[(int32)DrawCallsListType::Water];
-        if (water.IsEmpty())
+        RenderList& list  = *renderContext.list;
+        RenderView& view  = renderContext.view;
+        const DrawCallsList& waterDrawList = list.DrawCallsLists[(int)DrawCallsListType::Water];
+        
+        if (waterDrawList.IsEmpty())
         {
             return false;
         }
@@ -144,11 +145,11 @@ namespace SE
             margin = view.Near + Math::Abs(view.ViewInfo.X) + Math::Abs(view.ViewInfo.Y);
         }
 
-        List<int32, InlinedAllocation<8>> surface;
-        List<int32, InlinedAllocation<8>> coverage;
-        for (int32 index : water.Indices)
+        List<int32> surface;
+        List<int32> coverage;
+        for (int32 index : waterDrawList.Indices)
         {
-            const DrawCall&      draw = list.DrawCalls[index];
+            const DrawCall& draw = list.DrawCalls[index];
             const BoundingSphere bounds(draw.ObjectPosition, draw.ObjectRadius);
             if (view.cullingFrustum.Intersects(bounds))
             {
@@ -178,6 +179,7 @@ namespace SE
         {
             return false;
         }
+        
         RENDER_TARGET_POOL_SET_NAME(sceneDepth, "Water.SceneDepth");
         GPUContext* gpu = renderContext.gpuContext;
         GPUTexture* depth = renderContext.buffers->DepthBuffer;

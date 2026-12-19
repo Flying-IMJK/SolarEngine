@@ -27,19 +27,26 @@ float4 PS_WaterComposite(Quad_VS2PS input) : SV_Target0
 {
     int3 pixel = int3(int2(input.Position.xy), 0);
     float4 attributes = GBuffer2.Load(pixel);
-    if (uint(round(attributes.a * 255.0)) != SHADING_MODEL_WATER)
+    if (DECODE_SHADING_MODEL(attributes.a) != SHADING_MODEL_WATER)
+    {
         return 0;
+    }
 
     // Only the nearest water layer wrote these two attachments. GBuffer0 still holds the bed.
     float4 normal = GBuffer1.Load(pixel);
     if (normal.a > 0.5)
+    {
         return 0;
+    }
+    
     float3 n = DecodeNormal(normal.rgb);
     float3 surface = GetViewPos(lighting.GBuffer, input.TexCoord, Depth.Load(pixel).r);
     float3 position = mul(float4(surface, 1), lighting.GBuffer.InvViewMatrix).xyz;
     float3 v = normalize(lighting.GBuffer.ViewPos - position);
     if (lighting.IsOrthographic != 0)
+    {
         v = -lighting.ViewDirection;
+    }
 
     float bedDepth = GetViewPos(lighting.GBuffer, input.TexCoord, SceneDepth.Load(pixel)).z;
     float shore = smoothstep(0.0, 0.5, bedDepth - surface.z);

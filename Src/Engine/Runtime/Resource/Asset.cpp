@@ -239,7 +239,7 @@ namespace SE
 #endif
 
 		// Base (after it `this` is invalid)
-//		ManagedScriptingObject::OnDeleteObject();
+		ManagedScriptingObject::OnDeleteObject();
 
 #if SE_EDITOR
 		if (wasMarkedToDelete)
@@ -251,7 +251,9 @@ namespace SE
 
 			// Delete file
 			if (!IsVirtual())
-				AssetContent::DeleteFileSafety(path, id);
+			{
+			    AssetContent::DeleteFileSafety(path, id);
+			}
 		}
 #endif
 	}
