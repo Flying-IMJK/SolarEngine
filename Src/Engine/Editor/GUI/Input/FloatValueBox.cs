@@ -70,11 +70,10 @@ namespace SE.Editor.GUI
         /// <param name="max">The maximum value.</param>
         /// <param name="slideSpeed">The slide speed.</param>
         public FloatValueBox(float value, float x = 0, float y = 0, float width = 120,
-            float min = float.MinValue, float max = float.MaxValue, float slideSpeed = 1)
+            float min = float.MinValue, float max = float.MaxValue, float slideSpeed = 0.005f)
             : base(min > max ? value : Mathf.Clamp(value, min, max),
                 x, y, width, min, max, slideSpeed)
         {
-            TryUseAutoSliderSpeed();
             UpdateText();
         }
 
@@ -94,8 +93,10 @@ namespace SE.Editor.GUI
         {
             _min = limits.Min;
             _max = Mathf.Max(_min, limits.Max);
-            _slideSpeed = limits.SliderSpeed;
-            TryUseAutoSliderSpeed();
+            if (!float.IsNaN(limits.SliderSpeed))
+            {
+                _slideSpeed = limits.SliderSpeed;
+            }
             SetValue(GetValue());
         }
 
@@ -106,7 +107,6 @@ namespace SE.Editor.GUI
         public void SetSpeed(float value)
         {
             _slideSpeed = value;
-            TryUseAutoSliderSpeed();
         }
 
         /// <summary>
@@ -139,15 +139,6 @@ namespace SE.Editor.GUI
             }
         }
 
-        private void TryUseAutoSliderSpeed()
-        {
-            float range = _max - _min;
-            if (Mathf.IsOne(_slideSpeed) && range > Mathf.Epsilon * 200.0f && range < 1000000.0f)
-            {
-                _slideSpeed = range * 0.001f;
-            }
-        }
-
         /// <inheritdoc />
         protected override void UpdateText()
         {
@@ -157,8 +148,14 @@ namespace SE.Editor.GUI
         /// <inheritdoc />
         protected override void TryGetValue()
         {
-            try { SetValue((float)ShuntingYard.Parse(Text)); }
-            catch (Exception ex) { SE.Debug.Log(ex.ToString()); UpdateText(); }
+            try
+            {
+                SetValue((float)ShuntingYard.Parse(Text));
+            }
+            catch (Exception ex)
+            {
+                SE.Debug.Log(ex.ToString()); UpdateText();
+            }
         }
 
         /// <inheritdoc />

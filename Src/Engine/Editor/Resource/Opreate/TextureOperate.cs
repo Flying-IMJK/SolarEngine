@@ -19,6 +19,14 @@ namespace SE.Editor
         public override bool IsProxyFor(Type typeId) => typeId != null && typeof(TextureBase).IsAssignableFrom(typeId) && !typeof(CubeTexture).IsAssignableFrom(typeId);
         public override bool CanReimport(ContentItem item) => item is BinaryAssetItem;
 
+        public override void Open(ContentItem item)
+        {
+            if (item is AssetItem asset && typeof(Texture).IsAssignableFrom(asset.TypeId))
+            {
+                TextureWindow.Open(asset);
+            }
+        }
+
         public override AssetItem ConstructItem(string path, Type typeId, Guid id)
         {
             return new TextureAssetItem(path, id, typeId);

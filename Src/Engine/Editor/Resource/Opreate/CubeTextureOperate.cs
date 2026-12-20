@@ -16,6 +16,14 @@ namespace SE.Editor
 
         public override bool CanReimport(ContentItem item) => item is BinaryAssetItem;
 
+        public override void Open(ContentItem item)
+        {
+            if (item is AssetItem asset && typeof(CubeTexture).IsAssignableFrom(asset.TypeId))
+            {
+                TextureWindow.Open(asset);
+            }
+        }
+
         public override AssetItem ConstructItem(string path, Type typeId, Guid id)
         {
             return new TextureAssetItem(path, id, typeId);

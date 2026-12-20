@@ -85,8 +85,10 @@ namespace SE
 		}
 		else
 		{
-			if (WaitForLoaded())
-				return result;
+			if (!IsLoaded() && !WaitForLoaded())
+			{
+			    return result;
+			}
 
 			// Get description
 			uint32 rowPitch1, slicePitch1;
@@ -97,8 +99,10 @@ namespace SE
 			slicePitch = slicePitch1;
 
 			// Ensure to have chunk loaded
-			if (LoadChunk(CalculateChunkIndex(mipIndex)))
-				return result;
+			if (!LoadChunk(CalculateChunkIndex(mipIndex)))
+			{
+			    return result;
+			}
 		}
 
 		// Get data
@@ -109,7 +113,7 @@ namespace SE
 	bool TextureBase::GetTextureData(TextureData& result, bool copyData)
 	{
 		PROFILE_CPU_NAMED("Texture.GetTextureData");
-		if (!IsVirtual() && WaitForLoaded())
+		if (!IsVirtual() && !IsLoaded() && !WaitForLoaded())
 		{
 			LOG_ERROR("Render", "Asset load failed.");
 			return true;
@@ -159,12 +163,12 @@ namespace SE
 	bool TextureBase::GetTextureMipData(TextureMipData& result, int32 mipIndex, int32 arrayIndex, bool copyData)
 	{
 		PROFILE_CPU_NAMED("Texture.GetTextureMipData");
-		if (!IsVirtual() && WaitForLoaded())
+		if (!IsVirtual() && !IsLoaded() && !WaitForLoaded())
 		{
 			LOG_ERROR("Render", "Asset load failed.");
 			return true;
 		}
-		if (mipIndex < 0 || mipIndex > GetMipLevels() || arrayIndex < 0 || arrayIndex > GetArraySize())
+		if (mipIndex < 0 || mipIndex >= GetMipLevels() || arrayIndex < 0 || arrayIndex >= m_Texture.TotalArraySize())
 		{
 			Log::ArgumentOutOfRangeException();
 			return true;
@@ -178,7 +182,7 @@ namespace SE
 			LOG_ERROR("Render", "Failed to get texture mip data.");
 			return true;
 		}
-		if (mipData.Length() != slicePitch)
+		if (slicePitch <= 0 || mipData.Length() != static_cast<int64>(slicePitch) * m_Texture.TotalArraySize())
 		{
 			LOG_ERROR("Render", "Invalid custom texture data (slice pitch * array size is different than data bytes count).");
 			return true;
@@ -195,13 +199,68 @@ namespace SE
 		return false;
 	}
 
+    Color TextureBase::ReadPixel(int32 x, int32 y, int32 mipIndex, int32 arrayIndex)
+    {
+        Threading::ScopeLock lock(GetOwnerLocker());
+        if (!IsLoaded() || mipIndex < 0 || mipIndex >= GetMipLevels() || arrayIndex < 0 || arrayIndex >= m_Texture.TotalArraySize())
+        {
+            return Colors::Black;
+        }
+
+        const int32 width  = Math::Max(1, Width() >> mipIndex);
+        const int32 height = Math::Max(1, Height() >> mipIndex);
+        if (x < 0 || x >= width || y < 0 || y >= height)
+        {
+            return Colors::Black;
+        }
+
+        const PixelFormat format = Format();
+        const bool compressed = IsFormatBlockCompressed(format);
+        const auto* sampler = TextureUtils::GetSampler(format);
+        if (!compressed && !sampler)
+        {
+            return Colors::Black;
+        }
+
+        // Keep the storage chunk pinned while sampling a borrowed slice. No whole-mip conversion or GPU readback.
+        auto dataLock = LockData();
+        TextureMipData mip;
+        if (GetTextureMipData(mip, mipIndex, arrayIndex, false))
+        {
+            return Colors::Black;
+        }
+
+        const int32 rows = compressed ? (height + 3) / 4 : height;
+        uint32 minRowPitch, minSlicePitch;
+        GPUUtils::ComputePitch(format, width, height, minRowPitch, minSlicePitch);
+        if (mip.RowPitch < minRowPitch || mip.DepthPitch < minSlicePitch || static_cast<int64>(rows - 1) * mip.RowPitch + minRowPitch > mip.Data.Length())
+        {
+            return Colors::Black;
+        }
+
+        if (compressed)
+        {
+            const uint32 blockSize = minRowPitch / ((width + 3) / 4);
+            const byte* block = mip.Data.Get() + (y / 4) * mip.RowPitch + (x / 4) * blockSize;
+            return TextureUtils::SampleBlock(format, block, (y % 4) * 4 + x % 4);
+        }
+        return TextureUtils::SamplePoint(sampler, x, y, mip.Data.Get(), mip.RowPitch);
+    }
+
 	bool TextureBase::GetPixels(List<Color32>& pixels, int32 mipIndex, int32 arrayIndex)
 	{
-		PROFILE_CPU_NAMED("Texture.GetPixels");
-		Threading::ScopeLock lock(Locker);
-
-		// Get mip data
-//		auto dataLock = LockData();
+        PROFILE_CPU_NAMED("Texture.GetPixels");
+        // The loading task needs the same owner lock to finish.
+        if (!IsVirtual() && !WaitForLoaded())
+        {
+            return true;
+        }
+        Threading::ScopeLock lock(GetOwnerLocker());
+        if (!IsVirtual() && !IsLoaded())
+        {
+            return true;
+        }
+        auto dataLock = LockData();
 		TextureMipData mipData;
 		if (GetTextureMipData(mipData, mipIndex, arrayIndex, false))
 			return true;
@@ -214,13 +273,21 @@ namespace SE
 
 	bool TextureBase::GetPixels(List<Color>& pixels, int32 mipIndex, int32 arrayIndex)
 	{
-		PROFILE_CPU_NAMED("Texture.GetPixels");
-
-		// Get mip data
-//		auto dataLock = LockData();
+        PROFILE_CPU_NAMED("Texture.GetPixels");
+        // The loading task needs the same owner lock to finish.
+        if (!IsVirtual() && !WaitForLoaded())
+        {
+            return true;
+        }
+        Threading::ScopeLock lock(GetOwnerLocker());
+        if (!IsVirtual() && !IsLoaded())
+        {
+            return true;
+        }
+        auto dataLock = LockData();
 		TextureMipData mipData;
-		if (!GetTextureMipData(mipData, mipIndex, arrayIndex, false))
-			return false;
+		if (GetTextureMipData(mipData, mipIndex, arrayIndex, false))
+			return true;
 		const int32 mipWidth = Math::Max(1, Width() >> mipIndex);
 		const int32 mipHeight = Math::Max(1, Height() >> mipIndex);
 

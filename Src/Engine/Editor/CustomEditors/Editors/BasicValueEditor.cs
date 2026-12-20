@@ -49,8 +49,7 @@ namespace SE.Editor
                 m_FloatBox.SlidingEnd += ClearToken;
                 if (Values.GetAttributes().OfType<LimitAttribute>().FirstOrDefault() is { } limit)
                 {
-                    m_FloatBox.SetLimits(limit.Min, limit.Max);
-                    m_FloatBox.SetSpeed(limit.SliderSpeed);
+                    m_FloatBox.SetLimits(limit);
                 }
             }
             else if (type.IsEnum)

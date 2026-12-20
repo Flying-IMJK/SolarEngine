@@ -33,6 +33,79 @@
 
 namespace SE
 {
+    Color TextureUtils::SampleBlock(PixelFormat format, const byte* pBlock, int32 index)
+    {
+        if (!pBlock || index < 0 || index >= 16)
+        {
+            return Colors::Black;
+        }
+        alignas(8) byte pixels[16 * 8]; // A BC6H block expands to 16 RGBX16 texels.
+        auto decode = detexDecompressBlockBC1A;
+        PixelFormat output = PixelFormat::R8G8B8A8_UNorm;
+        const PixelFormat linearFormat = PixelFormatGetNonSRGB(format);
+        switch (linearFormat)
+        {
+        case PixelFormat::BC1_UNorm:
+            break;
+        case PixelFormat::BC2_UNorm:
+            decode = detexDecompressBlockBC2;
+            break;
+        case PixelFormat::BC3_UNorm:
+            decode = detexDecompressBlockBC3;
+            break;
+        case PixelFormat::BC4_UNorm:
+            decode = detexDecompressBlockRGTC1;
+            output = PixelFormat::R8_UNorm;
+            break;
+        case PixelFormat::BC5_UNorm:
+            decode = detexDecompressBlockRGTC2;
+            output = PixelFormat::R8G8_UNorm;
+            break;
+        case PixelFormat::BC4_SNorm:
+        case PixelFormat::BC5_SNorm:
+        {
+            const bool rg = format == PixelFormat::BC5_SNorm;
+            decode = rg ? detexDecompressBlockSIGNED_RGTC2 : detexDecompressBlockSIGNED_RGTC1;
+            alignas(8) int16 values[32];
+            if (!decode(pBlock, DETEX_MODE_MASK_ALL, 0, reinterpret_cast<byte*>(values)))
+            {
+                return Colors::Black;
+            }
+            const int32 i = rg ? index * 2 : index;
+            return Color(Math::Max(-1.0f, values[i] / 32767.0f), rg ? Math::Max(-1.0f, values[i + 1] / 32767.0f) : 0.0f, 0, 1);
+        }
+        case PixelFormat::BC6H_UF16:
+        case PixelFormat::BC6H_SF16:
+            decode = format == PixelFormat::BC6H_SF16 ? detexDecompressBlockBPTC_SIGNED_FLOAT : detexDecompressBlockBPTC_FLOAT;
+            output = PixelFormat::R16G16B16A16_Float;
+            break;
+        case PixelFormat::BC7_UNorm:
+            decode = detexDecompressBlockBPTC;
+            break;
+        default:
+            return Colors::Black;
+        }
+        if (!decode(pBlock, DETEX_MODE_MASK_ALL, 0, pixels))
+        {
+            return Colors::Black;
+        }
+        const auto* sampler = GetSampler(output);
+        Color result = sampler->Sample(pixels + index * sampler->PixelSize);
+        if (output == PixelFormat::R16G16B16A16_Float)
+        {
+            // BC6H has no alpha. detex leaves the fourth half empty.
+            result.A = 1.0f;
+        }
+        else if (linearFormat == PixelFormat::BC1_UNorm || linearFormat == PixelFormat::BC2_UNorm || linearFormat == PixelFormat::BC3_UNorm)
+        {
+            // detex left-aligns RGB565 channels, so white decodes to (248, 252, 248).
+            result.R *= 255.0f / 248.0f;
+            result.G *= 255.0f / 252.0f;
+            result.B *= 255.0f / 248.0f;
+        }
+        return PixelFormatIsSRGB(format) ? Color::SrgbToLinear(result) : result;
+    }
+
 
 	static void stbWrite(void* context, void* data, int size)
 	{

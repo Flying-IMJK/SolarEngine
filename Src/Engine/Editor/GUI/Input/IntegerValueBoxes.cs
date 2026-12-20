@@ -6,7 +6,7 @@ namespace SE.Editor.GUI
     public class IntValueBox : ValueBox<int>
     {
         public IntValueBox(int value = 0, float x = 0, float y = 0, float width = 120,
-            int min = int.MinValue, int max = int.MaxValue, float slideSpeed = 1)
+            int min = int.MinValue, int max = int.MaxValue, float slideSpeed = 0.01f)
             : base(Mathf.Clamp(value, min, max), x, y, width, min, max, slideSpeed) => UpdateText();
 
         public override int GetValue() => _value;
@@ -51,7 +51,10 @@ namespace SE.Editor.GUI
         {
             _min = limits.Min == float.MinValue ? int.MinValue : (int)limits.Min;
             _max = Math.Max(_min, limits.Max == float.MaxValue ? int.MaxValue : (int)limits.Max);
-            _slideSpeed = limits.SliderSpeed;
+            if (!float.IsNaN(limits.SliderSpeed))
+            {
+                _slideSpeed = limits.SliderSpeed;
+            }
             SetValue(_value);
         }
         public void SetLimits(RangeAttribute limits)
@@ -73,7 +76,7 @@ namespace SE.Editor.GUI
     public class LongValueBox : ValueBox<long>
     {
         public LongValueBox(long value = 0, float x = 0, float y = 0, float width = 120,
-            long min = long.MinValue, long max = long.MaxValue, float slideSpeed = 1)
+            long min = long.MinValue, long max = long.MaxValue, float slideSpeed = 0.01f)
             : base(Mathf.Clamp(value, min, max), x, y, width, min, max, slideSpeed) => UpdateText();
 
         public override long GetValue() => _value;
@@ -118,7 +121,10 @@ namespace SE.Editor.GUI
         {
             _min = limits.Min == int.MinValue ? long.MinValue : (long)limits.Min;
             _max = Math.Max(_min, limits.Max == int.MaxValue ? long.MaxValue : (long)limits.Max);
-            _slideSpeed = limits.SliderSpeed;
+            if (!float.IsNaN(limits.SliderSpeed))
+            {
+                _slideSpeed = limits.SliderSpeed;
+            }
             SetValue(_value);
         }
         protected override void UpdateText() => SetText(_value.ToString());
@@ -140,7 +146,7 @@ namespace SE.Editor.GUI
     public class ULongValueBox : ValueBox<ulong>
     {
         public ULongValueBox(ulong value = 0, float x = 0, float y = 0, float width = 120,
-            ulong min = ulong.MinValue, ulong max = ulong.MaxValue, float slideSpeed = 1)
+            ulong min = ulong.MinValue, ulong max = ulong.MaxValue, float slideSpeed = 0.01f)
             : base(Mathf.Clamp(value, min, max), x, y, width, min, max, slideSpeed) => UpdateText();
 
         public override ulong GetValue() => _value;
@@ -185,7 +191,10 @@ namespace SE.Editor.GUI
         {
             _min = limits.Min < 0.0f ? 0 : (ulong)limits.Min;
             _max = Math.Max(_min, limits.Max == float.MaxValue ? ulong.MaxValue : (ulong)limits.Max);
-            _slideSpeed = limits.SliderSpeed;
+            if (!float.IsNaN(limits.SliderSpeed))
+            {
+                _slideSpeed = limits.SliderSpeed;
+            }
             SetValue(_value);
         }
         protected override void UpdateText() => SetText(_value.ToString());

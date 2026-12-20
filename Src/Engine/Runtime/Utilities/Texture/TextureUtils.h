@@ -181,6 +181,11 @@ namespace SE
 		/// <returns>The pointer to the sampler object or null if cannot sample the given format.</returns>
 		static const PixelFormatSampler* GetSampler(PixelFormat format);
 
+        /// <summary>
+        /// Decodes one texel (row-major index 0-15) from a complete BC block, in linear color space.
+        /// </summary>
+        static Color SampleBlock(PixelFormat format, const byte* pBlock, int32 index);
+
 		/// <summary>
 		/// Stores the color into the specified texture data (uses no interpolation).
 		/// </summary>

@@ -20,7 +20,7 @@ namespace SE.Editor.GUI
             }
         }
         public DoubleValueBox(double value = 0, float x = 0, float y = 0, float width = 120,
-            double min = double.MinValue, double max = double.MaxValue, float slideSpeed = 1)
+            double min = double.MinValue, double max = double.MaxValue, float slideSpeed = 0.005f)
             : base(Mathd.Clamp(value, min, max), x, y, width, min, max, slideSpeed) => UpdateText();
 
         public override double GetValue() => _value;
@@ -65,7 +65,10 @@ namespace SE.Editor.GUI
         {
             _min = limits.Min;
             _max = Math.Max(_min, (double)limits.Max);
-            _slideSpeed = limits.SliderSpeed;
+            if (!float.IsNaN(limits.SliderSpeed))
+            {
+                _slideSpeed = limits.SliderSpeed;
+            }
             SetValue(_value);
         }
         protected override void UpdateText() => SetText(NumberFormatter.FormatFloat(_value, Category));

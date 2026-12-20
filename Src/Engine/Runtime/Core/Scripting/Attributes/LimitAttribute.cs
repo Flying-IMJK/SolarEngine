@@ -20,7 +20,7 @@ namespace SE
         public float Max;
 
         /// <summary>
-        /// The slider editing speed.
+        /// The slider editing speed. NaN keeps the speed set by the value box.
         /// </summary>
         public float SliderSpeed;
 
@@ -28,13 +28,13 @@ namespace SE
         {
             Min = 0.0f;
             Max = 100.0f;
-            SliderSpeed = 1.0f;
+            SliderSpeed = float.NaN;
         }
 
         /// <summary>
         /// Initializes a new limit attribute.
         /// </summary>
-        public LimitAttribute(float min, float max = float.MaxValue, float sliderSpeed = 1.0f)
+        public LimitAttribute(float min, float max = float.MaxValue, float sliderSpeed = float.NaN)
         {
             Min = min;
             Max = max;

@@ -47,6 +47,8 @@ namespace SE.Editor.GUI
     {
         private Rectangle m_TextureRect;
         private Float2 m_LastMousePos;
+        public bool IsFit { get; private set; } = true;
+        public float ViewScale => m_ViewScale;
         private Float2 m_ViewPos;
         private float m_ViewScale = 1.0f;
         private bool m_IsMouseDown;
@@ -56,6 +58,7 @@ namespace SE.Editor.GUI
         /// </summary>
         public void CenterView()
         {
+            IsFit = true;
             m_ViewScale = 1.0f;
             m_ViewPos = Float2.Zero;
         }
@@ -97,29 +100,22 @@ namespace SE.Editor.GUI
         /// <inheritdoc />
         public override void OnMouseMove(Float2 location)
         {
-            // Check if mouse is down
             if (m_IsMouseDown)
             {
-                // Calculate mouse delta
-                Float2 delta = location - m_LastMousePos;
-
-                // Move view
-                m_ViewPos += delta;
+                m_ViewPos += location - m_LastMousePos;
+                IsFit = false;
             }
-
-            // Store mouse position
             m_LastMousePos = location;
-
             base.OnMouseMove(location);
         }
 
         /// <inheritdoc />
         public override void OnMouseLeave()
         {
-            // Clear flag
-            m_IsMouseDown = false;
-            Cursor = CursorType.Default;
-
+            if (!m_IsMouseDown)
+            {
+                Cursor = CursorType.Default;
+            }
             base.OnMouseLeave();
         }
 
@@ -131,18 +127,8 @@ namespace SE.Editor.GUI
                 return true;
             }
 
-            // Zoom
-            float prevScale = m_ViewScale;
-            m_ViewScale = Mathf.Clamp(m_ViewScale + delta * 0.24f, 0.001f, 20.0f);
-
-            // Compensate for the Rectangle.MakeScaled
-            Float2 sizeDelta = (m_ViewScale - prevScale) * m_TextureRect.Size * 0.5f;
-            m_ViewPos += sizeDelta * 0.5f;
-
-            // Move to zoom position
-            Float2 locationOnTexture = (location - m_TextureRect.Location) / m_TextureRect.Size;
-            m_ViewPos -= sizeDelta * locationOnTexture;
-
+            m_LastMousePos = location;
+            ZoomAt(location, Mathf.Pow(1.2f, delta));
             return true;
         }
 
@@ -154,7 +140,12 @@ namespace SE.Editor.GUI
                 return true;
             }
 
-            // Set flag
+            if (button != MouseButton.Left && button != MouseButton.Middle)
+            {
+                return false;
+            }
+            UpdateTextureRect();
+            StartMouseCapture();
             m_IsMouseDown = true;
             m_LastMousePos = location;
             Cursor = CursorType.SizeAll;
@@ -170,11 +161,29 @@ namespace SE.Editor.GUI
                 return true;
             }
 
-            // Clear flag
+            if (!m_IsMouseDown || (button != MouseButton.Left && button != MouseButton.Middle))
+            {
+                return false;
+            }
+            EndMouseCapture();
+            return true;
+        }
+
+        public override void OnEndMouseCapture()
+        {
             m_IsMouseDown = false;
             Cursor = CursorType.Default;
+            base.OnEndMouseCapture();
+        }
 
-            return true;
+        public void ZoomAt(Float2 location, float factor)
+        {
+            UpdateTextureRect();
+            float scale = Mathf.Clamp(m_ViewScale * factor, 0.001f, 65536.0f);
+            Float2 offset = location - Size * 0.5f;
+            m_ViewPos = offset - (offset - m_ViewPos) * (scale / m_ViewScale);
+            m_ViewScale = scale;
+            IsFit = false;
         }
 
         /// <inheritdoc />
@@ -207,19 +216,8 @@ namespace SE.Editor.GUI
         protected static void CalculateTextureRect(Float2 textureSize, Float2 viewSize, ref Rectangle result)
         {
             Float2 size = Float2.Max(textureSize, Float2.One);
-            float aspectRatio = size.X / size.Y;
-            float h = viewSize.X / aspectRatio;
-            float w = viewSize.Y * aspectRatio;
-            if (w > h)
-            {
-                float diff = (viewSize.Y - h) * 0.5f;
-                result = new Rectangle(0, diff, viewSize.X, h);
-            }
-            else
-            {
-                float diff = (viewSize.X - w) * 0.5f;
-                result = new Rectangle(diff, 0, w, viewSize.Y);
-            }
+            size *= Mathf.Min(viewSize.X / size.X, viewSize.Y / size.Y);
+            result = new Rectangle((viewSize - size) * 0.5f, size);
         }
 
         /// <summary>
@@ -233,7 +231,8 @@ namespace SE.Editor.GUI
         /// </summary>
         protected Rectangle GetTextureViewRect()
         {
-            return (m_TextureRect + m_ViewPos) * m_ViewScale;
+            Float2 size = m_TextureRect.Size * m_ViewScale;
+            return new Rectangle((Size - size) * 0.5f + m_ViewPos, size);
         }
 
         /// <inheritdoc />
@@ -241,9 +240,153 @@ namespace SE.Editor.GUI
         {
             base.OnSizeChanged();
 
-            // Update texture rectangle and move view to the center
+            float previousWidth = m_TextureRect.Width;
             UpdateTextureRect();
-            CenterView();
+            if (!IsFit && previousWidth > 0 && m_TextureRect.Width > 0)
+            {
+                // Preserve the texel scale when resizing the dock or inspector.
+                m_ViewScale *= previousWidth / m_TextureRect.Width;
+            }
+        }
+    }
+
+    /// <summary>Interactive asset preview. Thumbnails continue to use the simple preview controls.</summary>
+    internal sealed class TexturePreview : TexturePreviewBase
+    {
+        internal enum Backdrop
+        {
+            Checker,
+            Gray,
+            Black,
+            White,
+        }
+
+        public TextureBase Asset;
+        public int MipLevel = -1;
+        public ChannelFlags Channels = ChannelFlags.Red | ChannelFlags.Green | ChannelFlags.Blue;
+        public Backdrop Background;
+
+        public Int2 DisplaySize => new Int2(Mathf.Max(1, Asset.Width() >> Mathf.Max(0, MipLevel)), Mathf.Max(1, Asset.Height() >> Mathf.Max(0, MipLevel)));
+
+        public float PixelScale
+        {
+            get
+            {
+                Int2 size = DisplaySize;
+                return Mathf.Min(Width / size.X, Height / size.Y) * ViewScale;
+            }
+        }
+
+        public void ActualSize()
+        {
+            if (Asset != null && Width > 0 && Height > 0)
+            {
+                CenterView();
+                ZoomAt(Size * 0.5f, 1.0f / PixelScale);
+            }
+        }
+
+        protected override void CalculateTextureRect(ref Rectangle rect)
+        {
+            if (Asset == null || !Asset.IsLoaded())
+            {
+                rect = new Rectangle();
+                return;
+            }
+            Int2 size = DisplaySize;
+            CalculateTextureRect(new Float2(size.X, size.Y), Size, ref rect);
+        }
+
+        protected override void DrawTexture(ref Rectangle rect)
+        {
+            if (Asset == null || !Asset.IsLoaded() || rect.Width <= 0 || rect.Height <= 0)
+            {
+                return;
+            }
+            int resident = Asset.GetResidentMipLevels();
+            if (resident == 0 || (MipLevel >= 0 && MipLevel < Asset.GetMipLevels() - resident))
+            {
+                return;
+            }
+
+            Color color = Background == Backdrop.Black ? Color.Black : Background == Backdrop.White ? Color.White : Color.Gray;
+            Render2D.FillRectangle(rect, color);
+            if (Background == Backdrop.Checker && (Channels & ChannelFlags.Alpha) != 0 && Channels != ChannelFlags.Alpha)
+            {
+                // Limit the checker pattern to visible cells even at extreme zoom.
+                const int Cell = 12;
+                float x0 = Mathf.Max(0, rect.Left);
+                float y0 = Mathf.Max(0, rect.Top);
+                float x1 = Mathf.Min(Width, rect.Right);
+                float y1 = Mathf.Min(Height, rect.Bottom);
+                for (int row = 0; y0 + row * Cell < y1; row++)
+                {
+                    float y = y0 + row * Cell;
+                    for (float x = x0 + (row & 1) * Cell; x < x1; x += Cell * 2)
+                    {
+                        Render2D.FillRectangle(new Rectangle(x, y, Mathf.Min(Cell, x1 - x), Mathf.Min(Cell, y1 - y)), Color.FromRGB(0x565656));
+                    }
+                }
+            }
+            Render2D.DrawTexturePreview(Asset, rect, MipLevel, (int)Channels, PixelScale > 1.0f);
+        }
+
+        public bool GetPixelPosition(int mip, out Int2 pixel, out int face)
+        {
+            pixel = default;
+            face = 0;
+            if (!IsMouseOver || Asset == null || Root == null)
+            {
+                return false;
+            }
+            UpdateTextureRect();
+            Rectangle rect = GetTextureViewRect();
+            Float2 position = PointFromWindow(Root.GetMousePosition());
+            if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(position) || !new Rectangle(Float2.Zero, Size).Contains(position))
+            {
+                return false;
+            }
+
+            Float2 uv = (position - rect.Location) / rect.Size;
+            if (Asset is CubeTexture)
+            {
+                // Match CubePreviewDirection, then invert CubeFaceDirection for the dominant axis.
+                float x = uv.X * 2 - 1;
+                float y = 1 - uv.Y * 2;
+                float r2 = x * x + y * y;
+                if (r2 > 1)
+                {
+                    return false;
+                }
+                float z = Mathf.Sqrt(1 - r2);
+                x *= 2 * z;
+                y *= 2 * z;
+                z = 1 - 2 * r2;
+                float ax = Mathf.Abs(x);
+                float ay = Mathf.Abs(y);
+                float az = Mathf.Abs(z);
+                if (ax >= ay && ax >= az)
+                {
+                    face = x >= 0 ? 0 : 1;
+                    uv = new Float2(x >= 0 ? -z : z, -y) / ax;
+                }
+                else if (ay >= az)
+                {
+                    face = y >= 0 ? 2 : 3;
+                    uv = new Float2(x, y >= 0 ? z : -z) / ay;
+                }
+                else
+                {
+                    face = z >= 0 ? 4 : 5;
+                    uv = new Float2(z >= 0 ? x : -x, -y) / az;
+                }
+                uv = (uv + Float2.One) * 0.5f;
+            }
+
+            int width = Mathf.Max(1, Asset.Width() >> mip);
+            int height = Mathf.Max(1, Asset.Height() >> mip);
+            pixel = new Int2(Mathf.Clamp((int)(uv.X * width), 0, width - 1), Mathf.Clamp((int)(uv.Y * height), 0, height - 1));
+            return true;
         }
     }
 

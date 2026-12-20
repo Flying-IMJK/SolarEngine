@@ -15,16 +15,20 @@ namespace SE.Editor
         public override void Initialize(LayoutElementsContainer layout)
         {
             object[] attributes = Values.GetAttributes();
-            if (attributes.OfType<RangeAttribute>().FirstOrDefault() is { } range)
+            RangeAttribute range = attributes.OfType<RangeAttribute>().FirstOrDefault();
+            LimitAttribute limit = attributes.OfType<LimitAttribute>().FirstOrDefault();
+            if (range != null || (limit != null && limit.Min > int.MinValue && limit.Max < int.MaxValue &&
+                limit.Min < limit.Max && (int)limit.Min < (int)limit.Max))
             {
-                m_Slider = new SliderControl(0) { Parent = layout.ContainerControl };
-                m_Slider.SetLimits(range);
+                float min = range?.Min ?? (int)limit.Min;
+                float max = Mathf.Max(min, range?.Max ?? (int)limit.Max);
+                m_Slider = new SliderControl(min, min: min, max: max) { Parent = layout.ContainerControl };
                 m_Slider.ValueChanged += OnValueChanged;
                 m_Slider.SlidingEnd += ClearToken;
                 return;
             }
             m_Box = new IntValueBox { Parent = layout.ContainerControl };
-            if (attributes.OfType<LimitAttribute>().FirstOrDefault() is { } limit)
+            if (limit != null)
             {
                 m_Box.SetLimits(limit);
             }

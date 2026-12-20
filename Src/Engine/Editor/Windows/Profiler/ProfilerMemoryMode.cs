@@ -36,13 +36,22 @@ namespace SE.Editor
             Profiler.Pause();
             m_SelectedSample = index;
             ProfilerMemorySample sample = MemorySamples[index];
-            string Value(ulong bytes, int mask) => (sample.ValidMask & mask) != 0 ? $"{bytes:N0} bytes ({bytes / 1048576.0:0.##} MiB)" : "Unavailable";
+            string Value(ulong bytes, int mask)
+            {
+                if ((sample.ValidMask & mask) == 0)
+                {
+                    return "Unavailable";
+                }
+                string size = NumberFormatter.FormatBytes(bytes);
+                return bytes < 1024 ? size : $"{size} ({bytes:N0} B)";
+            }
             MemoryDetails = $"Sample {MemoryOverview.First + (ulong)index} submitted at {sample.TimeSeconds:0.##} s, frame {sample.FrameId}; OS counters read at {sample.NativeReadSeconds:0.##} s\n" +
                 $"Process working set: {Value(sample.ProcessPhysicalBytes, 1)}\nProcess private committed: {Value(sample.ProcessPrivateBytes, 1)}\n" +
                 $"System physical used: {Value(sample.SystemUsedBytes, 2)}\nSystem physical total: {Value(sample.SystemTotalBytes, 2)}\n" +
                 $"Driver-reported GPU heap total: {Value(sample.GpuTotalBytes, 4)}\nEngine GPU resource estimate: {Value(sample.GpuUsedBytes, 4)}\n";
             if ((sample.ValidMask & 8) != 0)
-                MemoryDetails += $"Managed heap estimate: {sample.ManagedHeapBytes:N0} bytes\nManaged allocated, process cumulative: {sample.ManagedAllocatedBytes:N0} bytes\n" +
+                MemoryDetails += $"Managed heap estimate: {Value((ulong)sample.ManagedHeapBytes, 8)}\n" +
+                    $"Managed allocated, process cumulative: {Value((ulong)sample.ManagedAllocatedBytes, 8)}\n" +
                     $"GC collections (process cumulative): {sample.Gc0}/{sample.Gc1}/{sample.Gc2}\n" +
                     $"Managed receipt elapsed: {sample.ManagedReceiptSeconds:0.##} s; counter read took {sample.ManagedReadSeconds:0.##} s.\n";
             else

@@ -795,15 +795,7 @@ namespace SE.Editor
             FileInfo file = new FileInfo(Path);
             if (file.Exists)
             {
-                double size = file.Length;
-                string[] units = { "B", "KiB", "MiB", "GiB" };
-                int unit = 0;
-                while (size >= 1024 && unit < units.Length - 1)
-                {
-                    size /= 1024;
-                    unit++;
-                }
-                sb.AppendLine($"Disk Size: {size:0.##} {units[unit]}");
+                sb.AppendLine($"Disk Size: {NumberFormatter.FormatBytes(file.Length)}");
                 sb.AppendLine($"Modified: {file.LastWriteTime:yyyy/MM/dd HH:mm}");
             }
         }

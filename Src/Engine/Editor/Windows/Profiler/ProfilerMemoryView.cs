@@ -11,11 +11,11 @@ namespace SE.Editor
         private ulong m_OverviewFirst;
         private static readonly string[] s_Titles =
         {
-            "Process: working set / private committed (bytes)",
-            "System: physical used / total (bytes)",
-            "GPU: engine resource estimate / driver heap total (bytes)",
-            "Managed: heap estimate (bytes)",
-            "Managed: allocated bytes, process cumulative",
+            "Process: working set / private committed",
+            "System: physical used / total",
+            "GPU: engine resource estimate / driver heap total",
+            "Managed: heap estimate",
+            "Managed: allocations, process cumulative",
             "GC: gen0 / gen1 / gen2, process cumulative"
         };
 
@@ -67,7 +67,8 @@ namespace SE.Editor
                             available = true;
                         }
                     }
-                Render2D.RenderText(style.FontMedium, s_Titles[lane] + (available ? $"   max {maximum:N0}" : "   unavailable"),
+                string peak = lane == 5 ? maximum.ToString("N0") : NumberFormatter.FormatBytes(maximum);
+                Render2D.RenderText(style.FontMedium, s_Titles[lane] + (available ? $"   max {peak}" : "   unavailable"),
                     new Rectangle(4, lane * 110, Width - 8, 24), style.TextColor);
                 Rectangle plot = new Rectangle(8, lane * 110 + 28, Width - 16, 72);
                 Render2D.DrawRectangle(plot, style.BackgroundNormal);

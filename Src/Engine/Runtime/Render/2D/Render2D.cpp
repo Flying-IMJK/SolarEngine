@@ -82,6 +82,7 @@ namespace SE
         FillTexture,
         FillTexturePoint,
         FillCubeTexture,
+        TexturePreview,
         DrawChar,
         DrawCharMaterial,
         Custom,
@@ -110,6 +111,15 @@ namespace SE
             {
                 GPUTexture* Ptr;
             } AsTexture;
+
+            struct
+            {
+                GPUTexture* Ptr;
+                int32       TotalMips;
+                int32       MipLevel;
+                int32       ChannelMask;
+                bool        PointSampling;
+            } AsPreview;
 
             struct
             {
@@ -174,6 +184,10 @@ namespace SE
 
         GPUPipelineState*       PS_CubeImage;
         ShaderProgramInstance* SP_CubeImage;
+        GPUPipelineState*      PS_TexturePreview;
+        ShaderProgramInstance* SP_TexturePreview;
+        GPUPipelineState*      PS_CubeTexturePreview;
+        ShaderProgramInstance* SP_CubeTexturePreview;
 
         GPUPipelineState* PS_Color;
         GPUPipelineState* PS_Color_NoAlpha;
@@ -487,6 +501,7 @@ namespace SE
         CanDrawCallCallbackTexture, // FillTexture,
         CanDrawCallCallbackTexture, // FillTexturePoint,
         CanDrawCallCallbackTexture, // FillCubeTexture,
+        CanDrawCallCallbackFalse, // TexturePreview has per-draw sampling parameters.
         CanDrawCallCallbackChar, // DrawChar,
         CanDrawCallCallbackCharMaterial, // DrawCharMaterial,
         CanDrawCallCallbackFalse, // Custom,
@@ -990,6 +1005,31 @@ namespace SE
             programInstance = render2DData->CurrentPso->SP_CubeImage;
             programInstance->SetTexture(SE_TEXT("CubeTex"), d.AsTexture.Ptr->View());
             break;
+        case DrawCallType::TexturePreview:
+        {
+            const auto& preview = d.AsPreview;
+            GPUTexture* texture = preview.Ptr;
+            if (!texture || !texture->HasResidentMip())
+            {
+                return;
+            }
+
+            // The shader view starts at the first resident asset level, even after streaming resized the allocation.
+            const int32 firstMip = preview.TotalMips - texture->ResidentMipLevels();
+            if (preview.MipLevel != -1 && (preview.MipLevel < firstMip || preview.MipLevel >= preview.TotalMips))
+            {
+                return;
+            }
+
+            const bool cube = texture->IsCubeMap();
+            auto*      pso  = render2DData->CurrentPso;
+            render2DData->Context->SetState(cube ? pso->PS_CubeTexturePreview : pso->PS_TexturePreview);
+            programInstance = cube ? pso->SP_CubeTexturePreview : pso->SP_TexturePreview;
+            programInstance->SetTexture(cube ? SE_TEXT("CubeTex") : SE_TEXT("ImageTex"), texture->View());
+            const int32 settings[4] = {preview.MipLevel == -1 ? -1 : preview.MipLevel - firstMip, preview.ChannelMask, preview.PointSampling ? 1 : 0, 0};
+            programInstance->SetConstantBuffer(SE_TEXT("previewData"), settings, sizeof(settings));
+            break;
+        }
         case DrawCallType::DrawChar:
             if (d.AsChar.Tex == nullptr || d.AsChar.Tex->ResidentMipLevels() <= 0)
             {
@@ -1695,6 +1735,22 @@ namespace SE
         WriteRect(rect, color);
     }
 
+    void Render2D::DrawTexturePreview(TextureBase* pTexture, const Rectangle& rect, int32 mipLevel, int32 channelMask, bool pointSampling)
+    {
+        RENDER2D_CHECK_RENDERING_STATE;
+        if (!pTexture || !pTexture->IsLoaded())
+        {
+            return;
+        }
+
+        Render2DDrawCall& drawCall = render2DData->DrawCalls.AddOne();
+        drawCall.Type              = DrawCallType::TexturePreview;
+        drawCall.StartIB           = render2DData->IBIndex;
+        drawCall.CountIB           = 6;
+        drawCall.AsPreview         = {pTexture->GetTexture(), pTexture->GetMipLevels(), mipLevel, channelMask, pointSampling};
+        WriteRect(rect, Colors::White);
+    }
+
     void Render2D::DrawSprite(const SpriteHandle& spriteHandle, const Rectangle& rect, const Color& color)
     {
         RENDER2D_CHECK_RENDERING_STATE;
@@ -2205,6 +2261,22 @@ namespace SE
         }
         SP_CubeImage->Initialize(program);
 
+        PS_TexturePreview = device->CreatePipelineState();
+        SP_TexturePreview = New<ShaderProgramInstance>();
+        if (!shader->GetOrCreateProgram(SE_TEXT("TexturePreview"), program) || !PS_TexturePreview->Init(desc, program))
+        {
+            return false;
+        }
+        SP_TexturePreview->Initialize(program);
+
+        PS_CubeTexturePreview = device->CreatePipelineState();
+        SP_CubeTexturePreview = New<ShaderProgramInstance>();
+        if (!shader->GetOrCreateProgram(SE_TEXT("CubeTexturePreview"), program) || !PS_CubeTexturePreview->Init(desc, program))
+        {
+            return false;
+        }
+        SP_CubeTexturePreview->Initialize(program);
+
         //
         desc.BlendMode = BlendingMode::AlphaBlend;
         PS_Color       = device->CreatePipelineState();
@@ -2299,6 +2371,8 @@ namespace SE
         DeleteObjectSafe(PS_Image);
         DeleteObjectSafe(PS_ImagePoint);
         DeleteObjectSafe(PS_CubeImage);
+        DeleteObjectSafe(PS_TexturePreview);
+        DeleteObjectSafe(PS_CubeTexturePreview);
         DeleteObjectSafe(PS_Color);
         DeleteObjectSafe(PS_Color_NoAlpha);
         DeleteObjectSafe(PS_Font);
@@ -2311,6 +2385,8 @@ namespace SE
         Delete(SP_Image);
         Delete(SP_ImagePoint);
         Delete(SP_CubeImage);
+        Delete(SP_TexturePreview);
+        Delete(SP_CubeTexturePreview);
         Delete(SP_Color);
         Delete(SP_Color_NoAlpha);
         Delete(SP_Font);

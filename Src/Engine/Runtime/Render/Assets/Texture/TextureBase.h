@@ -86,6 +86,7 @@ namespace SE
 		/// <summary>
 		/// Gets the texture data format.
 		/// </summary>
+        SE_FUNCTION(API())
 		FORCE_INLINE PixelFormat Format() const
 		{
 			return m_Texture._header.Format;
@@ -138,7 +139,12 @@ namespace SE
 		/// <summary>
 		/// Gets the amount of the memory used by this resource. Exact value may differ due to memory alignment and resource allocation policy.
 		/// </summary>
+        SE_FUNCTION(API())
 		uint64 GetCurrentMemoryUsage() const;
+
+        /// <summary>Reads a linear texel from the asset, returning opaque black on failure. May load a mip from storage. Call on a worker for interactive use.</summary>
+        SE_FUNCTION(API())
+        Color ReadPixel(int32 x, int32 y, int32 mipIndex = 0, int32 arrayIndex = 0);
 
 		/// <summary>
 		/// Gets the index of the texture group used by this texture.

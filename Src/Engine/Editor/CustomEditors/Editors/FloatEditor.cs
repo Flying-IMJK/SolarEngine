@@ -16,10 +16,14 @@ namespace SE.Editor
         public override void Initialize(LayoutElementsContainer layout)
         {
             object[] attributes = Values.GetAttributes();
-            if (attributes.OfType<RangeAttribute>().FirstOrDefault() is { } range)
+            RangeAttribute range = attributes.OfType<RangeAttribute>().FirstOrDefault();
+            LimitAttribute limit = attributes.OfType<LimitAttribute>().FirstOrDefault();
+            if (range != null || (limit != null && limit.Min > float.MinValue && limit.Max < float.MaxValue &&
+                limit.Min < limit.Max && float.IsFinite(limit.Max - limit.Min)))
             {
-                m_Slider = new SliderControl(0) { Parent = layout.ContainerControl };
-                m_Slider.SetLimits(range);
+                float min = range?.Min ?? limit.Min;
+                float max = Mathf.Max(min, range?.Max ?? limit.Max);
+                m_Slider = new SliderControl(min, min: min, max: max) { Parent = layout.ContainerControl };
                 m_Slider.ValueChanged += OnValueChanged;
                 m_Slider.SlidingEnd += ClearToken;
                 return;
@@ -42,7 +46,7 @@ namespace SE.Editor
                                         };
                 }
             }
-            if (attributes.OfType<LimitAttribute>().FirstOrDefault() is { } limit)
+            if (limit != null)
             {
                 m_Box.SetLimits(limit);
             }

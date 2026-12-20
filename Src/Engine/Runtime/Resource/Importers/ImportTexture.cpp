@@ -23,9 +23,9 @@
 namespace SE
 {
 
-	bool IsSpriteAtlasOrTexture(const TypeID type)
+	bool IsTextureAsset(const TypeID type)
 	{
-		return type == Typeof<Texture>() || type == Typeof<SpriteAtlas>();
+		return type == Typeof<Texture>() || type == Typeof<CubeTexture>() || type == Typeof<SpriteAtlas>();
 	}
 
 	bool ImportTexture::TryGetImportOptions(const StringView& path, Options& options)
@@ -37,9 +37,9 @@ namespace SE
 			AssetInitData data;
 			if (tmpFile
 				&& tmpFile->GetEntriesCount() == 1
-				&& IsSpriteAtlasOrTexture(tmpFile->GetEntry(0).Type)
-				&& !tmpFile->LoadAssetHeader(0, data)
-				&& data.SerializedVersion >= 4)
+				&& IsTextureAsset(tmpFile->GetEntry(0).Type)
+				&& tmpFile->LoadAssetHeader(0, data)
+				&& data.SerializedVersion >= 4 && !data.Metadata.IsInvalid())
 			{
 				// For sprite atlas try to get sprites from the last chunk
 /*				if (tmpFile->GetEntry(0).Type == SpriteAtlas::TypeName)
@@ -69,12 +69,27 @@ namespace SE
 				// Check import meta
 				Json::Document metadata;
 				metadata.Parse((const char*)data.Metadata.Get(), data.Metadata.Length());
-				if (metadata.HasParseError() == false)
-				{
-					DeserializeContext deserializeContext(metadata, nullptr);
-					options.Deserialize(deserializeContext);
-					return true;
-				}
+				if (metadata.HasParseError() || !metadata.IsObject())
+                {
+                    return false;
+                }
+
+                const auto type = metadata.FindMember("Type");
+                if (type == metadata.MemberEnd() || !type->value.IsInt() ||
+                    type->value.GetInt() <= static_cast<int32>(TextureFormatType::Unknown) || type->value.GetInt() > static_cast<int32>(TextureFormatType::CubeMap))
+                {
+                    return false;
+                }
+
+                const auto sprites = metadata.FindMember("Sprites");
+                if (sprites != metadata.MemberEnd() && !sprites->value.IsArray())
+                {
+                    return false;
+                }
+
+                DeserializeContext deserializeContext(metadata, nullptr);
+                options.Deserialize(deserializeContext);
+                return true;
 			}
 		}
 #endif

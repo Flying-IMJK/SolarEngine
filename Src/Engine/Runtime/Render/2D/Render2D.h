@@ -369,6 +369,12 @@ namespace SE
         static void DrawCubeTexture(CubeTexture* pTexture, const Rectangle& rect, const Color& color = Colors::White);
 
         /// <summary>
+        /// Draws selected RGBA channels during a GUI draw. Use -1 for automatic LOD. Nonresident asset levels are skipped.
+        /// </summary>
+        SE_FUNCTION(API())
+        static void DrawTexturePreview(TextureBase* pTexture, const Rectangle& rect, int32 mipLevel, int32 channelMask, bool pointSampling);
+
+        /// <summary>
         /// Draws a sprite.
         /// </summary>
         /// <param name="spriteHandle">The sprite to draw.</param>

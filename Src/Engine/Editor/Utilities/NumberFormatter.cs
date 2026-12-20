@@ -5,6 +5,16 @@ namespace SE.Editor
 {
     public static class NumberFormatter
     {
+        public static string FormatBytes(double bytes)
+        {
+            return bytes switch
+            {
+                < 1024 => $"{bytes:0} B",
+                < 1048576 => $"{bytes / 1024:0.##} KB",
+                _ => $"{bytes / 1048576:0.##} MB",
+            };
+        }
+
         public static string FormatFloat(float value, Utils.ValueCategory category)
         {
             if (float.IsPositiveInfinity(value) || value == float.MaxValue)
