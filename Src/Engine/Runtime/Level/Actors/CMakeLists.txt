@@ -9,6 +9,10 @@ RUNTIME_ADD(
     StaticModel.cpp
     Water.h
     Water.cpp
+    Ocean.h
+    Ocean.cpp
+    WaterSimulation.h
+    WaterSimulation.cpp
     Light.h
     Light.cpp
     DirectionalLight.h

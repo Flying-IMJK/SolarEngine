@@ -115,6 +115,44 @@
 			"FogData": {}
 		},
 		{
+			"ID": "4549405352fc4d35b05d31086a8394be",
+			"TypeName": "SE.WaterSimulation",
+			"TypeID": 2743457748,
+			"ParentID": "08df5ad115913baf709dd2b58f3ffd9f",
+			"IsActive": true,
+			"Name": "Water Simulation",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"WindSpeed": 8.0,
+			"WindDirection": 30.0,
+			"Fetch": 10000.0,
+			"PeakEnhancement": 3.3,
+			"DirectionalSpread": 0.5,
+			"TimeScale": 1.0,
+			"RandomSeed": 42,
+			"SwellsAmplitude": 1.0,
+			"SwellsChoppiness": 1.0,
+			"WavesAmplitude": 1.0,
+			"WavesChoppiness": 1.0,
+			"RipplesAmplitude": 1.0,
+			"RipplesChoppiness": 1.0,
+			"FoamThreshold": 0.4,
+			"FoamGeneration": 1.0,
+			"FoamDecay": 0.5
+		},
+		{
 			"ID": "08df5ad115967fc3709ecbbd8f40f6b1",
 			"TypeName": "SE.Water",
 			"TypeID": 2200331146,
@@ -192,6 +230,24 @@
 					"Type": 3,
 					"TypeName": "float",
 					"Value": 1.5
+				},
+				{
+					"ParameterID": "46dbfb106f2e413480397d75485dbb3e",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 0.0
+				},
+				{
+					"ParameterID": "6ef466ee3c764aebbf53baebc56e9282",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 0.4
+				},
+				{
+					"ParameterID": "eac11d3f33cd430e93aabbcd253e17c2",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 0.0
 				}
 			]
 		},

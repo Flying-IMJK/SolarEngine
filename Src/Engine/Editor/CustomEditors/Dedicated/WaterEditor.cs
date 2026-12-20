@@ -5,13 +5,13 @@ using SE.GUI;
 
 namespace SE.Editor
 {
-    [CustomEditor(typeof(Water))]
+    [CustomEditor(typeof(WaterBody))]
     internal sealed class WaterEditor : ActorEditor
     {
         private readonly List<(Guid Id, string Name, string Group, MaterialParameterType Type, bool IsPublic,
             string TypeName, string[] EnumNames, int[] EnumValues, CheckablePropertyNameLabel Label)> m_Parameters = new();
         private MaterialInstance m_Instance;
-        private Water m_Water;
+        private WaterBody m_Water;
         private bool m_Refreshing;
 
         public override void Initialize(LayoutElementsContainer layout)
@@ -20,7 +20,7 @@ namespace SE.Editor
             m_Parameters.Clear();
             m_Water = null;
             m_Instance = null;
-            if (Values.Count != 1 || Values[0] is not Water water)
+            if (Values.Count != 1 || Values[0] is not WaterBody water)
             {
                 return;
             }
@@ -44,7 +44,8 @@ namespace SE.Editor
                     enumNames = parameter.GetEnumNames() ?? Array.Empty<string>();
                     enumValues = parameter.GetEnumValues() ?? Array.Empty<int>();
                 }
-                if (!parameter.IsPublic || type == null)
+                bool finiteOnly = parameter.Name is "Wave Edge Fade" or "Flow Mode" or "Flow Map" or "Flow Period";
+                if (!parameter.IsPublic || type == null || (water is Ocean && finiteOnly))
                 {
                     m_Parameters.Add((parameter.ParameterID, parameter.Name, parameter.Group, parameter.ParameterType,
                         parameter.IsPublic, parameter.TypeName, enumNames, enumValues, null));

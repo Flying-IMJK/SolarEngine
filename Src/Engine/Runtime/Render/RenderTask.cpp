@@ -222,7 +222,6 @@ namespace SE
 
         if (EnumHasAllFlags(ActorsSource, ActorsSources::Scenes))
         {
-            Threading::ScopeLock lock(Level::GetScenesLock());
             for (Scene* scene : Level::Scenes)
             {
                 if (scene && scene->IsActiveInHierarchy())

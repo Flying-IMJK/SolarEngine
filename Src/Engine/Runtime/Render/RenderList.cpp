@@ -261,6 +261,7 @@ namespace SE
         PointLights.Clear();
         SpotLights.Clear();
         SkyLights.Clear();
+        WaterDraws.Clear();
         DirectionalLights.Clear();
         // EnvironmentProbes.Clear();
         // Decals.Clear();

@@ -176,9 +176,6 @@ namespace SE.Editor
         private float m_Yaw;
         private float m_Pitch;
         private bool m_UseCameraEasing;
-        private float m_CameraEasingDegree;
-        private int m_SpeedStep;
-        private int m_MaxSpeedSteps;
 
         /// <summary>The camera settings widget button.</summary>
         protected ViewportWidgetButton _cameraButton;
@@ -443,7 +440,6 @@ namespace SE.Editor
                 NearPlane = float.Parse(cachedState);
             if (_editor.ProjectCache.TryGetCustomData("CameraFarPlaneValue", out cachedState))
                 FarPlane = float.Parse(cachedState);*/
-            OnCameraMovementProgressChanged();
 
             if (toolStrip != null)
             {
@@ -845,7 +841,6 @@ namespace SE.Editor
         {
             float value = Mathf.Clamp(control.GetValue(), m_MinMovementSpeed, m_MaxMovementSpeed);
             MovementSpeed = value;
-            OnCameraMovementProgressChanged();
             // _editor.ProjectCache.SetCustomData("CameraMovementSpeedValue", m_MovementSpeed.ToString());
         }
 
@@ -857,7 +852,6 @@ namespace SE.Editor
             {
                 MovementSpeed = value;
             }
-            OnCameraMovementProgressChanged();
             // _editor.ProjectCache.SetCustomData("CameraMinMovementSpeedValue", m_MinMovementSpeed.ToString());
         }
 
@@ -869,14 +863,12 @@ namespace SE.Editor
             {
                 MovementSpeed = value;
             }
-            OnCameraMovementProgressChanged();
             // _editor.ProjectCache.SetCustomData("CameraMaxMovementSpeedValue", m_MaxMovementSpeed.ToString());
         }
 
         public void OnCameraEasingToggled(Control control)
         {
             m_UseCameraEasing = !m_UseCameraEasing;
-            OnCameraMovementProgressChanged();
             // _editor.ProjectCache.SetCustomData("UseCameraEasingState", _useCameraEasing.ToString());
         }
 
@@ -1090,8 +1082,7 @@ namespace SE.Editor
                            wheelInUse;
                 if (rmbWheel)
                 {
-                    float step = m_Input.MouseWheelDelta;
-                    AdjustCameraMoveSpeed(step > 0.0f ? 1 : -1);
+                    AdjustCameraMoveSpeed(m_Input.MouseWheelDelta);
                 }
 
                 Float3 moveDelta = Float3.Zero;
@@ -1446,15 +1437,18 @@ namespace SE.Editor
         }
 
         /// <summary>Increases or decreases the camera movement speed.</summary>
-        /// <param name="step">The stepping direction for speed adjustment.</param>
-        protected void AdjustCameraMoveSpeed(int step)
+        /// <param name="delta">The signed mouse wheel delta in notches.</param>
+        protected void AdjustCameraMoveSpeed(float delta)
         {
-            m_SpeedStep = Mathf.Clamp(m_SpeedStep + step, 0, m_MaxSpeedSteps);
-            float progress = m_UseCameraEasing
-                ? Mathf.Pow((float)m_SpeedStep / m_MaxSpeedSteps, m_CameraEasingDegree)
-                : (float)m_SpeedStep / m_MaxSpeedSteps;
-            float speed = Mathf.Lerp(m_MinMovementSpeed, m_MaxMovementSpeed, progress);
-            MovementSpeed = speed;
+            float factor = 1.1f;
+            if (m_UseCameraEasing)
+            {
+                // Use smaller relative changes at low speeds.
+                float progress = Mathf.InverseLerp(m_MinMovementSpeed, m_MaxMovementSpeed, m_MovementSpeed);
+                factor = Mathf.Lerp(1.05f, factor, progress * progress);
+            }
+
+            MovementSpeed = Mathf.Clamp(m_MovementSpeed * Mathf.Pow(factor, delta), m_MinMovementSpeed, m_MaxMovementSpeed);
         }
 
         /// <summary>Creates the projection matrix.</summary>
@@ -1555,32 +1549,6 @@ namespace SE.Editor
             {
                 m_Camera.UpdateView(dt, in moveDelta, in mouseDelta, ref centerMouse);
             }
-        }
-
-        private void OnCameraMovementProgressChanged()
-        {
-            if (Mathf.Abs(m_MinMovementSpeed - m_MaxMovementSpeed) < Mathf.Epsilon)
-            {
-                m_SpeedStep = 0;
-                return;
-            }
-            if (Mathf.Abs(m_MovementSpeed - m_MaxMovementSpeed) < Mathf.Epsilon)
-            {
-                m_SpeedStep = m_MaxSpeedSteps;
-                return;
-            }
-            if (Mathf.Abs(m_MovementSpeed - m_MinMovementSpeed) < Mathf.Epsilon)
-            {
-                m_SpeedStep = 0;
-                return;
-            }
-
-            float progress = Mathf.Remap(m_MovementSpeed, m_MinMovementSpeed, m_MaxMovementSpeed, 0.0f, 1.0f);
-            if (m_UseCameraEasing)
-            {
-                progress = Mathf.Pow(progress, 1.0f / m_CameraEasingDegree);
-            }
-            m_SpeedStep = Mathf.RoundToInt(progress * m_MaxSpeedSteps);
         }
 
         private void OnRenderBegin(RenderTask task, GPUContext context)

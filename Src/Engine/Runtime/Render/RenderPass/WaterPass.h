@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Runtime/Render/RendererPass.h>
+#include <Runtime/Render/RenderFeatures/OceanClipmap.h>
 #include <Runtime/Resource/AssetRef.h>
 #include <Runtime/Resource/Assets/Materials/Shader.h>
 
@@ -17,7 +18,12 @@ namespace SE
     {
     public:
         // Shared world-space displacement limit for vertex waves and Water culling.
-        static constexpr float MaxWaveAmplitude = 0.15f;
+        static constexpr float MaxWaveAmplitude = 2.0f;
+
+        static constexpr int32 MapSize = 1025;
+        static constexpr float MapSpan = MapSize * 0.125f;
+
+        OceanClipmap OceanGrid;
 
         String ToString() const override;
         bool   Init() override;

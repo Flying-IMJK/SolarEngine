@@ -54,32 +54,14 @@ float FoamStrength = 0.85;
 [ShaderParam("Foam Tiling", "Shore Foam")]
 float FoamTiling = 0.65;
 
-[ShaderParam("Normal Texture A", "Waves")]
-Texture2D NormalTextureA;
-[ShaderParam("Normal Texture B", "Waves")]
-Texture2D NormalTextureB;
-[ShaderParam("Normal Strength A", "Waves")]
-float NormalStrengthA = 0.5;
-[ShaderParam("Normal Strength B", "Waves")]
-float NormalStrengthB = 0.2;
-[ShaderParam("Normal Tiling A", "Waves")]
-float2 NormalTilingA = float2(0.5, 0.5);
-[ShaderParam("Normal Tiling B", "Waves")]
-float2 NormalTilingB = float2(1.2, 1.2);
-
-[ShaderParam("Normal Speed B", "Waves")]
-float NormalSpeedB = 1.4;
-[ShaderParam("Normal Angle B", "Waves")]
-float NormalAngleB = 35.0;
-
-[ShaderParam("Wave Amplitude", "Geometry Waves")]
-float WaveAmplitude = 0.035;
-[ShaderParam("Wave Length", "Geometry Waves")]
-float WaveLength = 3.4;
-[ShaderParam("Wave Speed", "Geometry Waves")]
-float WaveSpeed = 1.0;
-[ShaderParam("Wave Steepness", "Geometry Waves")]
-float WaveSteepness = 0.5;
+[ShaderParam("Swells Amplitude", "Waves")]
+float SwellsAmplitude = 0.0;
+[ShaderParam("Waves Amplitude", "Waves")]
+float WavesAmplitude = 0.2;
+[ShaderParam("Ripples Amplitude", "Waves")]
+float RipplesAmplitude = 0.5;
+[ShaderParam("Choppiness", "Waves")]
+float Choppiness = 0.3;
 [ShaderParam("Wave Edge Fade", "Geometry Waves")]
 float WaveEdgeFade = 0.05;
 
@@ -137,134 +119,177 @@ cbuffer WaterDraw
     float WaterIndex;
     uint HasAirFog;
     uint HasWaterSSR;
+    uint IsOcean;
+    float OceanCellSize;
+    float4 OceanGrid;
 };
 
 #include "Shaders/WaterLighting.slangh"
 
-// Displace from the rest position. All three components share the same world-space phase across meshes.
-void ApplyWaterWaves(float2 positionXZ, float2 uv, inout float3 position, inout float3 normal, inout float3 tangent, out float crest)
+struct WaterFFTData
 {
-    crest = 0;
-    if (FlowMode != WaterFlowMode.UniformFlow || WaveAmplitude <= 0.0 || dot(FlowDirection, FlowDirection) == 0.0)
-        return;
+    float4 Amplitude;
+    float4 Choppiness;
+};
+ConstantBuffer<WaterFFTData> WaterFFT;
+Texture2D<float4> FFTDisplacement0;
+Texture2D<float4> FFTDisplacement1;
+Texture2D<float4> FFTDisplacement2;
+Texture2D<float4> FFTDerivatives0;
+Texture2D<float4> FFTDerivatives1;
+Texture2D<float4> FFTDerivatives2;
+Texture2D<float> FFTSlopeMoment0;
+Texture2D<float> FFTSlopeMoment1;
+Texture2D<float> FFTSlopeMoment2;
+SamplerState FFTAnisotropicWrap;
 
-    // The lake's two submeshes share a continuous UV domain. Only the outer rim meets the flat river.
+struct WaterWaves
+{
+    float3 Offset;
+    float3 GradientX;
+    float3 GradientZ;
+    float SlopeVariance;
+};
+
+float WaterEdgeWeight(float2 uv)
+{
+    if (IsOcean != 0)
+        return 1.0;
     float2 edge = min(uv, 1.0 - uv);
-    float fade = smoothstep(0.0, max(WaveEdgeFade, 0.0001), min(edge.x, edge.y));
-    float amplitude = min(WaveAmplitude, WaterView.MaxWaveAmplitude) * fade;
-    float steepness = saturate(WaveSteepness);
-    float2 wind = normalize(FlowDirection);
-    float2 side = float2(-wind.y, wind.x);
-    float time = TimeParam * WaveSpeed;
-
-    // (direction cosine, direction sine, relative wavelength, share of total amplitude)
-    static const float4 waves[3] = {
-        float4(1.0, 0.0, 1.0, 0.54),
-        float4(0.829038, 0.559193, 0.71, 0.29),
-        float4(0.656059, -0.754710, 0.47, 0.17)
-    };
-    float3 bitangent = cross(normal, tangent);
-    float3 offset = 0;
-    float3 gradientX = 0;
-    float3 gradientZ = 0;
-    UNROLL
-    for (int i = 0; i < 3; ++i)
-    {
-        float4 wave = waves[i];
-        float2 direction = wind * wave.x + side * wave.y;
-        // Resolve the shortest component with at least eight cells of the 0.125 m lake grid.
-        float k = (2.0 * PI) / max(WaveLength * wave.z, 1.0);
-        float phase = k * dot(direction, positionXZ) - sqrt(9.81 * k) * time + i * 2.094395;
-        float s, c;
-        sincos(phase, s, c);
-        float a = amplitude * wave.w;
-        float3 horizontal = float3(direction.x, 0, direction.y) * steepness;
-        offset += a * (horizontal * c + float3(0, s, 0));
-        float3 slope = a * k * (float3(0, c, 0) - horizontal * s);
-        gradientX += slope * direction.x;
-        gradientZ += slope * direction.y;
-    }
-
-    // Horizontal area contracts near a crest. Fade the mask at the mesh rim and
-    // at sub-centimetre amplitudes so nearly flat water carries no persistent glow.
-    float jacobian = (1.0 + gradientX.x) * (1.0 + gradientZ.z) - gradientX.z * gradientZ.x;
-    float compression = saturate(1.0 - jacobian);
-    float height = smoothstep(0.0, max(amplitude, 0.01), offset.y);
-    crest = fade * saturate(height * (1.0 + compression));
-
-    position += offset;
-    tangent += gradientX * tangent.x + gradientZ * tangent.z;
-    bitangent += gradientX * bitangent.x + gradientZ * bitangent.z;
-    normal = normalize(cross(tangent, bitangent));
-    tangent = normalize(tangent);
+    return smoothstep(0.0, max(WaveEdgeFade, 0.0001), min(edge.x, edge.y));
 }
 
-float3 EvaluateWaterNormal(float2 positionXZ, float3 normal, float4 tangent, float2 uv, out float roughness, out float2 velocity)
+float3 WaterAmplitudes()
+{
+    return max(float3(SwellsAmplitude, WavesAmplitude, RipplesAmplitude), 0.0) * WaterFFT.Amplitude.xyz;
+}
+
+// The IFFT stores values at lattice points. Sample texel centers in the undeformed world plane.
+void AccumulateBand(inout WaterWaves waves, Texture2D<float4> displacement, Texture2D<float4> derivatives,
+                    Texture2D<float> slopeMoment, float2 positionXZ, float span, float amplitude, float sharpness,
+                    float2 dx, float2 dy, bool filtered)
+{
+    if (amplitude <= 0.0)
+        return;
+    float2 uv = positionXZ / span + 0.5 / 256.0;
+    float4 d, g;
+    if (filtered)
+    {
+        float2 du = dx / span;
+        float2 dv = dy / span;
+        d = displacement.SampleGrad(FFTAnisotropicWrap, uv, du, dv);
+        g = derivatives.SampleGrad(FFTAnisotropicWrap, uv, du, dv);
+        float moment = slopeMoment.SampleGrad(FFTAnisotropicWrap, uv, du, dv);
+        // E[|s|^2] - |E[s]|^2 for the same anisotropic footprint. Near the camera,
+        // interpolation within a single texel should not broaden the sun highlight.
+        float footprint = max(length(du), length(dv)) * 256.0;
+        float variance = max(moment - dot(g.xy, g.xy), 0.0);
+        waves.SlopeVariance += amplitude * amplitude * variance * smoothstep(1.0, 2.0, footprint);
+    }
+    else
+    {
+        d = displacement.SampleLevel(SamplerLinearWrap, uv, 0);
+        g = derivatives.SampleLevel(SamplerLinearWrap, uv, 0);
+    }
+    // With D = -i k H / |k|, a negative horizontal coefficient compresses crests.
+    float horizontal = -max(0.0, sharpness) * amplitude;
+    waves.Offset += float3(horizontal, amplitude, horizontal) * d.xyz;
+    waves.GradientX += float3(horizontal * g.z, amplitude * g.x, horizontal * d.w);
+    waves.GradientZ += float3(horizontal * d.w, amplitude * g.y, horizontal * g.w);
+}
+
+WaterWaves SampleWaves(float2 positionXZ, float3 amplitude, float2 dx, float2 dy, bool filtered)
+{
+    WaterWaves waves = (WaterWaves)0;
+    float3 sharpness = max(Choppiness, 0.0) * WaterFFT.Choppiness.xyz;
+    AccumulateBand(waves, FFTDisplacement0, FFTDerivatives0, FFTSlopeMoment0, positionXZ, 512.0, amplitude.x, sharpness.x, dx, dy, filtered);
+    AccumulateBand(waves, FFTDisplacement1, FFTDerivatives1, FFTSlopeMoment1, positionXZ, 64.0, amplitude.y, sharpness.y, dx, dy, filtered);
+    AccumulateBand(waves, FFTDisplacement2, FFTDerivatives2, FFTSlopeMoment2, positionXZ, 8.0, amplitude.z, sharpness.z, dx, dy, filtered);
+    return waves;
+}
+
+float3 DeformedNormal(float3 normal, float3 tangent, WaterWaves waves)
+{
+    float3 bitangent = cross(normal, tangent);
+    tangent += waves.GradientX * tangent.x + waves.GradientZ * tangent.z;
+    bitangent += waves.GradientX * bitangent.x + waves.GradientZ * bitangent.z;
+    return normalize(cross(tangent, bitangent));
+}
+
+void ApplyWaterWaves(float2 positionXZ, float2 uv, float2 geometryWeight, inout float3 position, inout float3 normal, float3 tangent, out float crest)
+{
+    crest = 0;
+    if (IsOcean == 0 && FlowMode == WaterFlowMode.FlowMap)
+        return;
+
+    // Keep sub-grid ripples out of both the lake mesh and the coverage map.
+    float fade = WaterEdgeWeight(uv);
+    WaterWaves waves = SampleWaves(positionXZ, float3(WaterAmplitudes().xy * fade * geometryWeight, 0), 0, 0, false);
+    float limit = WaterView.MaxWaveAmplitude;
+    position += clamp(waves.Offset, -limit, limit);
+    normal = DeformedNormal(normal, tangent, waves);
+    float jacobian = (1.0 + waves.GradientX.x) * (1.0 + waves.GradientZ.z) - waves.GradientX.z * waves.GradientZ.x;
+    crest = fade * saturate(smoothstep(0.0, 0.04, waves.Offset.y) * (1.0 + saturate(1.0 - jacobian)));
+}
+
+float2 WaterVelocity(float3 normal, float4 tangent, float2 uv)
 {
     float speed = max(FlowSpeed, 0.0);
-    float speedB = max(NormalSpeedB, 0.0);
-    float2 tilingA = max(NormalTilingA, 0.0001);
-    float2 tilingB = max(NormalTilingB, 0.0001);
-    float2 xyA, xyB;
-    if (FlowMode == WaterFlowMode.FlowMap)
+    if (IsOcean == 0 && FlowMode == WaterFlowMode.FlowMap)
     {
         float2 flow = (FlowMap.Sample(SamplerLinearClamp, uv).rg * 255.0 - 128.0) / 127.0;
         flow /= max(1.0, length(flow));
         float3 T = normalize(tangent.xyz - normal * dot(tangent.xyz, normal));
         float3 B = cross(normal, T) * tangent.w;
-        velocity = (T * flow.x + B * flow.y).xz * speed;
+        return (T * flow.x + B * flow.y).xz * speed;
+    }
+    return FlowDirection * (speed / max(length(FlowDirection), 1.e-6));
+}
 
-        // Both layers follow the authored current. Each phase is invisible when it wraps.
+float3 EvaluateWaterNormal(float2 positionXZ, float3 planeNormal, float4 tangent, float2 uv, out float roughness, out float2 velocity)
+{
+    velocity = WaterVelocity(planeNormal, tangent, uv);
+    float2 dx = ddx(positionXZ);
+    float2 dy = ddy(positionXZ);
+    float fade = WaterEdgeWeight(uv);
+    float3 amplitude = WaterAmplitudes() * fade;
+
+    WaterWaves waves;
+    if (IsOcean == 0 && FlowMode == WaterFlowMode.FlowMap)
+    {
+        // Each advected phase has zero weight at its wrap. Flow does not advance the FFT clock.
         float period = max(FlowPeriod, 0.01);
         float phaseA = frac(TimeParam / period);
         float phaseB = frac(phaseA + 0.5);
-        float weightA = 1.0 - abs(phaseA * 2.0 - 1.0);
-        float2 drift0 = velocity * (phaseA - 0.5) * period;
-        float2 drift1 = velocity * (phaseB - 0.5) * period;
-        xyA = lerp(NormalTextureA.Sample(SamplerLinearWrap, (positionXZ - drift1) * tilingA).rg,
-                   NormalTextureA.Sample(SamplerLinearWrap, (positionXZ - drift0) * tilingA).rg, weightA);
-        xyB = lerp(NormalTextureB.Sample(SamplerLinearWrap, (positionXZ - drift1 * speedB) * tilingB).rg,
-                   NormalTextureB.Sample(SamplerLinearWrap, (positionXZ - drift0 * speedB) * tilingB).rg, weightA);
+        float blend = 1.0 - abs(phaseA * 2.0 - 1.0);
+        WaterWaves a = SampleWaves(positionXZ - velocity * (phaseA - 0.5) * period, amplitude, dx, dy, true);
+        WaterWaves b = SampleWaves(positionXZ - velocity * (phaseB - 0.5) * period, amplitude, dx, dy, true);
+        waves.GradientX = lerp(b.GradientX, a.GradientX, blend);
+        waves.GradientZ = lerp(b.GradientZ, a.GradientZ, blend);
+        waves.Offset = 0;
+        waves.SlopeVariance = lerp(b.SlopeVariance, a.SlopeVariance, blend);
     }
     else
     {
-        float2 direction = FlowDirection;
-        if (dot(direction, direction) > 0.0)
-            direction = normalize(direction);
-        float s, c;
-        sincos(radians(NormalAngleB), s, c);
-        float2 directionB = direction * c + float2(-direction.y, direction.x) * s;
-        velocity = direction * speed;
-        float distanceA = speed * TimeParam;
-        xyA = NormalTextureA.Sample(SamplerLinearWrap, (positionXZ - direction * distanceA) * tilingA).rg;
-        xyB = NormalTextureB.Sample(SamplerLinearWrap, (positionXZ - directionB * distanceA * speedB) * tilingB).rg;
+        waves = SampleWaves(positionXZ, amplitude, dx, dy, true);
     }
 
-    // Filter by the projected footprint of each layer, including grazing views.
-    float2 dx = ddx(positionXZ);
-    float2 dy = ddy(positionXZ);
-    float footprintA = max(length(dx * tilingA), length(dy * tilingA));
-    float footprintB = max(length(dx * tilingB), length(dy * tilingB));
-    float2 detailWeight = 1.0 - smoothstep(0.02, 0.12, float2(footprintA, footprintB));
-    float2 strength = max(float2(NormalStrengthA, NormalStrengthB), 0.0);
-
-    // Transfer unresolved slope variance into the GGX distribution used by the sun and reflections.
-    float variance = 0.04 * dot(strength * strength, 1.0 - detailWeight * detailWeight);
+    // Convert the two-axis slope variance to GGX alpha squared. A quarter of
+    // the trace approximates the lobe core without matching the long GGX tails.
     float base = clamp(Roughness, 0.04, 1.0);
-    float alpha = base * base;
-    roughness = sqrt(sqrt(saturate(alpha * alpha + variance)));
-    xyA = (xyA * 2.0 - 1.0) * strength.x * detailWeight.x;
-    xyB = (xyB * 2.0 - 1.0) * strength.y * detailWeight.y;
-    float3 a = normalize(float3(xyA, sqrt(saturate(1.0 - dot(xyA, xyA)))));
-    float3 b = normalize(float3(xyB, sqrt(saturate(1.0 - dot(xyB, xyB)))));
+    roughness = sqrt(sqrt(saturate(base * base * base * base + 0.25 * waves.SlopeVariance)));
 
-    // Reorient detail onto the primary wave, then rotate the XZ wave plane onto the mesh.
-    float3 t = a + float3(0, 0, 1);
-    float3 u = b * float3(-1, -1, 1);
-    float3 wave = t * dot(t, u) / t.z - u;
-    float3 axis = normal + float3(0, 1, 0);
-    float3 detail = float3(-wave.x, wave.z, -wave.y);
-    return normalize(axis * dot(axis, detail) / max(axis.y, 0.0001) - detail);
+    // Product rule at the lake rim. Convert the screen derivatives of the fade to world XZ.
+    float2 df = float2(ddx(fade), ddy(fade));
+    float det = dx.x * dy.y - dx.y * dy.x;
+    if (abs(det) > 1.e-10 && fade > 0.001)
+    {
+        float2 gradient = (df.x * dy.yx - df.y * dx.yx) * float2(1, -1) / (det * fade);
+        waves.GradientX += gradient.x * waves.Offset;
+        waves.GradientZ += gradient.y * waves.Offset;
+    }
+    // Reconstruct from the rest plane so the mesh slope is applied only once.
+    return DeformedNormal(planeNormal, normalize(tangent.xyz), waves);
 }
 
 struct WaterRefractionSample
@@ -277,7 +302,7 @@ struct WaterRefractionSample
     bool HasBottom;
 };
 
-// Keep the mean water plane independent of Gerstner slopes and normal map detail.
+// Keep the mean water plane independent of FFT displacement and slopes.
 WaterRefractionSample GetWaterBottom(int3 pixel, float3 view, float3 surface, float3 planeNormal)
 {
     WaterRefractionSample sample = {};
@@ -405,7 +430,7 @@ float EvaluateShoreFoam(float2 positionXZ, float2 velocity, float3 planeNormal, 
 
     // Use the current already decoded for the normals. Keep the texture footprint independent of flow.
     float3 pattern;
-    if (FlowMode == WaterFlowMode.FlowMap)
+    if (IsOcean == 0 && FlowMode == WaterFlowMode.FlowMap)
     {
         float period = max(FlowPeriod, 0.01);
         float phase = frac(TimeParam / period);
@@ -476,7 +501,7 @@ float3 EvaluateWaterReceiver(int2 pixel, float3 position, float waterDepth, floa
     float2 driftA = velocity * (TimeParam * CausticsTiling);
     float2 driftB = driftA;
     float weight = 1.0;
-    if (FlowMode == WaterFlowMode.FlowMap)
+    if (IsOcean == 0 && FlowMode == WaterFlowMode.FlowMap)
     {
         float period = max(FlowPeriod, 0.01);
         float phase = frac(TimeParam / period);
@@ -488,11 +513,11 @@ float3 EvaluateWaterReceiver(int2 pixel, float3 position, float waterDepth, floa
 
     // R and G store focused flux at two wave scales. B distorts the finer pattern.
     float2 field = CausticsTexture.SampleGrad(SamplerLinearWrap, uv - driftA, gradX, gradY).rb;
-    if (FlowMode == WaterFlowMode.FlowMap)
+    if (IsOcean == 0 && FlowMode == WaterFlowMode.FlowMap)
         field = lerp(CausticsTexture.SampleGrad(SamplerLinearWrap, uv - driftB, gradX, gradY).rb, field, weight);
     float2 detailUV = uv + (field.y - 0.5) * float2(0.06, -0.04);
     float detail = CausticsTexture.SampleGrad(SamplerLinearWrap, detailUV - driftA * 0.63, gradX, gradY).g;
-    if (FlowMode == WaterFlowMode.FlowMap)
+    if (IsOcean == 0 && FlowMode == WaterFlowMode.FlowMap)
         detail = lerp(CausticsTexture.SampleGrad(SamplerLinearWrap, detailUV - driftB * 0.63, gradX, gradY).g, detail, weight);
 
     float focus = lerp(field.x, detail, 0.38);
@@ -558,7 +583,40 @@ WaterVertexOutput VS_Water(ModelInput input)
     if (input.Tangent.w != 0)
         output.WorldTangent.w *= -1.0;
     output.PlaneNormal = output.WorldNormal;
-    ApplyWaterWaves(output.RestPositionXZ, input.TexCoord, output.WorldPosition, output.WorldNormal, output.WorldTangent.xyz, output.Crest);
+    float2 geometryWeight = 1.0;
+    if (IsOcean != 0)
+    {
+        // Each origin is an even multiple of the cell size. Collapse odd vertices onto
+        // the parent lattice before either pass samples displacement, including corners.
+        float cell = world[0].x;
+        float3 eye = WaterView.GBuffer.ViewPos;
+        float cells = ObjectData.GeometrySize.x;
+        float morphEnd = min(cells * 0.46875, cells * 0.5 - 2.0);
+        float stride = round(cell / OceanCellSize);
+        float2 snap = float2(uint2(OceanGrid.zw) & (uint(2.0 * stride) - 1u));
+        float2 anchor = floor(eye.xz / 1024.0) * 1024.0;
+        float2 relative = (OceanGrid.xy - (eye.xz - anchor)) + (input.Position.xz * stride - snap) * OceanCellSize;
+        float height = abs(world[3].y - eye.y);
+        float distance = max(max(abs(relative.x), abs(relative.y)), height);
+        float morph = smoothstep(cells * 0.375, morphEnd, distance / cell);
+        // Match parent vertices in finest-grid units before scaling by a potentially
+        // fractional world size. Both sides of the seam then round identically.
+        float2 grid = input.Position.xz - frac(input.Position.xz * 0.5) * (2.0 * morph);
+        precise float2 local = OceanGrid.xy + (grid * stride - snap) * OceanCellSize;
+        relative = local - (eye.xz - anchor);
+        output.WorldPosition.xz = anchor + local;
+        output.PlaneNormal = output.WorldNormal = float3(0, 1, 0);
+        output.WorldTangent = float4(1, 0, 0, 1);
+
+        // All three periods divide 512 m. Reduce the common phase before interpolation
+        // to preserve short wavelengths far from the world origin.
+        output.RestPositionXZ = local + fmod(WaterView.WorldOriginXZ, 512.0);
+        distance = max(max(abs(relative.x), abs(relative.y)), height);
+        // Both sides of a seam evaluate identical weights. Pixel slopes remain active
+        // until the projected footprint transfers their variance to roughness.
+        geometryWeight = 1.0 - smoothstep(float2(128, 16), float2(256, 32), distance);
+    }
+    ApplyWaterWaves(output.RestPositionXZ, input.TexCoord, geometryWeight, output.WorldPosition, output.WorldNormal, output.WorldTangent.xyz, output.Crest);
     output.Position = mul(float4(output.WorldPosition, 1), ViewProjectionMatrix);
     return output;
 }
@@ -580,7 +638,7 @@ WaterSurfaceOutput PS_Water(WaterVertexOutput input)
 
     float roughness;
     float2 velocity;
-    float3 N = EvaluateWaterNormal(input.RestPositionXZ, geometricNormal, input.WorldTangent, input.TexCoord, roughness, velocity);
+    float3 N = EvaluateWaterNormal(input.RestPositionXZ, normalize(input.PlaneNormal), input.WorldTangent, input.TexCoord, roughness, velocity);
     float viewDepth = mul(float4(input.WorldPosition, 1), ViewMatrix).z;
     float3 planeNormal = normalize(input.PlaneNormal);
     // Water-side rays need the nearest displaced interface, not another air-to-water integral.
@@ -612,7 +670,8 @@ WaterSurfaceOutput PS_Water(WaterVertexOutput input)
         bottom.Ray = dot(deepRay, planeNormal) < 0.0 ? deepRay : ray;
     }
     float3 bed = input.WorldPosition - V * original.PathLength;
-    float foam = EvaluateShoreFoam(input.RestPositionXZ, velocity, planeNormal, bed, original.WaterDepth);
+    float2 shoreXZ = IsOcean != 0 ? input.WorldPosition.xz + WaterView.WorldOriginXZ : input.RestPositionXZ;
+    float foam = EvaluateShoreFoam(shoreXZ, velocity, planeNormal, bed, original.WaterDepth);
     foam = round(foam * 255.0) / 255.0;
     roughness = lerp(roughness, max(roughness, 0.88), foam);
 
@@ -666,9 +725,7 @@ WaterVertexOutput VS_WaterCoverage(ModelInput input)
 
 float4 PS_WaterCoverage(WaterVertexOutput input) : SV_Target0
 {
-    float roughness;
-    float2 velocity;
-    EvaluateWaterNormal(input.RestPositionXZ, normalize(input.WorldNormal), input.WorldTangent, input.TexCoord, roughness, velocity);
+    float2 velocity = WaterVelocity(normalize(input.PlaneNormal), input.WorldTangent, input.TexCoord);
     return float4(input.WorldPosition.y - WaterView.GBuffer.ViewPos.y, velocity, WaterIndex);
 }
 
@@ -822,6 +879,16 @@ float3 EvaluateWaterExit(int3 pixel, float2 uv, float3 surface, float3 ray, floa
     return lerp(air, reflected, saturate(fresnel));
 }
 
+// Interpolating the IDs first can produce a third valid ID at a shoreline or overlap.
+float WaterCoverageHeight(float2 uv, float fallback)
+{
+    float4 ids = WaterMap.GatherAlpha(SamplerPointClamp, uv);
+    if (all(ids == WaterIndex))
+        return WaterMap.SampleLevel(SamplerLinearClamp, uv, 0).x;
+    float4 nearest = WaterMap.SampleLevel(SamplerPointClamp, uv, 0);
+    return nearest.w == WaterIndex ? nearest.x : fallback;
+}
+
 float4 PS_Underwater(Quad_VS2PS input) : SV_Target0
 {
     // Sample the displaced surface over the near plane, including intersections
@@ -832,9 +899,7 @@ float4 PS_Underwater(Quad_VS2PS input) : SV_Target0
     float4 nearSample = WaterMap.SampleLevel(SamplerPointClamp, mapUV, 0);
     if (nearSample.w != WaterIndex || any(abs(mapUV - 0.5) >= 0.5))
         discard;
-    float4 smoothMedium = WaterMap.SampleLevel(SamplerLinearClamp, mapUV, 0);
-    if (smoothMedium.w == WaterIndex)
-        nearSample.x = smoothMedium.x;
+    nearSample.x = WaterCoverageHeight(mapUV, nearSample.x);
     float4 eye = WaterMap.SampleLevel(SamplerPointClamp, float2(0.5), 0);
     WaterMedium water = GetWaterMedium(float3(0, 1, 0));
     float nearDepth = nearSample.x - nearOffset.y;
@@ -850,8 +915,9 @@ float4 PS_Underwater(Quad_VS2PS input) : SV_Target0
         float3 direction = normalize(nearOffset);
         float2 texel = float2(0.125 / WaterView.MapSpan, 0);
         float2 pos = lerp(float2(0.5), mapUV, fraction);
-        float dx = WaterMap.SampleLevel(SamplerLinearClamp, pos + texel, 0).x - WaterMap.SampleLevel(SamplerLinearClamp, pos - texel, 0).x;
-        float dz = WaterMap.SampleLevel(SamplerLinearClamp, pos + texel.yx, 0).x - WaterMap.SampleLevel(SamplerLinearClamp, pos - texel.yx, 0).x;
+        float center = lerp(eye.x, nearSample.x, fraction);
+        float dx = WaterCoverageHeight(pos + texel, center) - WaterCoverageHeight(pos - texel, center);
+        float dz = WaterCoverageHeight(pos + texel.yx, center) - WaterCoverageHeight(pos - texel.yx, center);
         float3 N = normalize(float3(dx, -0.25, dz));
         if (dot(N, direction) >= 0.0)
             N = float3(0, -1, 0);

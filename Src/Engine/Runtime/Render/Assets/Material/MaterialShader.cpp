@@ -243,7 +243,8 @@ namespace SE
         for (ProgramState& state : m_Programs)
         {
             if (state.Name != programName || state.Instanced != params.UseInstancing ||
-                state.Description.CullMode != description.CullMode || state.VariantMembers.Count() != members.Count())
+                state.Description.CullMode != description.CullMode || state.Description.Wireframe != description.Wireframe ||
+                state.VariantMembers.Count() != members.Count())
             {
                 continue;
             }

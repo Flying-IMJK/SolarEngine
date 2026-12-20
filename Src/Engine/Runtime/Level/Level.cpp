@@ -405,7 +405,6 @@ namespace SE
             return true;
         }
 
-        Threading::ScopeLock lock(systemData->ScenesLock);
         return LoadScene(document, outScene);
     }
 
@@ -424,6 +423,8 @@ namespace SE
     bool LevelSystem::LoadScene(Json::Value& data, int32 engineBuild, Scene** outScene)
     {
         PROFILE_CPU_NAMED("Level.LoadScene");
+        // Both load paths must own the scene lock before releasing it for worker jobs.
+        Threading::ScopeLock lock(systemData->ScenesLock);
         if (outScene)
             *outScene = nullptr;
         LOG_INFO("Level", "Loading scene...");
@@ -637,7 +638,6 @@ namespace SE
         {
             PROFILE_CPU_NAMED("BeginPlay");
 
-            Threading::ScopeLock lock(systemData->ScenesLock);
             Level::Scenes.Add(scene);
             SceneBeginData beginData;
             scene->BeginPlay(&beginData);

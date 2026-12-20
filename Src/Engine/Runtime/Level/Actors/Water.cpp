@@ -1,6 +1,7 @@
 #include <Runtime/Level/Actors/Water.h>
 
 #include <Runtime/Core/Serialization/Serialization.h>
+#include <Runtime/Level/Actors/Ocean.h>
 #include <Runtime/Level/Scene/Scene.h>
 #include <Runtime/Render/Assets/Texture/TextureBase.h>
 #include <Runtime/Render/RenderContext.h>
@@ -12,19 +13,16 @@
 
 namespace SE
 {
-    Water::Water(const SpawnParams& params) : RenderActor(params)
+    WaterBody::WaterBody(const SpawnParams& params) : RenderActor(params)
     {
         // The surface can be behind the camera while the eye is submerged.
         m_DrawNoCulling = true;
         m_DrawCategory  = SceneRendering::SceneDraw;
-        Model.Changed.Bind<Water, &Water::UpdateBounds>(this);
-        Model.Loaded.Bind<Water, &Water::UpdateBounds>(this);
-        Material.Changed.Bind<Water, &Water::OnMaterialChanged>(this);
-        Material.Loaded.Bind<Water, &Water::OnMaterialLoaded>(this);
-        Model = AssetContent::LoadAsyncInternal<::SE::Model>(SE_TEXT("Assets/Models/plane"));
+        Material.Changed.Bind<WaterBody, &WaterBody::OnMaterialChanged>(this);
+        Material.Loaded.Bind<WaterBody, &WaterBody::OnMaterialLoaded>(this);
     }
 
-    MaterialInstance* Water::GetMaterialInstance() const
+    MaterialInstance* WaterBody::GetMaterialInstance() const
     {
         if (!m_MaterialInstance || !m_MaterialInstance->IsReady() || m_MaterialInstance->GetInfo().Domain != MaterialDomain::Water)
         {
@@ -33,13 +31,14 @@ namespace SE
         return m_MaterialInstance.Get();
     }
 
-    void Water::OnMaterialChanged()
+    void WaterBody::OnMaterialChanged()
     {
+        m_InitializeOcean  = TypeTryCast<Ocean>(this) != nullptr;
         m_MaterialInstance = nullptr;
         m_PendingOverrides.Clear();
     }
 
-    void Water::OnMaterialLoaded()
+    void WaterBody::OnMaterialLoaded()
     {
         if (!Material || !Material->IsLoaded() || !Material->IsReady() || Material->GetInfo().Domain != MaterialDomain::Water)
         {
@@ -56,6 +55,18 @@ namespace SE
             return;
         }
 
+        // Only seed a newly assigned material. An explicit empty override list must stay empty on reload.
+        if (m_InitializeOcean)
+        {
+            for (const Char* name : {SE_TEXT("Swells Amplitude"), SE_TEXT("Waves Amplitude"), SE_TEXT("Ripples Amplitude")})
+            {
+                auto parameter = m_MaterialInstance->Params.Get(StringView(name));
+                if (parameter && parameter->TrySetValue(Variant(1.0f)) == MaterialParameterSetResult::Success)
+                    parameter->SetIsOverride(true);
+            }
+            m_InitializeOcean = false;
+        }
+
         for (const ParameterOverride& item : m_PendingOverrides)
         {
             MaterialParameter* parameter = m_MaterialInstance->Params.Get(item.ParameterID);
@@ -64,16 +75,21 @@ namespace SE
             {
                 parameter->SetIsOverride(true);
             }
+            else
+            {
+                LOG_WARNING("Water", "Cannot apply water parameter override {0} on {1}.", item.ParameterID, GetName());
+            }
         }
         m_PendingOverrides.Clear();
     }
 
-    void Water::Serialize(SerializeContext& context)
+    void WaterBody::Serialize(SerializeContext& context)
     {
         Actor::Serialize(context);
-        SERIALIZE_GET_OTHER_OBJ(Water, context.otherObj);
-        SERIALIZE(Model);
+        SERIALIZE_GET_OTHER_OBJ(WaterBody, context.otherObj);
         SERIALIZE(Material);
+        if (m_InitializeOcean)
+            return;
 
         auto& stream = context.stream;
         stream.JKEY("Overrides");
@@ -147,10 +163,9 @@ namespace SE
         stream.EndArray();
     }
 
-    void Water::Deserialize(DeserializeContext& context)
+    void WaterBody::Deserialize(DeserializeContext& context)
     {
         Actor::Deserialize(context);
-        DESERIALIZE(Model);
         DESERIALIZE(Material);
         const auto overrides = SERIALIZE_FIND_MEMBER(context.stream, "Overrides");
         if (overrides == context.stream->MemberEnd() || !overrides->value.IsArray() || !Material)
@@ -158,6 +173,7 @@ namespace SE
             return;
         }
 
+        m_InitializeOcean = false;
         m_PendingOverrides.Clear();
         if (m_MaterialInstance)
         {
@@ -227,6 +243,46 @@ namespace SE
         OnMaterialLoaded();
     }
 
+    void WaterBody::RegisterWaterDraw(RenderContext& renderContext, MaterialInstance* instance, bool ocean)
+    {
+        // Resolve the first override by ID, in the same order as MaterialParams::Bind.
+        WaterDrawData water = {GetScene() ? GetScene()->Rendering.GetWaterSimulation() : nullptr, 0, ocean};
+        const Char* names[] = {SE_TEXT("Swells Amplitude"), SE_TEXT("Waves Amplitude"), SE_TEXT("Ripples Amplitude")};
+        for (uint32 i = 0; i < 3; ++i)
+        {
+            MaterialBase* material = instance;
+            auto parameter = material->Params.Get(StringView(names[i]));
+            while (parameter && material->IsMaterialInstance() && !parameter->GetIsOverride())
+            {
+                material  = static_cast<MaterialInstance*>(material)->GetBaseMaterial();
+                parameter = material ? material->Params.Get(parameter->GetParameterID()) : nullptr;
+            }
+            if (parameter && parameter->GetParameterType() == MaterialParameterType::Float && parameter->GetValue().AsFloat > 0)
+                water.Bands |= 1u << i;
+        }
+        renderContext.list->WaterDraws[static_cast<IMaterial*>(instance)] = water;
+    }
+
+    Water::Water(const SpawnParams& params) : WaterBody(params)
+    {
+        Model.Changed.Bind<Water, &Water::UpdateBounds>(this);
+        Model.Loaded.Bind<Water, &Water::UpdateBounds>(this);
+        Model = AssetContent::LoadAsyncInternal<::SE::Model>(SE_TEXT("Assets/Models/plane"));
+    }
+
+    void Water::Serialize(SerializeContext& context)
+    {
+        WaterBody::Serialize(context);
+        SERIALIZE_GET_OTHER_OBJ(Water, context.otherObj);
+        SERIALIZE(Model);
+    }
+
+    void Water::Deserialize(DeserializeContext& context)
+    {
+        WaterBody::Deserialize(context);
+        DESERIALIZE(Model);
+    }
+
     void Water::UpdateBounds()
     {
         if (Model && Model->IsLoaded() && Model->LODs.HasItems())
@@ -250,11 +306,16 @@ namespace SE
     void Water::OnEnable()
     {
         UpdateBounds();
+        WaterBody::OnEnable();
+    }
+
+    void WaterBody::OnEnable()
+    {
         GetScene()->Rendering.AddRender(this, m_SceneRenderingKey);
         Actor::OnEnable();
     }
 
-    void Water::OnDisable()
+    void WaterBody::OnDisable()
     {
         GetScene()->Rendering.RemoveRender(this, m_SceneRenderingKey);
         Actor::OnDisable();
@@ -266,7 +327,7 @@ namespace SE
         UpdateBounds();
     }
 
-    void Water::OnLayerChanged()
+    void WaterBody::OnLayerChanged()
     {
         Actor::OnLayerChanged();
         if (m_SceneRenderingKey != -1)
@@ -275,7 +336,7 @@ namespace SE
         }
     }
 
-    void Water::RenderDraw(RenderContextBatch& renderContextBatch)
+    void WaterBody::RenderDraw(RenderContextBatch& renderContextBatch)
     {
         RenderDraw(renderContextBatch.GetMainContext());
     }
@@ -296,6 +357,8 @@ namespace SE
             return;
         }
         lod = Model->ClampLODIndex(lod + view.ModelLODBias);
+        RegisterWaterDraw(renderContext, instance, false);
+
         Matrix world;
         GetLocalToWorldMatrix(world);
         view.GetWorldMatrix(world);

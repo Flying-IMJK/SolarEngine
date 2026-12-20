@@ -18,6 +18,16 @@
 
 namespace SE
 {
+    class WaterSimulation;
+    struct WaterDrawData
+    {
+        WaterSimulation* Provider;
+        uint32           Bands;
+        bool             IsOcean;
+        float            OceanCellSize = 0.0f;
+        Float4           OceanGrid = Float4::Zero;
+    };
+
     class PostFxVolume;
     class SceneRendering;
     struct RenderContextBatch;
@@ -338,6 +348,8 @@ namespace SE
         /// Draw calls list (for all draw passes).
         /// </summary>
         RenderListBuffer<DrawCall> DrawCalls;
+        // Water actors submit synchronously, each with its own virtual material.
+        Dictionary<IMaterial*, WaterDrawData> WaterDraws;
 
         /// <summary>
         /// Draw calls list with pre-batched instances (for all draw passes).

@@ -6,6 +6,7 @@
 
 namespace SE
 {
+    class WaterSimulation;
     class PostFxVolume;
     class RenderActor;
 
@@ -92,6 +93,11 @@ namespace SE
 		/// </summary>
 		void Clear();
 
+        void AddWaterSimulation(WaterSimulation* pSimulation);
+        void RemoveWaterSimulation(WaterSimulation* pSimulation);
+        // Called while the scene rendering lock is held for draw collection.
+        WaterSimulation* GetWaterSimulation() const { return m_WaterSimulations.IsEmpty() ? nullptr : m_WaterSimulations.Last(); }
+
         void AddPostFxVolume(PostFxVolume* pVolume);
         void RemovePostFxVolume(PostFxVolume* pVolume);
         void CollectPostFxVolumes(RenderContext& renderContext);
@@ -106,6 +112,7 @@ namespace SE
 		friend class ISceneRenderingListener;
 		List<ISceneRenderingListener*, InlinedAllocation<8>> m_Listeners;
         List<PostFxVolume*> m_PostFxVolumes;
+        List<WaterSimulation*> m_WaterSimulations;
 
 		List<BoundingFrustum> m_DrawFrustumsData;
 		RenderDraw* m_DrawListData = nullptr;

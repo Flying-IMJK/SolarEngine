@@ -1,7 +1,6 @@
 #include <Runtime/Render/RenderPass/GizmosPass.h>
 
 #if SE_EDITOR
-#include <Runtime/Core/Thread/Threading.h>
 #include <Runtime/Graphics/Base/GPUBuffer.h>
 #include <Runtime/Graphics/Base/RenderGeometry.h>
 #include <Runtime/Graphics/GPUContext.h>
@@ -115,7 +114,6 @@ namespace SE
         
         if (EnumHasAllFlags(task->ActorsSource, ActorsSources::Scenes))
         {
-            Threading::ScopeLock lock(Level::GetScenesLock());
             for (Scene* scene : Level::Scenes)
             {
                 CollectActor(context, draw, scene);

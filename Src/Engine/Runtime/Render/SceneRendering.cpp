@@ -7,6 +7,7 @@
 #include <Runtime/Core/Thread/Threading.h>
 #include <Runtime/Level/Actor.h>
 #include <Runtime/Level/Actors/PostFxVolume.h>
+#include <Runtime/Level/Actors/WaterSimulation.h>
 
 namespace SE
 {
@@ -113,6 +114,7 @@ namespace SE
 		}
 		m_Listeners.Clear();
         m_PostFxVolumes.Clear();
+        m_WaterSimulations.Clear();
 		for (auto& e : Actors)
 		{
 			e.Clear();
@@ -122,6 +124,23 @@ namespace SE
             e.Clear();
         }
 	}
+
+    void SceneRendering::AddWaterSimulation(WaterSimulation* pSimulation)
+    {
+        Threading::ScopeLock lock(Locker);
+        if (m_WaterSimulations.HasItems())
+        {
+            LOG_WARNING("Render", "Multiple WaterSimulation actors enabled. Last registered {0} takes precedence over {1}.",
+                        pSimulation->GetID(), m_WaterSimulations.Last()->GetID());
+        }
+        m_WaterSimulations.Add(pSimulation);
+    }
+
+    void SceneRendering::RemoveWaterSimulation(WaterSimulation* pSimulation)
+    {
+        Threading::ScopeLock lock(Locker);
+        m_WaterSimulations.RemoveKeepOrder(pSimulation);
+    }
 
     void SceneRendering::AddPostFxVolume(PostFxVolume* pVolume)
     {
@@ -137,7 +156,6 @@ namespace SE
 
     void SceneRendering::CollectPostFxVolumes(RenderContext& renderContext)
     {
-        Threading::ScopeLock lock(Locker);
         for (const auto* volume : m_PostFxVolumes)
         {
             volume->Collect(renderContext);

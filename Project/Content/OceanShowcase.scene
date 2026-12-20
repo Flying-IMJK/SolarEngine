@@ -1,0 +1,205 @@
+{
+	"ID": "6a83cb0195c14c1cb452822b1910dd4c",
+	"TypeID": 2155423824,
+	"Data": [
+		{
+			"ID": "6a83cb0195c14c1cb452822b1910dd4c",
+			"TypeName": "SE.Scene",
+			"TypeID": 2807480033,
+			"IsActive": true,
+			"Name": "OceanShowcase",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15
+		},
+		{
+			"ID": "b0b26ae923a14b1b8522dd1dff7f0f9b",
+			"TypeName": "SE.DirectionalLight",
+			"TypeID": 2908765324,
+			"ParentID": "6a83cb0195c14c1cb452822b1910dd4c",
+			"IsActive": true,
+			"Name": "Sun",
+			"Transform": {
+				"Orientation": {
+					"X": 0.3634791672229767,
+					"Y": -0.22430607676506042,
+					"Z": 0.09062553942203522,
+					"W": 0.8996425271034241
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15
+		},
+		{
+			"ID": "04871540477f4e7abf1942d7bf1f3c13",
+			"TypeName": "SE.Sky",
+			"TypeID": 3465779948,
+			"ParentID": "6a83cb0195c14c1cb452822b1910dd4c",
+			"IsActive": true,
+			"Name": "Sky",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"AtmosphereData": {}
+		},
+		{
+			"ID": "5ba56ac2373a4bd79c33ea8604c5243f",
+			"TypeName": "SE.SkyLight",
+			"TypeID": 1411715148,
+			"ParentID": "6a83cb0195c14c1cb452822b1910dd4c",
+			"IsActive": true,
+			"Name": "Sky Light",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"Source": 1
+		},
+		{
+			"ID": "4da5672a95384ba4b5d743af9af89069",
+			"TypeName": "SE.ExponentialHeightFog",
+			"TypeID": 680133003,
+			"ParentID": "6a83cb0195c14c1cb452822b1910dd4c",
+			"IsActive": true,
+			"Name": "Height Fog",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"FogData": {}
+		},
+		{
+			"ID": "7e65aa7a92d14aed9d8f741d012990ca",
+			"TypeName": "SE.WaterSimulation",
+			"TypeID": 2743457748,
+			"ParentID": "6a83cb0195c14c1cb452822b1910dd4c",
+			"IsActive": true,
+			"Name": "Water Simulation",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"WindSpeed": 10.0,
+			"WindDirection": 60.0,
+			"Fetch": 45000.0,
+			"PeakEnhancement": 3.3,
+			"DirectionalSpread": 0.5,
+			"TimeScale": 1.0,
+			"RandomSeed": 42,
+			"SwellsAmplitude": 1.0,
+			"SwellsChoppiness": 1.0,
+			"WavesAmplitude": 1.0,
+			"WavesChoppiness": 1.0,
+			"RipplesAmplitude": 1.0,
+			"RipplesChoppiness": 1.0,
+			"FoamThreshold": 0.4,
+			"FoamGeneration": 1.0,
+			"FoamDecay": 0.5
+		},
+		{
+			"ID": "a5029bc2bfd84bbf8b3b9c8297b8b533",
+			"TypeName": "SE.Ocean",
+			"TypeID": 3725124509,
+			"ParentID": "6a83cb0195c14c1cb452822b1910dd4c",
+			"IsActive": true,
+			"Name": "Ocean",
+			"Transform": {
+				"Orientation": {
+					"X": 0.0,
+					"Y": 0.0,
+					"Z": 0.0,
+					"W": 1.0
+				},
+				"Scale": {
+					"X": 1.0,
+					"Y": 1.0,
+					"Z": 1.0
+				}
+			},
+			"StaticFlags": 15,
+			"Material": "08df5ad1139a13086ffbd9bf8e9e04a9",
+			"Overrides": [
+				{
+					"ParameterID": "99e7a3b25ff343968c19918ffbaf6dab",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 1.0
+				},
+				{
+					"ParameterID": "46dbfb106f2e413480397d75485dbb3e",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 1.0
+				},
+				{
+					"ParameterID": "6ef466ee3c764aebbf53baebc56e9282",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 1.0
+				},
+				{
+					"ParameterID": "eac11d3f33cd430e93aabbcd253e17c2",
+					"Type": 3,
+					"TypeName": "float",
+					"Value": 1.0
+				}
+			]
+		}
+	]
+}

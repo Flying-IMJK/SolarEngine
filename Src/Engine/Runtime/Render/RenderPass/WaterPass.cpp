@@ -10,6 +10,7 @@
 #include <Runtime/Graphics/Shaders/GPUConstantBuffer.h>
 #include <Runtime/Graphics/Shaders/ShaderProgramInstance.h>
 #include <Runtime/Graphics/Textures/GPUTexture.h>
+#include <Runtime/Level/Actors/WaterSimulation.h>
 #include <Runtime/Render/RenderBuffers.h>
 #include <Runtime/Render/RenderContext.h>
 #include <Runtime/Render/RenderFeatures/ExponentialHeightFogRender.h>
@@ -71,6 +72,7 @@ namespace SE
             m_Shader->OnReloadingEvent.Unbind<WaterPass, &WaterPass::OnShaderReloading>(this);
         }
         OnShaderReloading(nullptr);
+        OceanGrid.Release();
         DeleteObjectSafe(m_WaterViewBuffer);
         m_Shader = nullptr;
         RendererPass<WaterPass>::Dispose();
@@ -147,11 +149,22 @@ namespace SE
 
         List<int32> surface;
         List<int32> coverage;
+        Dictionary<WaterSimulation*, uint32> requestedBands;
         for (int32 index : waterDrawList.Indices)
         {
             const DrawCall& draw = list.DrawCalls[index];
             const BoundingSphere bounds(draw.ObjectPosition, draw.ObjectRadius);
-            if (view.cullingFrustum.Intersects(bounds))
+            WaterDrawData water = {};
+            list.WaterDraws.TryGet(draw.Material, water);
+            bool visible = view.cullingFrustum.Intersects(bounds);
+            if (water.IsOcean)
+            {
+                // A distant ring's bounding sphere can enclose the whole camera frustum.
+                const float radius = draw.World.M11 * draw.Surface.GeometrySize.X * 0.5f;
+                const Float3 extent(radius + MaxWaveAmplitude, MaxWaveAmplitude, radius + MaxWaveAmplitude);
+                visible = view.cullingFrustum.Intersects(BoundingBox(bounds.Center - extent, bounds.Center + extent));
+            }
+            if (visible)
             {
                 surface.Add(index);
             }
@@ -161,9 +174,26 @@ namespace SE
             Float3 offset = view.Position - bounds.Center;
             offset.Y = Math::Max(offset.Y, 0.0f);
             const float radius = bounds.Radius + margin;
-            if (offset.LengthSquared() <= radius * radius)
+            bool nearWater = offset.LengthSquared() <= radius * radius;
+            if (water.IsOcean)
+            {
+                // Only the center and rings touching the local coverage map contribute underwater.
+                // Allow two cells of slack for grid snapping at the inner edge.
+                const float innerRadius = (draw.Surface.GeometrySize.X * 0.25f - 2.0f) * draw.World.M11;
+                const bool center = draw.Draw.StartIndex == 0;
+                nearWater = offset.Y <= MaxWaveAmplitude + margin &&
+                            (center || innerRadius <= MapSpan * 0.5f + MaxWaveAmplitude);
+            }
+            if (nearWater)
             {
                 coverage.Add(index);
+            }
+            if ((visible || nearWater) && water.Provider && water.Bands)
+            {
+                if (auto bands = requestedBands.TryGet(water.Provider))
+                    *bands |= water.Bands;
+                else
+                    requestedBands.Add(water.Provider, water.Bands);
             }
         }
 
@@ -183,6 +213,23 @@ namespace SE
         RENDER_TARGET_POOL_SET_NAME(sceneDepth, "Water.SceneDepth");
         GPUContext* gpu = renderContext.gpuContext;
         GPUTexture* depth = renderContext.buffers->DepthBuffer;
+
+        for (const auto& request : requestedBands)
+        {
+            request.Key->Simulation.Update(gpu, *request.Key, request.Value);
+        }
+        auto bindWaves = [&](IMaterial* material)
+        {
+            WaterDrawData water = {};
+            list.WaterDraws.TryGet(material, water);
+            material->GetProgram()->SetUInt(SE_TEXT("WaterDraw.IsOcean"), water.IsOcean ? 1u : 0u);
+            if (water.IsOcean)
+            {
+                material->GetProgram()->SetFloat(SE_TEXT("WaterDraw.OceanCellSize"), water.OceanCellSize);
+                material->GetProgram()->SetFloat4(SE_TEXT("WaterDraw.OceanGrid"), water.OceanGrid);
+            }
+            WaterSimulationRender::Bind(material->GetProgram(), water.Provider, water.Bands);
+        };
         {
             PROFILE_GPU_CPU("PrepareWater");
             // Preserve the original opaque depth for every surface, including overlapping meshes.
@@ -200,9 +247,9 @@ namespace SE
         }
 
         // Sample the displaced mesh at the lake grid spacing, with a texel centered on the eye.
-        constexpr int32 size = 1025;
+        constexpr int32 size = MapSize;
         WaterViewData   data = {};
-        data.MapSpan         = size * 0.125f;
+        data.MapSpan         = MapSpan;
         GBufferPass::SetInputs(view, data.GBuffer);
         data.IsOrthographic   = view.IsOrthographicProjection();
         data.WorldOriginXZ    = Float2(view.Origin.X, view.Origin.Z);
@@ -235,6 +282,8 @@ namespace SE
         const DrawPass previous = view.Pass;
         Function<void(IMaterial*)> prepareDraw = [&](IMaterial* pMaterial)
         {
+            if (EnumHasAllFlags(view.Pass, DrawPass::WaterSurface))
+                bindWaves(pMaterial);
             ShaderProgramInstance* program = pMaterial->GetProgram();
             program->SetConstantBuffer(SE_TEXT("WaterView"), m_WaterViewBuffer);
             program->SetTexture(SE_TEXT("SceneColorWithoutWater"), pInput->View());
@@ -303,6 +352,7 @@ namespace SE
                 gpu->SetRenderTarget(ToSpan(target, ARRAY_SIZE(target)), mapDepth->View());
                 Function<void(IMaterial*)> prepareCoverage = [&](IMaterial* pMaterial)
                 {
+                    bindWaves(pMaterial);
                     auto program = pMaterial->GetProgram();
                     program->SetConstantBuffer(SE_TEXT("WaterView"), m_WaterViewBuffer);
                     program->SetFloat(SE_TEXT("WaterDraw.WaterIndex"), static_cast<float>(materials.Find(pMaterial) + 1));
@@ -326,6 +376,8 @@ namespace SE
                         continue;
                     }
                     prepareDraw(material);
+                    const auto water = list.WaterDraws.TryGet(material);
+                    program->SetUInt(SE_TEXT("WaterDraw.IsOcean"), water && water->IsOcean ? 1u : 0u);
                     program->SetFloat(SE_TEXT("WaterDraw.WaterIndex"), static_cast<float>(i + 1));
                     program->SetFloat(SE_TEXT("ViewData.TimeParam"), params.timeParam);
                     program->SetUniform(SE_TEXT("ViewData.ViewMatrix"), &view.View, sizeof(Matrix));

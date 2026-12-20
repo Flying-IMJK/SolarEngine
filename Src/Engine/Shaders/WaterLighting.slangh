@@ -157,16 +157,16 @@ float3 IntegrateUnderwater(WaterMedium medium, float3 radiance, float3 origin, f
 }
 
 // A shallow wave spreads the illuminated layer across a wider part of the crest.
-// Limit the effective path to the distance from a peak to the mean water level.
+// Estimate the local slope from the displaced mesh relative to the original water plane.
 float3 EvaluateWaveScattering(WaterMedium medium, float3 deep, float3 geometricNormal, float3 V, float crest, float visibility)
 {
     if (crest <= 0.0)
         return deep;
 
-    float wavelength = max(WaveLength, 1.0);
-    float slope = (2.0 * PI) * min(WaveAmplitude, WaterView.MaxWaveAmplitude) / wavelength;
+    float cosSlope = saturate(dot(geometricNormal, medium.PlaneNormal));
+    float slope = sqrt(saturate(1.0 - cosSlope * cosSlope)) / max(cosSlope, 0.01);
     float thickness = max(WaveThickness, 0.0) * lerp(1.0, 0.2, crest);
-    thickness = min(0.25 * wavelength, thickness * rsqrt(max(slope, 0.01)));
+    thickness = min(WaterView.MaxWaveAmplitude, thickness * rsqrt(max(slope, 0.01)));
     if (medium.CosLight <= 0.0 || thickness <= 0.0)
         return deep;
 
