@@ -122,6 +122,7 @@ Texture2D GBuffer3;
 // GBuffer1 = [RGB] Normal, [A] Reserved
 // GBuffer2 = [R] Roughness, [G] Metalness, [B] Specular, [A] ShadingModel / 255
 // Foliage reuses GBuffer2 [G] TransmissionStrength, [B] Thickness
+// Water reuses GBuffer1 [A] Underwater, GBuffer2 [G] Foam, [B] sqrt(environment reflection weight)
 // GBuffer3 = [RGB] Subsurface color, [A] Opacity (Subsurface only)
 
 #endif

@@ -294,7 +294,7 @@ float3 SampleEnvironment(float3 direction, float lod)
                 Environment.SampleLevel(SamplerLinearClamp, direction, ceil(lod)).rgb, frac(lod));
 }
 
-float3 EvaluateReflection(int2 pixel, float3 n, float3 v, float3 specularColor, float roughness)
+float3 SampleReflectionRadiance(int2 pixel, float3 n, float3 v, float roughness)
 {
     float3 skyRadiance = 0;
     if (lighting.HasSky != 0)
@@ -307,7 +307,12 @@ float3 EvaluateReflection(int2 pixel, float3 n, float3 v, float3 specularColor, 
     float4 ssr = 0;
     if (lighting.HasSSR != 0)
         ssr = SSRResult.Load(int3(pixel, 0));
-    float3 incident = ssr.rgb + (1.0 - ssr.a) * skyRadiance;
+    return ssr.rgb + (1.0 - ssr.a) * skyRadiance;
+}
+
+float3 EvaluateReflection(int2 pixel, float3 n, float3 v, float3 specularColor, float roughness)
+{
+    float3 incident = SampleReflectionRadiance(pixel, n, v, roughness);
     return incident * EnvBRDF(PreIntegratedGF, specularColor, roughness, saturate(dot(n, v)));
 }
 

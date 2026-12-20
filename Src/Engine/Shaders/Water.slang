@@ -48,9 +48,8 @@ float4 PS_WaterComposite(Quad_VS2PS input) : SV_Target0
         v = -lighting.ViewDirection;
     }
 
-    float bedDepth = GetViewPos(lighting.GBuffer, input.TexCoord, SceneDepth.Load(pixel)).z;
-    float shore = smoothstep(0.0, 0.5, bedDepth - surface.z);
-    float3 specular = EvaluateReflection(pixel.xy, n, v, WaterF0, attributes.r);
-    float foam = attributes.g;
-    return float4(specular * (shore * (1.0 - foam)), 0);
+    // WaterSurface already evaluated the interface BRDF and shoreline fade.
+    float reflectionWeight = attributes.b * attributes.b;
+    float3 incident = SampleReflectionRadiance(pixel.xy, n, v, attributes.r);
+    return float4(incident * (reflectionWeight * (1.0 - attributes.g)), 0);
 }

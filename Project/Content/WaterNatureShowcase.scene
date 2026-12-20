@@ -42342,23 +42342,25 @@
 			"Material": "08df5ad1139a13086ffbd9bf8e9e04a9",
 			"Overrides": [
 				{
-					"ParameterID": "08df5ad115657983709b885a8f3db34f",
-					"Type": 5,
-					"TypeName": "vector<float,3>",
+					"ParameterID": "08df5bc744c678e983a216d4a6cf88c5",
+					"Type": 7,
+					"TypeName": "vector<float,4>",
 					"Value": {
-						"X": 0.47,
-						"Y": 0.17,
-						"Z": 0.212
+						"R": 0.47,
+						"G": 0.17,
+						"B": 0.212,
+						"A": 1.0
 					}
 				},
 				{
-					"ParameterID": "08df5ad115682c49709b8fef8f3dbae5",
-					"Type": 5,
-					"TypeName": "vector<float,3>",
+					"ParameterID": "08df5bc744c948fc83a216f6a6cf88e7",
+					"Type": 7,
+					"TypeName": "vector<float,4>",
 					"Value": {
-						"X": 0.009,
-						"Y": 0.041,
-						"Z": 0.041
+						"R": 0.009,
+						"G": 0.041,
+						"B": 0.041,
+						"A": 1.0
 					}
 				},
 				{
@@ -42432,23 +42434,25 @@
 			"Material": "08df5ad1139a13086ffbd9bf8e9e04a9",
 			"Overrides": [
 				{
-					"ParameterID": "08df5ad115657983709b885a8f3db34f",
-					"Type": 5,
-					"TypeName": "vector<float,3>",
+					"ParameterID": "08df5bc744c678e983a216d4a6cf88c5",
+					"Type": 7,
+					"TypeName": "vector<float,4>",
 					"Value": {
-						"X": 0.47,
-						"Y": 0.17,
-						"Z": 0.212
+						"R": 0.47,
+						"G": 0.17,
+						"B": 0.212,
+						"A": 1.0
 					}
 				},
 				{
-					"ParameterID": "08df5ad115682c49709b8fef8f3dbae5",
-					"Type": 5,
-					"TypeName": "vector<float,3>",
+					"ParameterID": "08df5bc744c948fc83a216f6a6cf88e7",
+					"Type": 7,
+					"TypeName": "vector<float,4>",
 					"Value": {
-						"X": 0.009,
-						"Y": 0.041,
-						"Z": 0.041
+						"R": 0.009,
+						"G": 0.041,
+						"B": 0.041,
+						"A": 1.0
 					}
 				},
 				{

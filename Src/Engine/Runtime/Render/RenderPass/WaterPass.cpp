@@ -28,7 +28,7 @@ namespace SE
         LightData       DirectionalLight;
         LightShadowData DirectionalLightShadow;
         Float3          SkyLightColor;
-        float           SkyPadding;
+        uint32          HasReflections;
         uint32          HasDirectionalLight;
         uint32          HasDirectionalShadow;
         uint32          HasSkyLight;
@@ -226,6 +226,10 @@ namespace SE
             data.SkyLightColor = env.Color;
             data.HasSkyLight   = 1;
         }
+        GPUTextureView* preIntegratedGF = skyLight.GetPreIntegratedGF();
+        const bool      canTrace        = !surface.IsEmpty() && renderContext.buffers->HZBSubmitted &&
+                                          renderContext.buffers->SSR->IsAllocated() && SSRPass::Instance().IsReady();
+        data.HasReflections = preIntegratedGF && (data.HasSkyLight || canTrace);
         gpu->UpdateCB(m_WaterViewBuffer, &data);
 
         const DrawPass previous = view.Pass;
@@ -237,6 +241,7 @@ namespace SE
             program->SetTexture(SE_TEXT("SceneDepthWithoutWater"), sceneDepth->View());
             program->SetTexture(SE_TEXT("SceneBaseColorWithoutWater"), renderContext.buffers->GBuffer0->View());
             program->SetTexture(SE_TEXT("DiffuseSH"), diffuseSH);
+            program->SetTexture(SE_TEXT("WaterPreIntegratedGF"), preIntegratedGF);
             program->SetTexture(SE_TEXT("ShadowMapDir"), shadowMap);
             program->SetSampler(SE_TEXT("ShadowSamplerPCF"), shadowSampler);
         };
@@ -257,17 +262,18 @@ namespace SE
             gpu->ResetRenderTarget();
 
             // Trace from the nearest water layer against the original opaque hierarchy and HDR.
-            ssr = SSRPass::Instance().Render(renderContext, pInput, SSRSurface::Water);
-            if (skyLight.GetPreIntegratedGF() && (ssr || env.Published >= 0))
+            if (canTrace)
+            {
+                ssr = SSRPass::Instance().Render(renderContext, pInput, SSRSurface::Water);
+            }
+            if (data.HasReflections)
             {
                 PROFILE_GPU_CPU("WaterComposite");
                 skyLight.BindReflections(renderContext, *m_Programs[WaterComposite], ssr);
-                m_Programs[WaterComposite]->SetTexture(SE_TEXT("SceneDepth"), sceneDepth->View());
                 gpu->SetRenderTarget(pOutput->View());
                 gpu->SetState(m_Pipelines[WaterComposite]);
                 gpu->DrawFullscreenTriangle(m_Programs[WaterComposite]);
                 gpu->ResetRenderTarget();
-                m_Programs[WaterComposite]->SetTexture(SE_TEXT("SceneDepth"), nullptr);
                 m_Programs[WaterComposite]->SetTexture(SE_TEXT("SSRResult"), nullptr);
             }
         }

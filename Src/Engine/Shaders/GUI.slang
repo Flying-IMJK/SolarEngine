@@ -24,6 +24,15 @@ struct BlurData
     float4 WeightAndOffsets[MAX_SAMPLES / 2];
 };
 
+struct PreviewData
+{
+    int MipLevel;
+    int ChannelMask;
+    int PointSampling;
+    int Padding;
+};
+
+ParameterBlock<PreviewData> previewData;
 ParameterBlock<Data> data;
 ParameterBlock<BlurData> blurData;
 Texture2D ImageTex;
@@ -42,6 +51,16 @@ SHADER_PROGRAM(ImagePoint,
 SHADER_PROGRAM(CubeImage,
 	PROGRAM_VS(VS),
 	PROGRAM_PS(PS_CubeImage)
+)
+
+SHADER_PROGRAM(TexturePreview,
+    PROGRAM_VS(VS),
+    PROGRAM_PS(PS_TexturePreview)
+)
+
+SHADER_PROGRAM(CubeTexturePreview,
+    PROGRAM_VS(VS),
+    PROGRAM_PS(PS_CubeTexturePreview)
 )
 
 SHADER_PROGRAM(Color, 
@@ -106,20 +125,68 @@ float4 PS_ImagePoint(VS2PS input) : SV_Target0
 }
 
 
-float4 PS_CubeImage(VS2PS input) : SV_Target0
+float3 CubePreviewDirection(float2 uv, out float coverage)
 {
-	PerformClipping(input);
-
-	float2 position = input.TexCoord * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    float2 position = uv * float2(2.0, -2.0) + float2(-1.0, 1.0);
 	float radiusSquared = dot(position, position);
 	float radius = sqrt(radiusSquared);
-	float coverage = saturate((1.0 - radius) / max(fwidth(radius), 0.0001));
+	coverage = saturate((1.0 - radius) / max(fwidth(radius), 0.0001));
 
 	// Reconstruct the visible hemisphere and reflect a fixed camera ray into the cube map.
 	float3 normal = float3(position, sqrt(saturate(1.0 - radiusSquared)));
-	float3 direction = reflect(float3(0.0, 0.0, -1.0), normal);
+	return reflect(float3(0.0, 0.0, -1.0), normal);
+}
+
+float4 PS_CubeImage(VS2PS input) : SV_Target0
+{
+    PerformClipping(input);
+    float coverage;
+    float3 direction = CubePreviewDirection(input.TexCoord, coverage);
 	float3 color = CubeTex.Sample(SamplerLinearClamp, direction).rgb * input.Color.rgb;
 	return float4(color, coverage * input.Color.a);
+}
+
+float4 PreviewChannels(float4 texel)
+{
+    int mask = previewData.ChannelMask;
+    if (mask == 1 || mask == 2 || mask == 4 || mask == 8)
+    {
+        float value = mask == 1 ? texel.r : mask == 2 ? texel.g : mask == 4 ? texel.b : texel.a;
+        return float4(value.xxx, 1.0);
+    }
+
+    return float4((mask & 1) ? texel.r : 0.0, (mask & 2) ? texel.g : 0.0,
+                  (mask & 4) ? texel.b : 0.0, (mask & 8) ? texel.a : 1.0);
+}
+
+float4 PS_TexturePreview(VS2PS input) : SV_Target0
+{
+    PerformClipping(input);
+    int mip = previewData.MipLevel;
+    bool point = previewData.PointSampling != 0;
+    float4 texel;
+    if (mip < 0)
+        texel = point ? ImageTex.Sample(SamplerPointClamp, input.TexCoord) : ImageTex.Sample(SamplerLinearClamp, input.TexCoord);
+    else
+        texel = point ? ImageTex.SampleLevel(SamplerPointClamp, input.TexCoord, mip) : ImageTex.SampleLevel(SamplerLinearClamp, input.TexCoord, mip);
+    return PreviewChannels(texel) * input.Color;
+}
+
+float4 PS_CubeTexturePreview(VS2PS input) : SV_Target0
+{
+    PerformClipping(input);
+    float coverage;
+    float3 direction = CubePreviewDirection(input.TexCoord, coverage);
+    int mip = previewData.MipLevel;
+    bool point = previewData.PointSampling != 0;
+    float4 texel;
+    if (mip < 0)
+        texel = point ? CubeTex.Sample(SamplerPointClamp, direction) : CubeTex.Sample(SamplerLinearClamp, direction);
+    else
+        texel = point ? CubeTex.SampleLevel(SamplerPointClamp, direction, mip) : CubeTex.SampleLevel(SamplerLinearClamp, direction, mip);
+    float4 color = PreviewChannels(texel) * input.Color;
+    color.a *= coverage;
+    return color;
 }
 
 float4 PS_Color(VS2PS input) : SV_Target0

@@ -1,0 +1,210 @@
+#ifndef __WATER_LIGHTING__
+#define __WATER_LIGHTING__
+
+// The plane normal describes the mean interface. Detail normals only bend the view ray.
+struct WaterMedium
+{
+    float3 PlaneNormal;
+    float3 Extinction;
+    float3 Albedo;
+    float3 Sky;
+    float3 Sun;
+    float3 LightRay;
+    float CosLight;
+};
+
+WaterMedium GetWaterMedium(float3 planeNormal)
+{
+    WaterMedium medium = {};
+    medium.PlaneNormal = planeNormal;
+    float3 sigmaS = max(Scattering.rgb, 0.0);
+    medium.Extinction = max(Absorption.rgb, 0.0) + sigmaS;
+    medium.Albedo = sigmaS / select(medium.Extinction > 0.0, medium.Extinction, 1.0);
+    if (WaterView.HasSkyLight != 0)
+    {
+        // DiffuseSH already contains the cosine convolution divided by pi.
+        // The first-order basis is stored in Y, Z, X order by SkyLight.
+        float3 sky = DiffuseSH.Load(int3(0, 0, 0)).rgb * 0.282095;
+        sky += 0.488603 * (planeNormal.y * DiffuseSH.Load(int3(1, 0, 0)).rgb
+                         + planeNormal.z * DiffuseSH.Load(int3(2, 0, 0)).rgb
+                         + planeNormal.x * DiffuseSH.Load(int3(3, 0, 0)).rgb);
+        medium.Sky = max(sky, 0.0) * WaterView.SkyLightColor;
+    }
+
+    float NoL = saturate(dot(planeNormal, WaterView.DirectionalLight.Direction));
+    if (WaterView.HasDirectionalLight != 0 && NoL > 0.0)
+    {
+        medium.LightRay = refract(-WaterView.DirectionalLight.Direction, planeNormal, 1.0 / 1.333);
+        medium.CosLight = dot(-medium.LightRay, planeNormal);
+        medium.Sun = WaterView.DirectionalLight.Color * (1.0 - F_Schlick(WaterF0, NoL));
+    }
+    return medium;
+}
+
+float WaterPhase(float mu, float g)
+{
+    g = clamp(g, -0.99, 0.99);
+    float denominator = 1.0 + g * g - 2.0 * g * clamp(mu, -1.0, 1.0);
+    return (1.0 - g * g) / (4.0 * PI * denominator * sqrt(denominator));
+}
+
+float EvaluateWaterShadow(float3 position, float viewDepth)
+{
+    if (WaterView.HasDirectionalShadow == 0)
+        return 1.0;
+    return SampleShadow(WaterView.DirectionalLight, WaterView.DirectionalLightShadow, ShadowMapDir, position, viewDepth);
+}
+
+// Sample the two halves of the lit segment. The camera and solar optical
+// distances have a constant combined slope, even on rays rising towards an exit.
+float2 WaterVolumeVisibility(WaterMedium medium, float3 origin, float3 ray, float distanceInWater, float depthSlope)
+{
+    if (WaterView.HasDirectionalShadow == 0 || medium.CosLight <= 0.0 || distanceInWater <= 0.0)
+        return 1.0;
+
+    float extinction = dot(medium.Extinction, float3(0.2126, 0.7152, 0.0722));
+    float rate = extinction * (1.0 + depthSlope / medium.CosLight);
+    // Ignore the tail beyond four optical depths. On a rising ray the brighter
+    // end can be at the exit, so anchor the interval there instead.
+    float span = min(distanceInWater, 4.0 / max(abs(rate), 1.e-6));
+    float start = rate < 0.0 ? distanceInWater - span : 0.0;
+    float3 a = origin + ray * (start + 0.25 * span);
+    float3 b = origin + ray * (start + 0.75 * span);
+    float va = EvaluateWaterShadow(a, mul(float4(a, 1), ViewMatrix).z);
+    float vb = EvaluateWaterShadow(b, mul(float4(b, 1), ViewMatrix).z);
+    float nearWeight = rcp(1.0 + exp(-0.5 * rate * span));
+    // Higher orders use a broader average, retaining full occlusion in umbra.
+    return float2(lerp(vb, va, nearWeight), 0.5 * (va + vb));
+}
+
+// Integral of extinction times combined camera and incident transmittance.
+// Factor out the smaller optical distance to avoid positive exponents on rising rays.
+float3 WaterPathIntegral(float3 extinction, float lengthInWater, float startDepth, float endDepth,
+                         float lightScale, float depthSlope, bool deepWater)
+{
+    if (deepWater)
+        return rcp(1.0 + depthSlope * lightScale);
+
+    float nearPath = startDepth * lightScale;
+    float farPath = lengthInWater + endDepth * lightScale;
+    float3 delta = extinction * abs(farPath - nearPath);
+    float3 ratio = (1.0 - exp(-delta)) / max(delta, 1.e-5);
+    ratio = select(delta < 0.001, 1.0 - 0.5 * delta, ratio);
+    return extinction * lengthInWater * exp(-extinction * min(nearPath, farPath)) * ratio;
+}
+
+// Oz octaves reduce extinction on the light path only. Bound the sum of
+// phase-integrated weights per channel, preserving the first order and HG peaks.
+float3 IntegrateWaterSun(WaterMedium medium, float3 ray, float lengthInWater, float startDepth, float endDepth,
+                         float3 scatterWeight, float depthSlope, bool deepWater, float2 visibility)
+{
+    if (medium.CosLight <= 0.0)
+        return 0;
+
+    float mu = dot(medium.LightRay, -ray);
+    float g = clamp(PhaseG, -0.99, 0.99);
+    float lightScale = rcp(medium.CosLight);
+    float3 contribution = medium.Albedo;
+    float3 octaveWeight = 0.5 * sqrt(saturate(scatterWeight));
+    float3 remaining = scatterWeight;
+    float3 result = 0;
+    UNROLL
+    for (int octave = 0; octave < 3; ++octave)
+    {
+        float3 integral = WaterPathIntegral(medium.Extinction, lengthInWater, startDepth, endDepth, lightScale, depthSlope, deepWater);
+        float3 weight = min(contribution * integral, remaining);
+        remaining -= weight;
+        result += weight * WaterPhase(mu, g) * (octave == 0 ? visibility.x : visibility.y);
+        lightScale *= 0.5;
+        contribution *= octaveWeight;
+        g *= 0.5;
+    }
+    return result;
+}
+
+// Receivers already include mean incident transmission. The volume uses the
+// actual camera segment and attenuates the sky and sun along their own paths.
+float3 IntegrateWaterVolume(WaterMedium medium, float3 radiance, float3 origin, float3 ray, float lengthInWater,
+                            float startDepth, float endDepth, bool deepWater, out float3 sunScattering)
+{
+    float3 opticalDepth = medium.Extinction * lengthInWater;
+    float3 transmission = deepWater ? 0 : exp(-opticalDepth);
+    // Avoid cancellation in the first millimetres of a shallow or near-plane crossing.
+    float3 loss = select(opticalDepth < 0.001, opticalDepth * (1.0 - 0.5 * opticalDepth), 1.0 - transmission);
+    float3 scatterWeight = medium.Albedo * (deepWater ? 1.0 : loss);
+    float depthSlope = deepWater ? saturate(dot(-ray, medium.PlaneNormal)) : (endDepth - startDepth) / max(lengthInWater, 1.e-6);
+    float2 visibility = WaterVolumeVisibility(medium, origin, ray, lengthInWater, depthSlope);
+    sunScattering = IntegrateWaterSun(medium, ray, lengthInWater, startDepth, endDepth, scatterWeight, depthSlope, deepWater, visibility);
+    float3 volume = radiance * transmission;
+    if (WaterView.HasSkyLight != 0)
+    {
+        // Approximate the upper hemisphere by its cosine-weighted mean incident
+        // cosine (2/3), refracted into water. The cosine-weighted mean of (1-cos)^5 is 1/21.
+        const float skyScale = rsqrt(1.0 - (5.0 / 9.0) / (1.333 * 1.333));
+        float3 skyTransmission = (1.0 - WaterF0) * (20.0 / 21.0);
+        float3 skyIntegral = WaterPathIntegral(medium.Extinction, lengthInWater, startDepth, endDepth, skyScale, depthSlope, deepWater);
+        volume += 0.5 * medium.Sky * skyTransmission * medium.Albedo * skyIntegral;
+    }
+    return volume;
+}
+
+float3 IntegrateUnderwater(WaterMedium medium, float3 radiance, float3 origin, float3 ray, float lengthInWater,
+                           float startDepth, float endDepth, bool deepWater)
+{
+    float3 sunScattering;
+    float3 volume = IntegrateWaterVolume(medium, radiance, origin, ray, lengthInWater, startDepth, endDepth, deepWater, sunScattering);
+    return volume + medium.Sun * sunScattering;
+}
+
+// A shallow wave spreads the illuminated layer across a wider part of the crest.
+// Limit the effective path to the distance from a peak to the mean water level.
+float3 EvaluateWaveScattering(WaterMedium medium, float3 deep, float3 geometricNormal, float3 V, float crest, float visibility)
+{
+    if (crest <= 0.0)
+        return deep;
+
+    float wavelength = max(WaveLength, 1.0);
+    float slope = (2.0 * PI) * min(WaveAmplitude, WaterView.MaxWaveAmplitude) / wavelength;
+    float thickness = max(WaveThickness, 0.0) * lerp(1.0, 0.2, crest);
+    thickness = min(0.25 * wavelength, thickness * rsqrt(max(slope, 0.01)));
+    if (medium.CosLight <= 0.0 || thickness <= 0.0)
+        return deep;
+
+    float3 L = WaterView.DirectionalLight.Direction;
+    float NoL = dot(geometricNormal, L);
+    float planeNoL = dot(medium.PlaneNormal, L);
+    float mu = dot(-V, L);
+    // Even in high sun a small wave has a far slope. Only admit that extra
+    // transmission when looking towards the horizontal projection of the sun.
+    float towardSun = saturate(dot(-V, L - medium.PlaneNormal * planeNoL));
+    float backFacing = max(saturate(-NoL), saturate(planeNoL - NoL) * towardSun);
+    float3 transmission = exp(-medium.Extinction * thickness);
+    float3 thinWeight = (1.0 - transmission) * saturate(WaveScatteringStrength * (1.0 - 0.5 * saturate(NoL)));
+    float3 backWeight = transmission * saturate(BacklitStrength * backFacing);
+
+    // Split the same directional budget between the deep volume and both crest lobes.
+    float3 deepWeight = 1.0 - crest * (thinWeight + backWeight);
+    float3 thin = crest * thinWeight * medium.Albedo * WaterPhase(mu, clamp(PhaseG, -0.8, 0.8));
+    float3 backlit = crest * backWeight * WaterPhase(mu, 0.65);
+    return deep * deepWeight + visibility * (thin + backlit);
+}
+
+float3 EvaluateWaterDirectSpecular(float3 N, float3 V, float roughness, float visibility)
+{
+    if (WaterView.HasDirectionalLight == 0)
+        return 0;
+    float3 L = WaterView.DirectionalLight.Direction;
+    float NoL = saturate(dot(N, L));
+    float NoV = saturate(dot(N, V));
+    if (NoL <= 0.0 || NoV <= 0.0)
+        return 0;
+
+    float3 H = normalize(V + L);
+    roughness = max(roughness, WaterView.DirectionalLight.MinRoughness);
+    float D = D_GGX(roughness, saturate(dot(N, H)));
+    float Vis = Vis_SmithGGXCorrelated(roughness, NoV, NoL);
+    float3 F = F_Schlick(WaterF0, saturate(dot(V, H)));
+    return WaterView.DirectionalLight.Color * (visibility * NoL * D * Vis) * F;
+}
+
+#endif
