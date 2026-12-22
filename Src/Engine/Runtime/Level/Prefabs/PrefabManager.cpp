@@ -1,20 +1,20 @@
 
-#include "PrefabManager.h"
+#include <Runtime/Level/Prefabs/PrefabManager.h>
 
 #include <Runtime/Core/Logging/Exceptions/ArgumentException.h>
-
-#include "Prefab.h"
-#include "Runtime/Core/Systems.h"
-#include "Runtime/Core/Logging/Exceptions/ArgumentNullException.h"
-#include "Runtime/Core/Platform/CriticalSection.h"
-#include "Runtime/Core/Profiler/ProfilerCPU.h"
-#include "Runtime/Core/Serialization/JsonTools.h"
-#include "Runtime/Core/Types/Collections/CollectionPoolCache.h"
-#include "Runtime/Level/ActorsCache.h"
-#include "Runtime/Level/Level.h"
-#include "Runtime/Level/SceneObjectsFactory.h"
-#include "Runtime/Level/SceneQuery.h"
-#include "Runtime/Resource/Importers/CreateJson.h"
+#include <Runtime/Core/Logging/Exceptions/ArgumentNullException.h>
+#include <Runtime/Core/Platform/CriticalSection.h>
+#include <Runtime/Core/Profiler/ProfilerCPU.h>
+#include <Runtime/Core/Scripting/Scripting.h>
+#include <Runtime/Core/Serialization/JsonTools.h>
+#include <Runtime/Core/Systems.h>
+#include <Runtime/Core/Types/Collections/CollectionPoolCache.h>
+#include <Runtime/Level/ActorsCache.h>
+#include <Runtime/Level/Level.h>
+#include <Runtime/Level/Prefabs/Prefab.h>
+#include <Runtime/Level/SceneObjectsFactory.h>
+#include <Runtime/Level/SceneQuery.h>
+#include <Runtime/Resource/Importers/CreateJson.h>
 
 namespace SE
 {
@@ -89,7 +89,7 @@ namespace SE
             Log::ArgumentNullException();
             return nullptr;
         }
-        if (prefab->WaitForLoaded())
+        if (!prefab->WaitForLoaded())
         {
             LOG_WARNING("Level", "Waiting for prefab asset be loaded failed. {0}", prefab->ToString());
             return nullptr;
@@ -124,8 +124,8 @@ namespace SE
         SceneObjectsFactory::Context context(modifier.Value);
 
         // Deserialize prefab objects
-        // auto prevIdMapping = Scripting::ObjectsLookupIdMapping.Get();
-        // Scripting::ObjectsLookupIdMapping.Set(&modifier.Value->IdsMapping);
+        auto* prevIdMapping = Scripting::ObjectsLookupIdMapping.Get();
+        Scripting::ObjectsLookupIdMapping.Set(&modifier->IdsMapping);
         for (int32 i = 0; i < dataCount; i++)
         {
             auto& stream = data[i];
@@ -133,7 +133,7 @@ namespace SE
             sceneObjects->At(i) = obj;
             if (obj)
             {
-                // obj->RegisterObject();
+                obj->RegisterObject();
             }
             else
             {
@@ -147,7 +147,7 @@ namespace SE
             // TODO: resave and force sync prefabs during game cooking so this step could be skipped in game
             SceneObjectsFactory::SetupPrefabInstances(context, prefabSyncData);
             SceneObjectsFactory::SynchronizeNewPrefabInstances(context, prefabSyncData);
-            // Scripting::ObjectsLookupIdMapping.Set(&modifier.Value->IdsMapping);
+            Scripting::ObjectsLookupIdMapping.Set(&modifier->IdsMapping);
         }
         for (int32 i = 0; i < dataCount; i++)
         {
@@ -158,7 +158,7 @@ namespace SE
                 SceneObjectsFactory::Deserialize(context, obj, stream);
             }
         }
-        // Scripting::ObjectsLookupIdMapping.Set(prevIdMapping);
+        Scripting::ObjectsLookupIdMapping.Set(prevIdMapping);
 
         // Synchronize prefab instances (prefab may have new objects added or some removed so deserialized instances need to synchronize with it)
         if (withSynchronization)
@@ -196,7 +196,7 @@ namespace SE
         {
             root->GetParent()->Children.Remove(root);
         }
-        root->SetParent(parent);
+        root->m_Parent = parent;
         if (parent)
         {
             parent->Children.Add(root);
@@ -456,7 +456,7 @@ namespace SE
             Log::Exception(SE_TEXT("Missing prefab asset."));
             return false;
         }
-        if (prefab->WaitForLoaded())
+        if (!prefab->WaitForLoaded())
         {
             Log::Exception(SE_TEXT("Failed to load prefab asset."));
             return false;
@@ -492,7 +492,7 @@ namespace SE
             {
                 SceneObject* obj = objects[i];
 
-                if (obj->GetPrefabID().IsValid() && FindPrefabLink(prefabId, obj->GetPrefabID()))
+                if (obj->GetPrefabID().IsValid() && !FindPrefabLink(prefabId, obj->GetPrefabID()))
                 {
                     hasLoopPrefabRef = true;
 
@@ -540,7 +540,7 @@ namespace SE
             Log::Exception(SE_TEXT("Missing prefab asset."));
             return false;
         }
-        if (prefab->WaitForLoaded())
+        if (!prefab->WaitForLoaded())
         {
             Log::Exception(SE_TEXT("Failed to load prefab asset."));
             return false;

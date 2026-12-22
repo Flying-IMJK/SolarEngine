@@ -74,13 +74,31 @@ namespace SE
     void SceneObjectsFactory::Context::SetupIdsMapping(const SceneObject* obj, ISerializeModifier* modifier) const
     {
         int32 instanceIndex;
-        if (ObjectToInstance.TryGet(obj->GetID(), instanceIndex) && instanceIndex != modifier->CurrentInstance)
+        if (!ObjectToInstance.TryGet(obj->GetID(), instanceIndex))
         {
-            // Apply the current prefab instance objects ids table to resolve references inside a prefab properly
+            return;
+        }
+
+        const auto& instance = Instances[instanceIndex];
+        if (instanceIndex != modifier->CurrentInstance)
+        {
             modifier->CurrentInstance = instanceIndex;
-            const auto& instance = Instances[instanceIndex];
             for (const auto& e : instance.IdsMapping)
+            {
                 modifier->IdsMapping[e.Key] = e.Value;
+            }
+        }
+
+        // A nested instance's own references take precedence over the outer prefab's mapping.
+        if (const auto* nested = instance.ObjectToNested.TryGet(obj->GetID()))
+        {
+            for (int32 index : *nested)
+            {
+                for (const auto& e : instance.Nested[index].IdsMapping)
+                {
+                    modifier->IdsMapping[e.Key] = e.Value;
+                }
+            }
         }
     }
 
@@ -206,7 +224,7 @@ namespace SE
                 LOG_WARNING("Level", "Missing prefab {0}.", prefabId);
                 return;
             }
-            if (prefab->WaitForLoaded())
+            if (!prefab->WaitForLoaded())
             {
                 LOG_WARNING("Level", "Failed to load prefab {0}.", prefab->ToString());
                 return;
@@ -313,9 +331,12 @@ namespace SE
             }
             const SceneObject* obj = data.SceneObjects[i];
             const UID id = obj ? obj->GetID() : JsonTools::GetGuid(stream, "ID");
-            auto prefab = AssetContent::LoadAsync<Prefab>(prefabId);
+
+            Prefab* prefab = AssetContent::Load<Prefab>(prefabId);
             if (!prefab)
+            {
                 continue;
+            }
 
             // Check if it's parent is in the same prefab
             int32 index;
@@ -339,19 +360,37 @@ namespace SE
             auto& prefabInstance = context.Instances[index];
             prefabInstance.IdsMapping[prefabObjectId] = id;
 
-            // Walk over nested prefabs to link any subobjects into this object (eg. if nested prefab uses cross-object references to link them correctly)
-            NESTED_PREFAB_WALK:
-                const DeserializeStream* prefabData;
-            if (prefab->ObjectsDataCache.TryGet(prefabObjectId, prefabData) && JsonTools::GetGuidIfValid(prefabObjectId, *prefabData, "PrefabObjectID"))
+            // Siblings from different copies of the same nested prefab can be interleaved in the clipboard.
+            UID nestedPrefabId;
+            while (prefab->GetNestedObject(prefabObjectId, nestedPrefabId, prefabObjectId))
             {
-                prefabId = JsonTools::GetGuid(*prefabData, "PrefabID");
-                prefab = AssetContent::LoadAsync<Prefab>(prefabId);
-                if (prefab && !prefab->WaitForLoaded())
+                prefab = AssetContent::Load<Prefab>(nestedPrefabId);
+                if (!prefab)
                 {
-                    // Map prefab object ID to the deserialized instance ID
-                    prefabInstance.IdsMapping[prefabObjectId] = id;
-                    goto NESTED_PREFAB_WALK;
+                    break;
                 }
+
+                int32 nestedIndex = -1;
+                if (const auto* parentInstances = prefabInstance.ObjectToNested.TryGet(parentId))
+                {
+                    for (int32 parentIndex : *parentInstances)
+                    {
+                        if (prefabInstance.Nested[parentIndex].Prefab == prefab)
+                        {
+                            nestedIndex = parentIndex;
+                            break;
+                        }
+                    }
+                }
+                if (nestedIndex == -1)
+                {
+                    nestedIndex                           = prefabInstance.Nested.Count();
+                    prefabInstance.Nested.AddOne().Prefab = prefab;
+                }
+
+                prefabInstance.ObjectToNested[id].Add(nestedIndex);
+                prefabInstance.Nested[nestedIndex].IdsMapping[prefabObjectId] = id;
+                prefabInstance.IdsMapping[prefabObjectId]                     = id;
             }
         }
     }
@@ -410,7 +449,7 @@ namespace SE
                     }
 
                     // Register object
-                    // root->RegisterObject();
+                    root->RegisterObject();
                     data.SceneObjects.Add(root);
                     auto& newObj = data.NewObjects.AddOne();
                     newObj.Prefab = instance.Prefab;
@@ -423,8 +462,8 @@ namespace SE
 
                 // Update prefab root info
                 instance.RootId = id;
-                instance.RootIndex = -1;//data.SceneObjects.Find(Scripting::FindObject<SceneObject>(id));
-                ENGINE_ASSERT(instance.RootIndex != -1)
+                instance.RootIndex = data.SceneObjects.Find(TypeTryCast<SceneObject>(Scripting::TryFindObject(id)));
+                ENGINE_ASSERT(instance.RootIndex != -1);
 
                 // Remap removed prefab root into the current root (can be different type but is needed for proper hierarchy linkage)
                 instance.IdsMapping[prefabObjectId] = id;
@@ -464,7 +503,7 @@ namespace SE
                 LOG_WARNING("Level", "Missing prefab {0}.", prefabId);
                 continue;
             }
-            if (prefab->WaitForLoaded())
+            if (!prefab->WaitForLoaded())
             {
                 LOG_WARNING("Level", "Failed to load prefab {0}.", prefab->ToString());
                 continue;
@@ -500,7 +539,7 @@ namespace SE
                 LOG_WARNING("Level", "Missing prefab {0}.", prefabId);
                 continue;
             }
-            if (prefab->WaitForLoaded())
+            if (!prefab->WaitForLoaded())
             {
                 LOG_WARNING("Level", "Failed to load prefab {0}.", prefab->ToString());
                 continue;
@@ -523,7 +562,7 @@ namespace SE
                 data.Modifier->IdsMapping.TryGet(actualParentPrefabId, actualParentPrefabId);
 
                 // Find parent
-                const auto actualParent = nullptr; //Scripting::FindObject<Actor>(actualParentPrefabId);
+                Actor* actualParent = TypeTryCast<Actor>(Scripting::TryFindObject(actualParentPrefabId));
                 if (!actualParent)
                 {
                     LOG_WARNING("Level", "The actual parent is missing.");
@@ -570,7 +609,8 @@ namespace SE
             if (instance.FixRootParent && JsonTools::GetGuidIfValid(prefabStartParentId, prefabStartData, "ParentID"))
             {
                 auto* root = data.SceneObjects[instance.RootIndex];
-                const auto rootParent = nullptr; //Scripting::FindObject<Actor>(prefabStartParentId);
+                data.Modifier->IdsMapping.TryGet(prefabStartParentId, prefabStartParentId);
+                Actor* rootParent = TypeTryCast<Actor>(Scripting::TryFindObject(prefabStartParentId));
                 root->SetParent(rootParent, false);
             }
         }
@@ -670,7 +710,7 @@ namespace SE
         }
 
         // Register object
-        // child->RegisterObject();
+        child->RegisterObject();
         data.SceneObjects.Add(child);
         auto& newObj = data.NewObjects.AddOne();
         newObj.Prefab = prefab;

@@ -59,7 +59,8 @@ namespace SE
 		~Actor() override;
 
         /// <summary>
-        /// Serializes the supplied actors, without expanding their children. Returns empty data on failure.
+        /// Serializes the supplied actors on the main thread without expanding their children.
+        /// Linked actors store their differences from the prefab. Returns empty data on failure.
         /// </summary>
         SE_FUNCTION(API())
         static List<byte> ToBytes(const List<Actor*>& actors);
@@ -73,6 +74,7 @@ namespace SE
         /// <summary>
         /// Creates actors on the main thread using fresh IDs in serialized object order. Roots retain their original parent
         /// unless pasteParent is supplied; missing parents fall back to the first loaded scene.
+        /// A copied subtree keeps its link only if it starts at a prefab root, including a nested root.
         /// Returns an empty list on failure. Created objects are owned by their scene.
         /// </summary>
         SE_FUNCTION(API())
@@ -705,7 +707,10 @@ namespace SE
         void BeginPlay(SceneBeginData* data) override;
 		void EndPlay() override;
 
-		UID GetSceneObjectId() const override;
+        void LinkPrefab(const UID& prefabId, const UID& prefabObjectId) override;
+        void BreakPrefabLink() override;
+
+        UID GetSceneObjectId() const override;
 		void SetParent(Actor* value, bool canBreakPrefabLink = true) override;
 		int32 GetOrderInParent() const override;
 		void SetOrderInParent(int32 index) override;

@@ -17,564 +17,561 @@
 namespace SE
 {
     // Apply flow:
-// - collect all prefabs using this prefab (load and create default instances)
-// - serialize target actors (get actual changes including modifications and new objects or removed objects)
-// - cache prefab instances state
-// - create pure default instance and apply changes
-// - save pure default instance
-// - update prefab asset
-// - sync prefab instances
-// - sync nested prefabs
+    // - collect all prefabs using this prefab (load and create default instances)
+    // - serialize target actors (get actual changes including modifications and new objects or removed objects)
+    // - cache prefab instances state
+    // - create pure default instance and apply changes
+    // - save pure default instance
+    // - update prefab asset
+    // - sync prefab instances
+    // - sync nested prefabs
 
-// Sync flow:
-// - cache prefab instances state
-// - create pure default instance and apply local prefab changes
-// - save pure default instance
-// - update prefab asset
-// - sync prefab instances
-// - sync nested prefabs
+    // Sync flow:
+    // - cache prefab instances state
+    // - create pure default instance and apply local prefab changes
+    // - save pure default instance
+    // - update prefab asset
+    // - sync prefab instances
+    // - sync nested prefabs
 
-// Just typedef these monster things
-using SceneObjectsLookupCacheType = CollectionPoolCache<ActorsCache::ActorsLookupType>::ScopeCache;
-using SceneObjectsListCacheType = CollectionPoolCache<ActorsCache::SceneObjectsListType>::ScopeCache;
-using ISerializeModifierCacheType = CollectionPoolCache<ISerializeModifier, SerializeModifierCache::ISerializeModifierClearCallback>::ScopeCache;
-using IdToDataLookupType = Dictionary<UID, const DeserializeStream*>;
+    // Just typedef these monster things
+    using SceneObjectsLookupCacheType = CollectionPoolCache<ActorsCache::ActorsLookupType>::ScopeCache;
+    using SceneObjectsListCacheType = CollectionPoolCache<ActorsCache::SceneObjectsListType>::ScopeCache;
+    using ISerializeModifierCacheType = CollectionPoolCache<ISerializeModifier, SerializeModifierCache::ISerializeModifierClearCallback>::ScopeCache;
+    using IdToDataLookupType = Dictionary<UID, const DeserializeStream*>;
 
-struct AutoActorCleanup
-{
-    Actor* Ptr;
-
-    AutoActorCleanup(Actor* ptr)
+    struct AutoActorCleanup
     {
-        Ptr = ptr;
-    }
+        Actor* Ptr;
 
-    ~AutoActorCleanup()
-    {
-        Ptr->DeleteObject();
-    }
-};
-
-namespace
-{
-    Actor* FindActorWithPrefabObjectId(Actor* a, const UID& prefabObjectId)
-    {
-        if (a->GetPrefabObjectID() == prefabObjectId)
+        AutoActorCleanup(Actor* ptr)
         {
-            return a;
+            Ptr = ptr;
         }
 
-        for (int i = 0; i < a->GetChildrenCount(); i++)
+        ~AutoActorCleanup()
         {
-            auto c = a->GetChild(i);
-            auto r = FindActorWithPrefabObjectId(c, prefabObjectId);
-            if (r)
+            Ptr->DeleteObject();
+        }
+    };
+
+    namespace
+    {
+        Actor* FindActorWithPrefabObjectId(Actor* a, const UID& prefabObjectId)
+        {
+            if (a->GetPrefabObjectID() == prefabObjectId)
             {
-                return r;
+                return a;
             }
-        }
-        return nullptr;
-    }
-};
 
-/// <summary>
-/// The temporary data container for the prefab instance to restore its local changes after prefab synchronization.
-/// </summary>
-class PrefabInstanceData
-{
-public:
-    // Don't copy or anything
-    PrefabInstanceData()
-    {
-    }
-
-    PrefabInstanceData(const PrefabInstanceData&)
-    {
-#if BUILD_DEBUG
-        CRASH;
-#endif
-    }
-
-    PrefabInstanceData& operator=(const PrefabInstanceData&)
-    {
-#if BUILD_DEBUG
-        CRASH;
-#endif
-        return *this;
-    }
-
-    ~PrefabInstanceData()
-    {
-    }
-
-public:
-    /// <summary>
-    /// The prefab instance root actor.
-    /// </summary>
-    Actor* TargetActor;
-
-    /// <summary>
-    /// The cached order in parent of the target actor. Used to preserve it after prefab changes synchronization.
-    /// </summary>
-    int32 OrderInParent;
-
-    /// <summary>
-    /// The serialized array of scene objects from the prefab instance (the first item is a root actor).
-    /// </summary>
-    Json::Document Data;
-
-    /// <summary>
-    /// The mapping from prefab instance object id to serialized objects array index (in Data).
-    /// </summary>
-    Dictionary<UID, int32> PrefabInstanceIdToDataIndex;
-
-public:
-    typedef List<PrefabInstanceData> PrefabInstancesData;
-
-    /// <summary>
-    /// Collects all the valid prefab instances to update on prefab data synchronization.
-    /// </summary>
-    /// <param name="prefabInstancesData">The prefab instances data (result buffer).</param>
-    /// <param name="prefabId">The prefab asset identifier.</param>
-    /// <param name="defaultInstance">The default instance (prefab internal, can be null).</param>
-    /// <param name="targetActor">The target actor (optional actor to skip for counting, can be null).</param>
-    static void CollectPrefabInstances(PrefabInstancesData& prefabInstancesData, const UID& prefabId, Actor* defaultInstance, Actor* targetActor);
-
-    /// <summary>
-    /// Serializes all the prefab instances local changes to restore on prefab data synchronization.
-    /// </summary>
-    /// <param name="prefabInstancesData">The prefab instances data.</param>
-    /// <param name="tmpBuffer">The temporary json buffer (cleared before and after usage).</param>
-    /// <param name="prefab">Source prefab.</param>
-    static void SerializePrefabInstances(PrefabInstancesData& prefabInstancesData, Json::StringBuffer& tmpBuffer, const Prefab* prefab);
-
-    /// <summary>
-    /// Synchronizes the prefab instances by applying changes from the diff data and restoring the local changes captured by SerializePrefabInstances.
-    /// </summary>
-    /// <param name="prefabInstancesData">The prefab instances data.</param>
-    /// <param name="defaultInstance">The new default instance of the prefab.</param>
-    /// <param name="sceneObjects">The scene objects (temporary cache from defaultInstance).</param>
-    /// <param name="prefabId">The prefab asset identifier.</param>
-    /// <param name="prefabObjectIdToDiffData">The hash table that maps the prefab object id to json data for the given prefab object.</param>
-    /// <param name="newPrefabObjectIds">The collection of the new prefab objects ids added to prefab during changes synchronization or modifications apply.</param>
-    /// <returns>True if failed, otherwise false.</returns>
-    static bool SynchronizePrefabInstances(PrefabInstancesData& prefabInstancesData, Actor* defaultInstance, SceneObjectsListCacheType& sceneObjects, const UID& prefabId, const IdToDataLookupType& prefabObjectIdToDiffData, const List<UID>& newPrefabObjectIds);
-
-    /// <summary>
-    /// Synchronizes the prefab instances by applying changes from the diff data and restoring the local changes captured by SerializePrefabInstances.
-    /// </summary>
-    /// <param name="prefabInstancesData">The prefab instances data.</param>
-    /// <param name="defaultInstance">The new default instance of the prefab.</param>
-    /// <param name="sceneObjects">The scene objects (temporary cache from defaultInstance).</param>
-    /// <param name="prefabId">The prefab asset identifier.</param>
-    /// <param name="tmpBuffer">The temporary json buffer (cleared before and after usage).</param>
-    /// <param name="oldObjectsIds">Collection with ids of the objects (actors and scripts) from the prefab before changes apply. Used to find new objects or old objects and use this information during changes sync (eg. generate ids for the new objects to prevent ids collisions).</param>
-    /// <param name="newObjectIds">Collection with ids of the objects (actors and scripts) from the prefab after changes apply. Used to find new objects or old objects and use this information during changes sync (eg. generate ids for the new objects to prevent ids collisions).</param>
-    /// <returns>True if failed, otherwise false.</returns>
-    static bool SynchronizePrefabInstances(PrefabInstancesData& prefabInstancesData, Actor* defaultInstance, SceneObjectsListCacheType& sceneObjects, const UID& prefabId, Json::StringBuffer& tmpBuffer, const List<UID>& oldObjectsIds, const List<UID>& newObjectIds);
-
-    static void DeletePrefabObject(SceneObject* obj)
-    {
-        obj->SetParent(nullptr);
-        obj->DeleteObject();
-    }
-};
-
-void PrefabInstanceData::CollectPrefabInstances(PrefabInstancesData& prefabInstancesData, const UID& prefabId, Actor* defaultInstance, Actor* targetActor)
-{
-    Threading::ScopeLock lock(PrefabManager::PrefabsReferencesLocker);
-    if (PrefabManager::PrefabsReferences.ContainsKey(prefabId))
-    {
-        auto& instances = PrefabManager::PrefabsReferences[prefabId];
-        int32 usedCount = 0;
-        for (int32 instanceIndex = 0; instanceIndex < instances.Count(); instanceIndex++)
-        {
-            const auto instance = instances[instanceIndex];
-            /*if (EnumHasAnyFlags(instance->Flags, ObjectFlags::WasMarkedToDelete))
-                continue;*/
-            if (instance != defaultInstance && targetActor != instance/* && !targetActor->HasActorInHierarchy(instance)*/)
-                usedCount++;
-        }
-        prefabInstancesData.Resize(usedCount);
-        int32 dataIndex = 0;
-        for (int32 instanceIndex = 0; instanceIndex < instances.Count(); instanceIndex++)
-        {
-            // Skip default instance because it will be recreated, skip input actor because it needs just to be linked
-            Actor* instance = instances[instanceIndex];
-            /*if (EnumHasAnyFlags(instance->Flags, ObjectFlags::WasMarkedToDelete))
-                continue;*/
-            if (instance != defaultInstance && targetActor != instance/* && !targetActor->GetHasActorInHierarchy(instance)*/)
+            for (int i = 0; i < a->GetChildrenCount(); i++)
             {
-                auto& data = prefabInstancesData[dataIndex++];
-                data.TargetActor = instance;
-                data.OrderInParent = instance->GetOrderInParent();
-            }
-        }
-    }
-}
-
-void PrefabInstanceData::SerializePrefabInstances(PrefabInstancesData& prefabInstancesData, Json::StringBuffer& tmpBuffer, const Prefab* prefab)
-{
-    if (prefabInstancesData.IsEmpty())
-        return;
-    CollectionPoolCache<ActorsCache::SceneObjectsListType>::ScopeCache sceneObjects = ActorsCache::SceneObjectsListCache.Get();
-    sceneObjects->EnsureCapacity(prefab->ObjectsCount * 4);
-    for (int32 dataIndex = 0; dataIndex < prefabInstancesData.Count(); dataIndex++)
-    {
-        auto& instance = prefabInstancesData[dataIndex];
-
-        // Get scene objects in the prefab instance
-        sceneObjects->Clear();
-        SceneQuery::GetAllSerializableSceneObjects(instance.TargetActor, *sceneObjects.Value);
-
-        // TODO: could be optimized by doing serialization and changes restore only for scene objects with a prefab linkage to this prefab
-
-        // Serialize
-        tmpBuffer.Clear();
-        CompactJsonWriter writerObj(tmpBuffer);
-        JsonWriter& writer = writerObj;
-        writer.StartArray();
-        SerializeContext serializeContext(writer);
-        for (int32 i = 0; i < sceneObjects->Count(); i++)
-        {
-            SceneObject* obj = sceneObjects.Value->At(i);
-            Serialization::Serialize(serializeContext, obj);
-        }
-        writer.EndArray();
-
-        // Parse json to get DOM
-        {
-            PROFILE_CPU_NAMED("Json.Parse");
-            instance.Data.Parse(tmpBuffer.GetString(), tmpBuffer.GetSize());
-        }
-        if (instance.Data.HasParseError())
-        {
-            LOG_WARNING("Level", "Failed to parse serialized scene objects data.");
-            continue;
-        }
-
-        // Build acceleration table
-        instance.PrefabInstanceIdToDataIndex.EnsureCapacity(sceneObjects->Count() * 4);
-        for (int32 i = 0; i < sceneObjects->Count(); i++)
-        {
-            SceneObject* obj = sceneObjects.Value->At(i);
-            instance.PrefabInstanceIdToDataIndex[obj->GetSceneObjectId()] = i;
-        }
-    }
-    tmpBuffer.Clear();
-}
-
-bool PrefabInstanceData::SynchronizePrefabInstances(PrefabInstancesData& prefabInstancesData, Actor* defaultInstance, SceneObjectsListCacheType& sceneObjects, const UID& prefabId, const IdToDataLookupType& prefabObjectIdToDiffData, const List<UID>& newPrefabObjectIds)
-{
-    for (int32 instanceIndex = 0; instanceIndex < prefabInstancesData.Count(); instanceIndex++)
-    {
-        auto& instance = prefabInstancesData[instanceIndex];
-        ISerializeModifierCacheType modifier = SerializeModifierCache::Modifier.Get();
-        // Scripting::ObjectsLookupIdMapping.Set(&modifier.Value->IdsMapping);
-
-        // If prefab object root was changed during changes apply then update the TargetActor to point a valid object
-        Actor* oldTargetActor = instance.TargetActor;
-        if (!oldTargetActor/* || EnumHasAnyFlags(oldTargetActor->Flags, ObjectFlags::WasMarkedToDelete)*/)
-            continue;
-        Actor* newTargetActor = FindActorWithPrefabObjectId(instance.TargetActor, defaultInstance->GetID());
-        if (!newTargetActor)
-        {
-            LOG_ERROR("Level", "Missing root object {0} for prefab instance {1}", defaultInstance->ToString(), oldTargetActor->ToString());
-        }
-        else if (oldTargetActor != newTargetActor)
-        {
-            LOG_INFO("Level", "Changing root object of prefab instance from {0} to {1}", oldTargetActor->ToString(), newTargetActor->ToString());
-            newTargetActor->SetParent(oldTargetActor->GetParent(), true, false);
-            oldTargetActor->SetParent(newTargetActor, true, false);
-            instance.TargetActor = newTargetActor;
-        }
-
-        // Get scene objects in the prefab instance
-        sceneObjects->Clear();
-        SceneQuery::GetAllSerializableSceneObjects(instance.TargetActor, *sceneObjects.Value);
-
-        int32 existingObjectsCount = sceneObjects->Count();
-        modifier->IdsMapping.EnsureCapacity((existingObjectsCount + newPrefabObjectIds.Count()) * 4);
-
-        // Map prefab objects to the prefab instance objects
-        for (int32 i = 0; i < existingObjectsCount; i++)
-        {
-            SceneObject* obj = sceneObjects.Value->At(i);
-            if (obj->HasPrefabLink())
-            {
-                // Special case for nested prefabs if one of the objects in nested prefab gets reparented then prefab using it gets duplicated objects due to waterfall synchronization
-                if (modifier.Value->IdsMapping.ContainsKey(obj->GetPrefabObjectID()))
+                auto c = a->GetChild(i);
+                auto r = FindActorWithPrefabObjectId(c, prefabObjectId);
+                if (r)
                 {
-                    // Remove object
-                    LOG_INFO("Level", "Removing object {0} from instance {1} (prefab: {2})", obj->GetSceneObjectId(), instance.TargetActor->ToString(), prefabId);
-                    DeletePrefabObject(obj);
-                    sceneObjects.Value->RemoveAtKeepOrder(i);
-                    existingObjectsCount--;
-                    i--;
+                    return r;
+                }
+            }
+            return nullptr;
+        }
+    };
+
+    /// <summary>
+    /// The temporary data container for the prefab instance to restore its local changes after prefab synchronization.
+    /// </summary>
+    class PrefabInstanceData
+    {
+    public:
+        // Don't copy or anything
+        PrefabInstanceData()
+        {
+        }
+
+        PrefabInstanceData(const PrefabInstanceData&)
+        {
+#if BUILD_DEBUG
+            CRASH;
+#endif
+        }
+
+        PrefabInstanceData& operator=(const PrefabInstanceData&)
+        {
+#if BUILD_DEBUG
+            CRASH;
+#endif
+            return *this;
+        }
+
+        ~PrefabInstanceData()
+        {
+        }
+
+    public:
+        /// <summary>
+        /// The prefab instance root actor.
+        /// </summary>
+        Actor* TargetActor;
+
+        /// <summary>
+        /// The cached order in parent of the target actor. Used to preserve it after prefab changes synchronization.
+        /// </summary>
+        int32 OrderInParent;
+
+        /// <summary>
+        /// The serialized array of scene objects from the prefab instance (the first item is a root actor).
+        /// </summary>
+        Json::Document Data;
+
+        /// <summary>
+        /// The mapping from prefab instance object id to serialized objects array index (in Data).
+        /// </summary>
+        Dictionary<UID, int32> PrefabInstanceIdToDataIndex;
+
+    public:
+        typedef List<PrefabInstanceData> PrefabInstancesData;
+
+        /// <summary>
+        /// Collects all the valid prefab instances to update on prefab data synchronization.
+        /// </summary>
+        /// <param name="prefabInstancesData">The prefab instances data (result buffer).</param>
+        /// <param name="prefabId">The prefab asset identifier.</param>
+        /// <param name="defaultInstance">The default instance (prefab internal, can be null).</param>
+        /// <param name="targetActor">The target actor (optional actor to skip for counting, can be null).</param>
+        static void CollectPrefabInstances(PrefabInstancesData& prefabInstancesData, const UID& prefabId, Actor* defaultInstance, Actor* targetActor);
+
+        /// <summary>
+        /// Serializes all the prefab instances local changes to restore on prefab data synchronization.
+        /// </summary>
+        /// <param name="prefabInstancesData">The prefab instances data.</param>
+        /// <param name="tmpBuffer">The temporary json buffer (cleared before and after usage).</param>
+        /// <param name="prefab">Source prefab.</param>
+        static void SerializePrefabInstances(PrefabInstancesData& prefabInstancesData, Json::StringBuffer& tmpBuffer, const Prefab* prefab);
+
+        /// <summary>
+        /// Synchronizes the prefab instances by applying changes from the diff data and restoring the local changes captured by SerializePrefabInstances.
+        /// </summary>
+        /// <param name="prefabInstancesData">The prefab instances data.</param>
+        /// <param name="defaultInstance">The new default instance of the prefab.</param>
+        /// <param name="sceneObjects">The scene objects (temporary cache from defaultInstance).</param>
+        /// <param name="prefabId">The prefab asset identifier.</param>
+        /// <param name="prefabObjectIdToDiffData">The hash table that maps the prefab object id to json data for the given prefab object.</param>
+        /// <param name="newPrefabObjectIds">The collection of the new prefab objects ids added to prefab during changes synchronization or modifications apply.</param>
+        /// <returns>True if failed, otherwise false.</returns>
+        static bool SynchronizePrefabInstances(PrefabInstancesData& prefabInstancesData, Actor* defaultInstance, SceneObjectsListCacheType& sceneObjects, const UID& prefabId, const IdToDataLookupType& prefabObjectIdToDiffData, const List<UID>& newPrefabObjectIds);
+
+        /// <summary>
+        /// Synchronizes the prefab instances by applying changes from the diff data and restoring the local changes captured by SerializePrefabInstances.
+        /// </summary>
+        /// <param name="prefabInstancesData">The prefab instances data.</param>
+        /// <param name="defaultInstance">The new default instance of the prefab.</param>
+        /// <param name="sceneObjects">The scene objects (temporary cache from defaultInstance).</param>
+        /// <param name="prefabId">The prefab asset identifier.</param>
+        /// <param name="tmpBuffer">The temporary json buffer (cleared before and after usage).</param>
+        /// <param name="oldObjectsIds">Collection with ids of the objects (actors and scripts) from the prefab before changes apply. Used to find new objects or old objects and use this information during changes sync (eg. generate ids for the new objects to prevent ids collisions).</param>
+        /// <param name="newObjectIds">Collection with ids of the objects (actors and scripts) from the prefab after changes apply. Used to find new objects or old objects and use this information during changes sync (eg. generate ids for the new objects to prevent ids collisions).</param>
+        /// <returns>True if failed, otherwise false.</returns>
+        static bool SynchronizePrefabInstances(PrefabInstancesData& prefabInstancesData, Actor* defaultInstance, SceneObjectsListCacheType& sceneObjects, const UID& prefabId, Json::StringBuffer& tmpBuffer, const List<UID>& oldObjectsIds, const List<UID>& newObjectIds);
+
+        static void DeletePrefabObject(SceneObject* obj)
+        {
+            obj->SetParent(nullptr);
+            obj->DeleteObject();
+        }
+    };
+
+    void PrefabInstanceData::CollectPrefabInstances(PrefabInstancesData& prefabInstancesData, const UID& prefabId, Actor* defaultInstance, Actor* targetActor)
+    {
+        Threading::ScopeLock lock(PrefabManager::PrefabsReferencesLocker);
+        if (PrefabManager::PrefabsReferences.ContainsKey(prefabId))
+        {
+            auto& instances = PrefabManager::PrefabsReferences[prefabId];
+            int32 usedCount = 0;
+            for (int32 instanceIndex = 0; instanceIndex < instances.Count(); instanceIndex++)
+            {
+                const auto instance = instances[instanceIndex];
+                /*if (EnumHasAnyFlags(instance->Flags, ObjectFlags::WasMarkedToDelete))
+                    continue;*/
+                if (instance != defaultInstance && targetActor != instance/* && !targetActor->HasActorInHierarchy(instance)*/)
+                    usedCount++;
+            }
+            prefabInstancesData.Resize(usedCount);
+            int32 dataIndex = 0;
+            for (int32 instanceIndex = 0; instanceIndex < instances.Count(); instanceIndex++)
+            {
+                // Skip default instance because it will be recreated, skip input actor because it needs just to be linked
+                Actor* instance = instances[instanceIndex];
+                /*if (EnumHasAnyFlags(instance->Flags, ObjectFlags::WasMarkedToDelete))
+                    continue;*/
+                if (instance != defaultInstance && targetActor != instance/* && !targetActor->GetHasActorInHierarchy(instance)*/)
+                {
+                    auto& data = prefabInstancesData[dataIndex++];
+                    data.TargetActor = instance;
+                    data.OrderInParent = instance->GetOrderInParent();
+                }
+            }
+        }
+    }
+
+    void PrefabInstanceData::SerializePrefabInstances(PrefabInstancesData& prefabInstancesData, Json::StringBuffer& tmpBuffer, const Prefab* prefab)
+    {
+        if (prefabInstancesData.IsEmpty())
+            return;
+        CollectionPoolCache<ActorsCache::SceneObjectsListType>::ScopeCache sceneObjects = ActorsCache::SceneObjectsListCache.Get();
+        sceneObjects->EnsureCapacity(prefab->ObjectsCount * 4);
+        for (int32 dataIndex = 0; dataIndex < prefabInstancesData.Count(); dataIndex++)
+        {
+            auto& instance = prefabInstancesData[dataIndex];
+
+            // Get scene objects in the prefab instance
+            sceneObjects->Clear();
+            SceneQuery::GetAllSerializableSceneObjects(instance.TargetActor, *sceneObjects.Value);
+
+            // TODO: could be optimized by doing serialization and changes restore only for scene objects with a prefab linkage to this prefab
+
+            // Serialize
+            tmpBuffer.Clear();
+            CompactJsonWriter writerObj(tmpBuffer);
+            JsonWriter& writer = writerObj;
+            writer.StartArray();
+            SerializeContext serializeContext(writer);
+            for (int32 i = 0; i < sceneObjects->Count(); i++)
+            {
+                SceneObject* obj = sceneObjects.Value->At(i);
+                Serialization::Serialize(serializeContext, obj);
+            }
+            writer.EndArray();
+
+            // Parse json to get DOM
+            {
+                PROFILE_CPU_NAMED("Json.Parse");
+                instance.Data.Parse(tmpBuffer.GetString(), tmpBuffer.GetSize());
+            }
+            if (instance.Data.HasParseError())
+            {
+                LOG_WARNING("Level", "Failed to parse serialized scene objects data.");
+                continue;
+            }
+
+            // Build acceleration table
+            instance.PrefabInstanceIdToDataIndex.EnsureCapacity(sceneObjects->Count() * 4);
+            for (int32 i = 0; i < sceneObjects->Count(); i++)
+            {
+                SceneObject* obj = sceneObjects.Value->At(i);
+                instance.PrefabInstanceIdToDataIndex[obj->GetSceneObjectId()] = i;
+            }
+        }
+        tmpBuffer.Clear();
+    }
+
+    bool PrefabInstanceData::SynchronizePrefabInstances(PrefabInstancesData& prefabInstancesData, Actor* defaultInstance, SceneObjectsListCacheType& sceneObjects, const UID& prefabId, const IdToDataLookupType& prefabObjectIdToDiffData, const List<UID>& newPrefabObjectIds)
+    {
+        for (int32 instanceIndex = 0; instanceIndex < prefabInstancesData.Count(); instanceIndex++)
+        {
+            auto& instance = prefabInstancesData[instanceIndex];
+            ISerializeModifierCacheType modifier = SerializeModifierCache::Modifier.Get();
+            // Scripting::ObjectsLookupIdMapping.Set(&modifier.Value->IdsMapping);
+
+            // If prefab object root was changed during changes apply then update the TargetActor to point a valid object
+            Actor* oldTargetActor = instance.TargetActor;
+            if (!oldTargetActor/* || EnumHasAnyFlags(oldTargetActor->Flags, ObjectFlags::WasMarkedToDelete)*/)
+                continue;
+            Actor* newTargetActor = FindActorWithPrefabObjectId(instance.TargetActor, defaultInstance->GetID());
+            if (!newTargetActor)
+            {
+                LOG_ERROR("Level", "Missing root object {0} for prefab instance {1}", defaultInstance->ToString(), oldTargetActor->ToString());
+            }
+            else if (oldTargetActor != newTargetActor)
+            {
+                LOG_INFO("Level", "Changing root object of prefab instance from {0} to {1}", oldTargetActor->ToString(), newTargetActor->ToString());
+                newTargetActor->SetParent(oldTargetActor->GetParent(), true, false);
+                oldTargetActor->SetParent(newTargetActor, true, false);
+                instance.TargetActor = newTargetActor;
+            }
+
+            // Get scene objects in the prefab instance
+            sceneObjects->Clear();
+            SceneQuery::GetAllSerializableSceneObjects(instance.TargetActor, *sceneObjects.Value);
+
+            int32 existingObjectsCount = sceneObjects->Count();
+            modifier->IdsMapping.EnsureCapacity((existingObjectsCount + newPrefabObjectIds.Count()) * 4);
+
+            // Map prefab objects to the prefab instance objects
+            for (int32 i = 0; i < existingObjectsCount; i++)
+            {
+                SceneObject* obj = sceneObjects.Value->At(i);
+                if (obj->HasPrefabLink())
+                {
+                    // Special case for nested prefabs if one of the objects in nested prefab gets reparented then prefab using it gets duplicated objects due to waterfall synchronization
+                    if (modifier.Value->IdsMapping.ContainsKey(obj->GetPrefabObjectID()))
+                    {
+                        // Remove object
+                        LOG_INFO("Level", "Removing object {0} from instance {1} (prefab: {2})", obj->GetSceneObjectId(), instance.TargetActor->ToString(), prefabId);
+                        DeletePrefabObject(obj);
+                        sceneObjects.Value->RemoveAtKeepOrder(i);
+                        existingObjectsCount--;
+                        i--;
+                        continue;
+                    }
+
+                    modifier.Value->IdsMapping[obj->GetPrefabObjectID()] = obj->GetSceneObjectId();
+                }
+            }
+
+            // Generate new IDs for the added objects (objects in prefab has to have a unique Ids, other than the targetActor instance objects to prevent Id collisions)
+            for (int32 i = 0; i < newPrefabObjectIds.Count(); i++)
+                modifier->IdsMapping[newPrefabObjectIds[i]] = UID::New();
+
+            // Create new objects added to prefab
+            int32 deserializeSceneObjectIndex = sceneObjects->Count();
+            SceneObjectsFactory::Context context(modifier.Value);
+            for (int32 i = 0; i < newPrefabObjectIds.Count(); i++)
+            {
+                const UID prefabObjectId = newPrefabObjectIds[i];
+                const DeserializeStream* data;
+                if (!prefabObjectIdToDiffData.TryGet(prefabObjectId, data))
+                {
+                    LOG_WARNING("Level", "Missing object linkage to the prefab object diff data.");
                     continue;
                 }
 
-                modifier.Value->IdsMapping[obj->GetPrefabObjectID()] = obj->GetSceneObjectId();
-            }
-        }
-
-        // Generate new IDs for the added objects (objects in prefab has to have a unique Ids, other than the targetActor instance objects to prevent Id collisions)
-        for (int32 i = 0; i < newPrefabObjectIds.Count(); i++)
-            modifier->IdsMapping[newPrefabObjectIds[i]] = UID::New();
-
-        // Create new objects added to prefab
-        int32 deserializeSceneObjectIndex = sceneObjects->Count();
-        SceneObjectsFactory::Context context(modifier.Value);
-        for (int32 i = 0; i < newPrefabObjectIds.Count(); i++)
-        {
-            const UID prefabObjectId = newPrefabObjectIds[i];
-            const DeserializeStream* data;
-            if (!prefabObjectIdToDiffData.TryGet(prefabObjectId, data))
-            {
-                LOG_WARNING("Level", "Missing object linkage to the prefab object diff data.");
-                continue;
+                SceneObject* obj = SceneObjectsFactory::Spawn(context, *data);
+                if (!obj)
+                    continue;
+                // obj->RegisterObject();
+                sceneObjects->Add(obj);
             }
 
-            SceneObject* obj = SceneObjectsFactory::Spawn(context, *data);
-            if (!obj)
-                continue;
-            // obj->RegisterObject();
-            sceneObjects->Add(obj);
-        }
-
-        // Apply modifications
-        for (int32 i = existingObjectsCount - 1; i >= 0; i--)
-        {
-            SceneObject* obj = sceneObjects->At(i);
-
-            if (obj->HasPrefabLink() && obj->GetPrefabID() == prefabId)
+            // Apply modifications
+            for (int32 i = existingObjectsCount - 1; i >= 0; i--)
             {
-                const DeserializeStream* data;
-                if (prefabObjectIdToDiffData.TryGet(obj->GetPrefabObjectID(), data))
+                SceneObject* obj = sceneObjects->At(i);
+
+                if (obj->HasPrefabLink() && obj->GetPrefabID() == prefabId)
                 {
-                    // Apply prefab changes
-                    DeserializeContext deserializeContext(*(DeserializeStream*)data, modifier.Value);
-                    obj->Deserialize(deserializeContext);
-                }
-                else
-                {
-                    // Remove object removed from the prefab
-                    LOG_INFO("Level", "Removing prefab instance object {0} from instance {1} (prefab object: {2}, prefab: {3})", obj->GetSceneObjectId(), instance.TargetActor->ToString(), obj->GetPrefabObjectID(), prefabId);
-                    DeletePrefabObject(obj);
-                    sceneObjects.Value->RemoveAtKeepOrder(i);
-                    deserializeSceneObjectIndex--;
-                    existingObjectsCount--;
-                }
-            }
-        }
-
-        // Deserialize new objects added to prefab
-        for (int32 i = 0; i < newPrefabObjectIds.Count(); i++)
-        {
-            const UID prefabObjectId = newPrefabObjectIds[i];
-            const DeserializeStream* data;
-            if (!prefabObjectIdToDiffData.TryGet(prefabObjectId, data))
-                continue;
-
-            SceneObject* obj = sceneObjects->At(deserializeSceneObjectIndex);
-            SceneObjectsFactory::Deserialize(context, obj, *(DeserializeStream*)data);
-
-            // Link new prefab instance to prefab and prefab object
-            obj->LinkPrefab(prefabId, prefabObjectId);
-
-            deserializeSceneObjectIndex++;
-        }
-
-        // ObjectsRemovalService::Flush();
-
-        // Restore local changes (for the existing scene objects)
-        for (int32 i = 0; i < sceneObjects->Count(); i++)
-        {
-            SceneObject* obj = sceneObjects->At(i);
-
-            int32 dataIndex;
-            if (instance.PrefabInstanceIdToDataIndex.TryGet(obj->GetSceneObjectId(), dataIndex))
-            {
-                auto& data = instance.Data[dataIndex];
-#if 0
-                if (oldTargetActor != newTargetActor && (obj == oldTargetActor || obj == newTargetActor))
-                {
-                    // Prevent from changing parent of the new/old instance roots when changing prefab root instance (already did it)
-                    data.RemoveMember("ParentID");
-                }
-#else
-                // Preserve hierarchy (values from prefab are used)
-                data.RemoveMember("ParentID");
-#endif
-                DeserializeContext deserializeContext(data, modifier.Value);
-                obj->Deserialize(deserializeContext);
-
-                // Preserve order in parent (values from prefab are used)
-                if (obj != instance.TargetActor)
-                {
-                    auto prefab = AssetContent::Load<Prefab>(prefabId);
-                    const auto defaultInstance = prefab ? prefab->GetDefaultInstance(obj->GetPrefabObjectID()) : nullptr;
-                    if (defaultInstance)
+                    const DeserializeStream* data;
+                    if (prefabObjectIdToDiffData.TryGet(obj->GetPrefabObjectID(), data))
                     {
-                        obj->SetOrderInParent(defaultInstance->GetOrderInParent());
+                        // Apply prefab changes
+                        DeserializeContext deserializeContext(*(DeserializeStream*)data, modifier.Value);
+                        obj->Deserialize(deserializeContext);
+                    }
+                    else
+                    {
+                        // Remove object removed from the prefab
+                        LOG_INFO("Level", "Removing prefab instance object {0} from instance {1} (prefab object: {2}, prefab: {3})", obj->GetSceneObjectId(), instance.TargetActor->ToString(), obj->GetPrefabObjectID(), prefabId);
+                        DeletePrefabObject(obj);
+                        sceneObjects.Value->RemoveAtKeepOrder(i);
+                        deserializeSceneObjectIndex--;
+                        existingObjectsCount--;
                     }
                 }
             }
-        }
 
-        // Scripting::ObjectsLookupIdMapping.Set(nullptr);
-
-        // Setup new objects after deserialization
-        for (int32 i = existingObjectsCount; i < sceneObjects->Count(); i++)
-        {
-            SceneObject* obj = sceneObjects.Value->At(i);
-            obj->Initialize();
-        }
-
-        // Synchronize existing objects logic with deserialized state (fire events)
-        for (int32 i = 0; i < existingObjectsCount; i++)
-        {
-            SceneObject* obj = sceneObjects->At(i);
-            Actor* actor = dynamic_cast<Actor*>(obj);
-            if (actor)
+            // Deserialize new objects added to prefab
+            for (int32 i = 0; i < newPrefabObjectIds.Count(); i++)
             {
-                const bool shouldBeActiveInHierarchy = actor->GetIsActive() && (!actor->GetParent() || actor->GetParent()->IsActiveInHierarchy());
-                if (shouldBeActiveInHierarchy != actor->IsActiveInHierarchy())
-                {
-                    actor->m_IsActiveInHierarchy = shouldBeActiveInHierarchy;
-                    actor->OnActiveInTreeChanged();
-                    Level::CallActorEvent(Level::ActorEventType::OnActorActiveChanged, actor, nullptr);
-                }
-                Level::CallActorEvent(Level::ActorEventType::OnActorNameChanged, actor, nullptr);
-                Level::CallActorEvent(Level::ActorEventType::OnActorOrderInParentChanged, actor, nullptr);
-                if (!actor->IsDuringPlay() && actor->GetParent())
-                    Level::CallActorEvent(Level::ActorEventType::OnActorParentChanged, actor, actor->GetParent());
+                const UID prefabObjectId = newPrefabObjectIds[i];
+                const DeserializeStream* data;
+                if (!prefabObjectIdToDiffData.TryGet(prefabObjectId, data))
+                    continue;
+
+                SceneObject* obj = sceneObjects->At(deserializeSceneObjectIndex);
+                SceneObjectsFactory::Deserialize(context, obj, *(DeserializeStream*)data);
+
+                // Link new prefab instance to prefab and prefab object
+                obj->LinkPrefab(prefabId, prefabObjectId);
+
+                deserializeSceneObjectIndex++;
             }
-        }
 
-        // Restore order in parent
-        instance.TargetActor->SetOrderInParent(instance.OrderInParent);
+            // ObjectsRemovalService::Flush();
 
-        // Update transformations
-        instance.TargetActor->OnTransformChanged();
+            // Restore local changes (for the existing scene objects)
+            for (int32 i = 0; i < sceneObjects->Count(); i++)
+            {
+                SceneObject* obj = sceneObjects->At(i);
 
-        // Spawn new objects (add to gameplay)
-        {
-            SceneBeginData beginData;
+                int32 dataIndex;
+                if (instance.PrefabInstanceIdToDataIndex.TryGet(obj->GetSceneObjectId(), dataIndex))
+                {
+                    auto& data = instance.Data[dataIndex];
+#if 0
+                    if (oldTargetActor != newTargetActor && (obj == oldTargetActor || obj == newTargetActor))
+                    {
+                        // Prevent from changing parent of the new/old instance roots when changing prefab root instance (already did it)
+                        data.RemoveMember("ParentID");
+                    }
+#else
+                    // Preserve hierarchy (values from prefab are used)
+                    data.RemoveMember("ParentID");
+#endif
+                    DeserializeContext deserializeContext(data, modifier.Value);
+                    obj->Deserialize(deserializeContext);
+
+                    // Preserve order in parent (values from prefab are used)
+                    if (obj != instance.TargetActor)
+                    {
+                        auto prefab = AssetContent::Load<Prefab>(prefabId);
+                        const auto defaultInstance = prefab ? prefab->GetDefaultInstance(obj->GetPrefabObjectID()) : nullptr;
+                        if (defaultInstance)
+                        {
+                            obj->SetOrderInParent(defaultInstance->GetOrderInParent());
+                        }
+                    }
+                }
+            }
+
+            // Scripting::ObjectsLookupIdMapping.Set(nullptr);
+
+            // Setup new objects after deserialization
             for (int32 i = existingObjectsCount; i < sceneObjects->Count(); i++)
             {
                 SceneObject* obj = sceneObjects.Value->At(i);
-                if (!obj->IsDuringPlay() && sceneObjects->Find(obj->GetParent()) < i)
-                {
-                    obj->BeginPlay(&beginData);
+                obj->Initialize();
+            }
 
-                    /*if (Script* script = dynamic_cast<Script*>(obj))
+            // Synchronize existing objects logic with deserialized state (fire events)
+            for (int32 i = 0; i < existingObjectsCount; i++)
+            {
+                SceneObject* obj = sceneObjects->At(i);
+                Actor* actor = dynamic_cast<Actor*>(obj);
+                if (actor)
+                {
+                    const bool shouldBeActiveInHierarchy = actor->GetIsActive() && (!actor->GetParent() || actor->GetParent()->IsActiveInHierarchy());
+                    if (shouldBeActiveInHierarchy != actor->IsActiveInHierarchy())
                     {
-                        if (script->GetParent() && !script->_wasEnableCalled && script->GetParent()->IsActiveInHierarchy() && script->GetParent()->GetScene())
-                            script->Enable();
-                    }*/
+                        actor->m_IsActiveInHierarchy = shouldBeActiveInHierarchy;
+                        actor->OnActiveInTreeChanged();
+                        Level::CallActorEvent(Level::ActorEventType::OnActorActiveChanged, actor, nullptr);
+                    }
+                    Level::CallActorEvent(Level::ActorEventType::OnActorNameChanged, actor, nullptr);
+                    Level::CallActorEvent(Level::ActorEventType::OnActorOrderInParentChanged, actor, nullptr);
+                    if (!actor->IsDuringPlay() && actor->GetParent())
+                        Level::CallActorEvent(Level::ActorEventType::OnActorParentChanged, actor, actor->GetParent());
                 }
             }
-            beginData.OnDone();
-            for (int32 i = existingObjectsCount; i < sceneObjects->Count(); i++)
+
+            // Restore order in parent
+            instance.TargetActor->SetOrderInParent(instance.OrderInParent);
+
+            // Update transformations
+            instance.TargetActor->OnTransformChanged();
+
+            // Spawn new objects (add to gameplay)
             {
-                Actor* actor = dynamic_cast<Actor*>(sceneObjects.Value->At(i));
-                if (actor)
-                    Level::CallActorEvent(Level::ActorEventType::OnActorSpawned, actor, nullptr);
+                SceneBeginData beginData;
+                for (int32 i = existingObjectsCount; i < sceneObjects->Count(); i++)
+                {
+                    SceneObject* obj = sceneObjects.Value->At(i);
+                    if (!obj->IsDuringPlay() && sceneObjects->Find(obj->GetParent()) < i)
+                    {
+                        obj->BeginPlay(&beginData);
+
+                        /*if (Script* script = dynamic_cast<Script*>(obj))
+                        {
+                            if (script->GetParent() && !script->_wasEnableCalled && script->GetParent()->IsActiveInHierarchy() && script->GetParent()->GetScene())
+                                script->Enable();
+                        }*/
+                    }
+                }
+                beginData.OnDone();
+                for (int32 i = existingObjectsCount; i < sceneObjects->Count(); i++)
+                {
+                    Actor* actor = dynamic_cast<Actor*>(sceneObjects.Value->At(i));
+                    if (actor)
+                        Level::CallActorEvent(Level::ActorEventType::OnActorSpawned, actor, nullptr);
+                }
             }
         }
-    }
-    
-    LOG_INFO("Level", "Prefab synced! ({0} instances)", prefabInstancesData.Count());
 
-    return false;
-}
+        LOG_INFO("Level", "Prefab synced! ({0} instances)", prefabInstancesData.Count());
 
-bool PrefabInstanceData::SynchronizePrefabInstances(PrefabInstancesData& prefabInstancesData, Actor* defaultInstance, SceneObjectsListCacheType& sceneObjects, const UID& prefabId, Json::StringBuffer& tmpBuffer, const List<UID>& oldObjectsIds, const List<UID>& newObjectIds)
-{
-    if (prefabInstancesData.IsEmpty())
         return false;
+    }
 
-    // Fully serialize default instance scene objects (accumulate all prefab and nested prefabs changes into a single linear list of objects)
-    Json::Document defaultInstanceData;
+    bool PrefabInstanceData::SynchronizePrefabInstances(PrefabInstancesData& prefabInstancesData, Actor* defaultInstance, SceneObjectsListCacheType& sceneObjects, const UID& prefabId, Json::StringBuffer& tmpBuffer, const List<UID>& oldObjectsIds, const List<UID>& newObjectIds)
     {
-        // Serialize
-        tmpBuffer.Clear();
-        CompactJsonWriter writerObj(tmpBuffer);
-        JsonWriter& writer = writerObj;
-        writer.StartArray();
+        if (prefabInstancesData.IsEmpty())
+            return false;
+
+        // Fully serialize default instance scene objects (accumulate all prefab and nested prefabs changes into a single linear list of objects)
+        Json::Document defaultInstanceData;
+        {
+            // Serialize
+            tmpBuffer.Clear();
+            CompactJsonWriter writerObj(tmpBuffer);
+            JsonWriter& writer = writerObj;
+            writer.StartArray();
+            for (int32 i = 0; i < sceneObjects->Count(); i++)
+            {
+                SceneObject* obj = sceneObjects.Value->At(i);
+
+                // Full serialization - no prefab diff, always all non-default properties
+                writer.StartObject();
+                SerializeContext serializeContext(writer);
+                obj->Serialize(serializeContext);
+                writer.EndObject();
+            }
+            writer.EndArray();
+
+            // Parse json to get DOM
+            {
+                PROFILE_CPU_NAMED("Json.Parse");
+                defaultInstanceData.Parse(tmpBuffer.GetString(), tmpBuffer.GetSize());
+            }
+            if (defaultInstanceData.HasParseError())
+            {
+                LOG_WARNING("Level", "Failed to parse serialized scene objects data.");
+                return true;
+            }
+        }
+
+        // Find new objects
+        List<UID> newPrefabObjectIds;
+        newPrefabObjectIds.EnsureCapacity(Math::Max(32, Math::Abs(newObjectIds.Count() - oldObjectsIds.Count()) * 4));
+        for (int32 i = 0; i < newObjectIds.Count(); i++)
+        {
+            const UID id = newObjectIds[i];
+            if (!oldObjectsIds.Contains(id))
+            {
+                newPrefabObjectIds.Add(id);
+            }
+        }
+
+#if 0
+        // Strip unwanted properties from the default instance (extract only diff to apply)
+        {
+            const auto array = defaultInstanceData.GetArray();
+            int32 i = 0;
+            for (auto it = array.Begin(); it != array.End(); ++it, i++)
+            {
+                auto data = it->GetObject();
+
+                // Skip for added new objects (need to link them and get all of their data)
+                SceneObject* obj = sceneObjects.Value->At(i);
+                if (newPrefabObjectIds.Contains(obj->GetSceneObjectId()))
+                    continue;
+
+                // Strip unwanted data
+                data.RemoveMember("ParentID");
+            }
+        }
+#endif
+
+        // Build cache data
+        IdToDataLookupType prefabObjectIdToDiffData;
+        prefabObjectIdToDiffData.EnsureCapacity(defaultInstanceData.Size() * 3);
         for (int32 i = 0; i < sceneObjects->Count(); i++)
         {
             SceneObject* obj = sceneObjects.Value->At(i);
+            prefabObjectIdToDiffData.Add(obj->GetSceneObjectId(), &defaultInstanceData[i]);
+        }
 
-            // Full serialization - no prefab diff, always all non-default properties
-            writer.StartObject();
-            SerializeContext serializeContext(writer);
-            obj->Serialize(serializeContext);
-            writer.EndObject();
-        }
-        writer.EndArray();
-
-        // Parse json to get DOM
-        {
-            PROFILE_CPU_NAMED("Json.Parse");
-            defaultInstanceData.Parse(tmpBuffer.GetString(), tmpBuffer.GetSize());
-        }
-        if (defaultInstanceData.HasParseError())
-        {
-            LOG_WARNING("Level", "Failed to parse serialized scene objects data.");
-            return true;
-        }
+        // Process prefab instances to synchronize changes
+        return SynchronizePrefabInstances(prefabInstancesData, defaultInstance, sceneObjects, prefabId, prefabObjectIdToDiffData, newPrefabObjectIds);
     }
 
-    // Find new objects
-    List<UID> newPrefabObjectIds;
-    newPrefabObjectIds.EnsureCapacity(Math::Max(32, Math::Abs(newObjectIds.Count() - oldObjectsIds.Count()) * 4));
-    for (int32 i = 0; i < newObjectIds.Count(); i++)
-    {
-        const UID id = newObjectIds[i];
-        if (!oldObjectsIds.Contains(id))
-        {
-            newPrefabObjectIds.Add(id);
-        }
-    }
-
-#if 0
-    // Strip unwanted properties from the default instance (extract only diff to apply)
-    {
-        const auto array = defaultInstanceData.GetArray();
-        int32 i = 0;
-        for (auto it = array.Begin(); it != array.End(); ++it, i++)
-        {
-            auto data = it->GetObject();
-
-            // Skip for added new objects (need to link them and get all of their data)
-            SceneObject* obj = sceneObjects.Value->At(i);
-            if (newPrefabObjectIds.Contains(obj->GetSceneObjectId()))
-                continue;
-
-            // Strip unwanted data
-            data.RemoveMember("ParentID");
-        }
-    }
-#endif
-
-    // Build cache data
-    IdToDataLookupType prefabObjectIdToDiffData;
-    prefabObjectIdToDiffData.EnsureCapacity(defaultInstanceData.Size() * 3);
-    for (int32 i = 0; i < sceneObjects->Count(); i++)
-    {
-        SceneObject* obj = sceneObjects.Value->At(i);
-        prefabObjectIdToDiffData.Add(obj->GetSceneObjectId(), &defaultInstanceData[i]);
-    }
-
-    // Process prefab instances to synchronize changes
-    return SynchronizePrefabInstances(prefabInstancesData, defaultInstance, sceneObjects, prefabId, prefabObjectIdToDiffData, newPrefabObjectIds);
-}
-
-
-
-    
     bool FindCyclicReferences(Actor* actor, const UID& prefabRootId)
     {
         for (int32 i = 0; i < actor->GetChildrenCount(); i++)
@@ -582,7 +579,9 @@ bool PrefabInstanceData::SynchronizePrefabInstances(PrefabInstancesData& prefabI
             const auto child = actor->GetChild(i);
 
             if (child->GetPrefabObjectID() == prefabRootId || FindCyclicReferences(child, prefabRootId))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -695,8 +694,10 @@ bool PrefabInstanceData::SynchronizePrefabInstances(PrefabInstancesData& prefabI
             for (int32 i = allPrefabs.Count() - 1; i >= 0; i--)
             {
                 Prefab* prefab = allPrefabs[i];
-                if (prefab->WaitForLoaded() || prefab->GetDefaultInstance() == nullptr)
+                if (!prefab->WaitForLoaded() || prefab->GetDefaultInstance() == nullptr)
+                {
                     allPrefabs.RemoveAt(i);
+                }
             }
         }
 
@@ -1231,7 +1232,7 @@ bool PrefabInstanceData::SynchronizePrefabInstances(PrefabInstancesData& prefabI
         LOG_INFO("Level", "Syncing prefab {0}", ToString());
 
         // Ensure to be loaded
-        if (WaitForLoaded())
+        if (!WaitForLoaded())
         {
             LOG_WARNING("Level", "Waiting for prefab asset load failed.");
             return true;
@@ -1277,7 +1278,7 @@ bool PrefabInstanceData::SynchronizePrefabInstances(PrefabInstancesData& prefabI
             auto nestedPrefab = allPrefabs[i].Get();
             if (nestedPrefab)
             {
-                if (nestedPrefab->WaitForLoaded())
+                if (!nestedPrefab->WaitForLoaded())
                 {
                     LOG_WARNING("Level", "Waiting for prefab asset load failed.");
                     continue;

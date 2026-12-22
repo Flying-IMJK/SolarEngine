@@ -1,9 +1,10 @@
 
 #include <Runtime/Level/Actor.h>
 
-#include "Runtime/Core/Scripting/ManagedCLR/CLRClass.h"
 #include <Runtime/Core/Profiler/ProfilerCPU.h>
+#include <Runtime/Core/Scripting/ManagedCLR/CLRClass.h>
 #include <Runtime/Core/Scripting/Scripting.h>
+#include <Runtime/Core/Serialization/JsonTools.h>
 #include <Runtime/Core/Serialization/JsonWriters.hpp>
 #include <Runtime/Core/Serialization/MemoryReadStream.h>
 #include <Runtime/Core/Serialization/MemoryWriteStream.h>
@@ -11,7 +12,10 @@
 #include <Runtime/Core/Thread/Threading.h>
 #include <Runtime/Core/Types/Collections/HashSet.h>
 #include <Runtime/Level/Level.h>
+#include <Runtime/Level/Prefabs/Prefab.h>
+#include <Runtime/Level/Prefabs/PrefabManager.h>
 #include <Runtime/Level/SceneObjectsFactory.h>
+#include <Runtime/Level/SceneQuery.h>
 #include <Runtime/Resource/AssetContent.h>
 
 namespace SE
@@ -58,7 +62,7 @@ namespace SE
         HashSet<UID> usedIds;
         for (Actor* actor : actors)
         {
-            if (!actor || TypeIs<Scene>(actor) || actor->HasPrefabLink() || !actor->GetID().IsValid() || !usedIds.Add(actor->GetID()))
+            if (!actor || TypeIs<Scene>(actor) || !actor->GetID().IsValid() || !usedIds.Add(actor->GetID()) || (actor->HasPrefabLink() && !actor->GetPrefabObjectID().IsValid()))
             {
                 LOG_ERROR("Level", "Cannot serialize actor clipboard data: invalid, duplicate, or unsupported actor.");
                 return result;
@@ -72,11 +76,10 @@ namespace SE
         SerializeContext context(writer);
         for (Actor* actor : actors)
         {
-            writer.StartObject();
-            actor->Serialize(context);
-            writer.JKEY("OrderInParent");
-            writer.Int(actor->GetOrderInParent());
-            writer.EndObject();
+            if (!Serialization::Serialize(context, static_cast<SceneObject*>(actor)))
+            {
+                return result;
+            }
         }
         writer.EndArray();
 
@@ -201,22 +204,41 @@ namespace SE
                 LOG_ERROR("Level", "Actor clipboard ID does not match its header.");
                 return actors;
             }
-            if (!value.HasMember("TypeName") || !value["TypeName"].IsString() ||
-                !value.HasMember("TypeID") || !value["TypeID"].IsUint() ||
-                value.HasMember("PrefabID") || value.HasMember("PrefabObjectID") ||
-                !value.HasMember("OrderInParent") || !value["OrderInParent"].IsInt() ||
-                !value.HasMember("Layer") || !value["Layer"].IsUint() || value["Layer"].GetUint() > 31 ||
-                !value.HasMember("Name") || !value["Name"].IsString() ||
-                !value.HasMember("Transform") || !value["Transform"].IsObject())
+            const bool invalidLayer     = value.HasMember("Layer") && (!value["Layer"].IsUint() || value["Layer"].GetUint() > 31);
+            const bool invalidName      = value.HasMember("Name") && !value["Name"].IsString();
+            const bool invalidTransform = value.HasMember("Transform") && !value["Transform"].IsObject();
+            if (invalidLayer || invalidName || invalidTransform)
             {
                 LOG_ERROR("Level", "Invalid actor clipboard fields.");
                 return actors;
             }
-            const ScriptingTypeHandle type = Scripting::FindScriptingType(value["TypeName"].GetStringAnsiView());
-            if (!type || !Actor::TypeInitializer.IsAssignableFrom(type) || Scene::TypeInitializer.IsAssignableFrom(type))
+            const auto prefab       = value.FindMember("PrefabID");
+            const auto prefabObject = value.FindMember("PrefabObjectID");
+            if (prefab != value.MemberEnd() || prefabObject != value.MemberEnd())
             {
-                LOG_ERROR("Level", "Unsupported actor clipboard type.");
-                return actors;
+                UID        prefabId;
+                UID        objectId;
+                const bool validPrefab = prefab != value.MemberEnd() && prefab->value.IsString() && prefab->value.GetStringLength() == 32 && UID::Parse(prefab->value.GetStringAnsiView(), prefabId);
+                const bool validObject = prefabObject != value.MemberEnd() && prefabObject->value.IsString() && prefabObject->value.GetStringLength() == 32 && UID::Parse(prefabObject->value.GetStringAnsiView(), objectId);
+                if (!validPrefab || !prefabId.IsValid() || !validObject || !objectId.IsValid())
+                {
+                    LOG_ERROR("Level", "Invalid actor clipboard prefab link.");
+                    return actors;
+                }
+            }
+            else
+            {
+                if (!value.HasMember("TypeName") || !value["TypeName"].IsString() || !value.HasMember("TypeID") || !value["TypeID"].IsUint())
+                {
+                    LOG_ERROR("Level", "Missing actor clipboard type.");
+                    return actors;
+                }
+                const ScriptingTypeHandle type = Scripting::FindScriptingType(value["TypeName"].GetStringAnsiView());
+                if (!type || !Actor::TypeInitializer.IsAssignableFrom(type) || Scene::TypeInitializer.IsAssignableFrom(type))
+                {
+                    LOG_ERROR("Level", "Unsupported actor clipboard type.");
+                    return actors;
+                }
             }
             if (value.HasMember("ParentID"))
             {
@@ -248,13 +270,23 @@ namespace SE
         }
 
         SceneObjectsFactory::Context context(modifier.Value);
+        List<SceneObject*>           sceneObjects(count);
+        auto*                        prevIdMapping = Scripting::ObjectsLookupIdMapping.Get();
+        Scripting::ObjectsLookupIdMapping.Set(&modifier->IdsMapping);
+
         // Register every object first, so references can resolve in either direction.
         for (int32 index = 0; index < count; index++)
         {
-            Actor* actor = TypeTryCast<Actor>(SceneObjectsFactory::Spawn(context, values[index]));
-            if (!actor)
+            SceneObject* obj   = SceneObjectsFactory::Spawn(context, values[index]);
+            Actor*       actor = TypeTryCast<Actor>(obj);
+            if (!actor || TypeIs<Scene>(actor))
             {
+                Scripting::ObjectsLookupIdMapping.Set(prevIdMapping);
                 LOG_ERROR("Level", "Failed to create actor from clipboard data.");
+                if (obj)
+                {
+                    obj->DeleteObjectNow();
+                }
                 for (Actor* created : actors)
                 {
                     created->DeleteObjectNow();
@@ -266,20 +298,45 @@ namespace SE
             {
                 actor->RegisterObject();
             }
+            sceneObjects.Add(actor);
             actors.Add(actor);
+        }
+
+        // Use the actual remapped IDs and exclude parents outside a copied prefab subtree.
+        SceneObjectsFactory::PrefabSyncData prefabSyncData(sceneObjects, values, modifier.Value);
+        SceneObjectsFactory::SetupPrefabInstances(context, prefabSyncData);
+        for (auto& instance : context.Instances)
+        {
+            const UID    objectId = JsonTools::GetGuid(values[instance.RootIndex], "PrefabObjectID");
+            SceneObject* original = instance.Prefab->GetDefaultInstance(objectId);
+            if (original && original->GetParent())
+            {
+                UID     parentId = original->GetParent()->GetPrefabObjectID();
+                Prefab* prefab   = instance.Prefab;
+                UID     nestedPrefabId;
+                do
+                {
+                    instance.IdsMapping[parentId]  = UID::Empty;
+                    modifier->IdsMapping[parentId] = UID::Empty;
+                    if (!prefab->GetNestedObject(parentId, nestedPrefabId, parentId))
+                    {
+                        break;
+                    }
+                    prefab = AssetContent::Load<Prefab>(nestedPrefabId);
+                } while (prefab);
+            }
         }
         for (int32 index = 0; index < actors.Count(); index++)
         {
             SceneObjectsFactory::Deserialize(context, actors[index], values[index]);
         }
+        Scripting::ObjectsLookupIdMapping.Set(prevIdMapping);
 
         List<Actor*> roots;
-        for (int32 index = 0; index < actors.Count(); index++)
+        for (Actor* actor : actors)
         {
-            Actor* actor = actors[index];
             if (actor->m_Parent && usedIds.Contains(actor->m_Parent->GetID()))
             {
-                actor->SetOrderInParent(values[index]["OrderInParent"].GetInt());
                 continue;
             }
             roots.Add(actor);
@@ -306,17 +363,69 @@ namespace SE
         }
         for (Actor* root : roots)
         {
+            if (!root->HasPrefabLink() || root->m_IsPrefabRoot)
+            {
+                continue;
+            }
+
+            // A copied child can still be the root of a nested prefab.
+            Prefab* prefab   = AssetContent::Load<Prefab>(root->GetPrefabID());
+            UID     objectId = root->GetPrefabObjectID();
+            UID     nestedPrefabId;
+            while (prefab && prefab->GetNestedObject(objectId, nestedPrefabId, objectId))
+            {
+                prefab = AssetContent::Load<Prefab>(nestedPrefabId);
+                if (prefab && prefab->GetRootObjectId() == objectId)
+                {
+                    root->LinkPrefab(nestedPrefabId, objectId);
+                    break;
+                }
+            }
+            if (!root->m_IsPrefabRoot)
+            {
+                root->BreakPrefabLink();
+                continue;
+            }
+
+            List<Actor*> children;
+            SceneQuery::GetAllActors(root, children);
+            for (Actor* child : children)
+            {
+                if (!child->HasPrefabLink())
+                {
+                    continue;
+                }
+                prefab   = AssetContent::Load<Prefab>(child->GetPrefabID());
+                objectId = child->GetPrefabObjectID();
+                while (prefab && prefab->GetNestedObject(objectId, nestedPrefabId, objectId))
+                {
+                    if (nestedPrefabId == root->GetPrefabID())
+                    {
+                        child->LinkPrefab(nestedPrefabId, objectId);
+                        break;
+                    }
+                    prefab = AssetContent::Load<Prefab>(nestedPrefabId);
+                }
+                if (child->GetPrefabID() != root->GetPrefabID())
+                {
+                    child->BreakPrefabLink();
+                }
+            }
+        }
+
+        for (Actor* root : roots)
+        {
             root->InitializeHierarchy();
+        }
+        for (Actor* root : roots)
+        {
             root->OnTransformChanged();
         }
-        SceneBeginData beginData;
         for (Actor* root : roots)
         {
+            SceneBeginData beginData;
             root->BeginPlay(&beginData);
-        }
-        beginData.OnDone();
-        for (Actor* root : roots)
-        {
+            beginData.OnDone();
             Level::CallActorEvent(Level::ActorEventType::OnActorSpawned, root, nullptr);
         }
         return actors;
@@ -940,6 +1049,7 @@ namespace SE
             }
             m_Scene = nullptr;
         }
+        BreakPrefabLink();
         SceneObject::OnDeleteObject();
     }
 
@@ -964,6 +1074,51 @@ namespace SE
             {
                 actor->EndPlay();
             }
+        }
+    }
+
+    void Actor::LinkPrefab(const UID& prefabId, const UID& prefabObjectId)
+    {
+#if SE_EDITOR
+        if (m_IsPrefabRoot)
+        {
+            Threading::ScopeLock lock(PrefabManager::PrefabsReferencesLocker);
+            PrefabManager::PrefabsReferences[m_PrefabID].Remove(this);
+        }
+#endif
+        SceneObject::LinkPrefab(prefabId, prefabObjectId);
+        m_IsPrefabRoot = false;
+
+        Prefab* prefab = AssetContent::Load<Prefab>(prefabId);
+        if (!prefab)
+        {
+            SceneObject::BreakPrefabLink();
+            LOG_WARNING("Level", "Failed to load prefab linked to the actor.");
+        }
+        else if (prefab->GetRootObjectId() == prefabObjectId)
+        {
+            m_IsPrefabRoot = true;
+#if SE_EDITOR
+            Threading::ScopeLock lock(PrefabManager::PrefabsReferencesLocker);
+            PrefabManager::PrefabsReferences[m_PrefabID].Add(this);
+#endif
+        }
+    }
+
+    void Actor::BreakPrefabLink()
+    {
+#if SE_EDITOR
+        if (m_IsPrefabRoot)
+        {
+            Threading::ScopeLock lock(PrefabManager::PrefabsReferencesLocker);
+            PrefabManager::PrefabsReferences[m_PrefabID].Remove(this);
+        }
+#endif
+        SceneObject::BreakPrefabLink();
+        m_IsPrefabRoot = false;
+        for (Actor* child : Children)
+        {
+            child->BreakPrefabLink();
         }
     }
 
@@ -1037,10 +1192,10 @@ namespace SE
         m_IsActiveInHierarchy = m_IsActive && (m_Parent == nullptr || m_Parent->IsActiveInHierarchy());
 
         // Break prefab link for non-root prefab instance objects
-        /*if (HasPrefabLink() && !_isPrefabRoot && IsDuringPlay() && canBreakPrefabLink)
+        if (HasPrefabLink() && !m_IsPrefabRoot && IsDuringPlay() && canBreakPrefabLink)
         {
             BreakPrefabLink();
-        }*/
+        }
 
         // Update the transform
         if (worldPositionsStays)
@@ -1160,49 +1315,39 @@ namespace SE
             }
         }*/
 
-        /*if (isPrefabDiff)
+        if (isPrefabDiff)
         {
-            // Prefab object instance may have removed child objects (actors/scripts)
-            // Scene deserialization by default adds missing objects to synchronize changes applied to prefab but not applied to scene
-            // In order to handle removed objects per instance we need to save the ids of the prefab object ids that are not used by this object
-
+            // Keep instance deletions distinct from children added to the prefab since the last save.
             bool hasRemovedObjects = false;
-            for (int32 i = 0; i < other->Children.Count(); i++)
+            for (const Actor* prefabChild : other->Children)
             {
-                const UID prefabObjectId = other->Children[i]->GetPrefabObjectID();
-                if (GetChildByPrefabObjectId(this, prefabObjectId) == nullptr)
+                const UID prefabObjectId = prefabChild->GetPrefabObjectID();
+                bool      found          = false;
+                for (const Actor* child : Children)
                 {
-                    if (!hasRemovedObjects)
+                    if (child->GetPrefabObjectID() == prefabObjectId)
                     {
-                        hasRemovedObjects = true;
-                        stream.JKEY("RemovedObjects");
-                        stream.StartArray();
+                        found = true;
+                        break;
                     }
-
-                    stream.UUID(prefabObjectId);
                 }
-            }
-            for (int32 i = 0; i < other->Scripts.Count(); i++)
-            {
-                const UID prefabObjectId = other->Scripts[i]->GetPrefabObjectID();
-                if (GetScriptByPrefabObjectId(this, prefabObjectId) == nullptr)
+                if (found)
                 {
-                    if (!hasRemovedObjects)
-                    {
-                        hasRemovedObjects = true;
-                        stream.JKEY("RemovedObjects");
-                        stream.StartArray();
-                    }
-
-                    stream.Guid(prefabObjectId);
+                    continue;
                 }
+                if (!hasRemovedObjects)
+                {
+                    context.stream.JKEY("RemovedObjects");
+                    context.stream.StartArray();
+                    hasRemovedObjects = true;
+                }
+                context.stream.UUID(prefabObjectId);
             }
             if (hasRemovedObjects)
             {
-                stream.EndArray();
+                context.stream.EndArray();
             }
-        }*/
-
+        }
     }
 
     void Actor::Deserialize(DeserializeContext& context)
@@ -1275,37 +1420,10 @@ namespace SE
             }
         }*/
 
-        /*{
-            const auto member = stream.FindMember("PrefabID");
-            if (member != stream.MemberEnd())
-            {
-    #if USE_EDITOR
-                if (_isPrefabRoot)
-                {
-                    ScopeLock lock(PrefabManager::PrefabsReferencesLocker);
-                    PrefabManager::PrefabsReferences[_prefabID].Remove(this);
-                }
-    #endif
-
-                Serialization::Deserialize(member->value, m_PrefabID);
-                m_IsPrefabRoot = 0;
-
-                auto prefab = AssetContent::LoadAsync<Prefab>(m_PrefabID);
-                if (prefab == nullptr || prefab->WaitForLoaded())
-                {
-                    m_PrefabID = UID::Empty;
-                    m_PrefabObjectID = UID::Empty;
-                    LOG_WARNING("Level", "Failed to load prefab linked to the actor on load.");
-                }
-                else if (prefab->GetRootObjectId() == m_PrefabObjectID)
-                {
-                    m_IsPrefabRoot = 1;
-    #if SE_EDITOR
-                    ScopeLock lock(PrefabManager::PrefabsReferencesLocker);
-                    PrefabManager::PrefabsReferences[_prefabID].Add(this);
-    #endif
-                }
-            }
-        }*/
+        UID prefabId;
+        if (JsonTools::GetGuidIfValid(prefabId, *context.stream, "PrefabID"))
+        {
+            LinkPrefab(prefabId, m_PrefabObjectID);
+        }
     }
 } // namespace SE

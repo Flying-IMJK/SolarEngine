@@ -56,6 +56,26 @@ namespace SE
         return ObjectsIds[objectIndex];
     }
 
+    bool Prefab::GetNestedObject(const UID& objectId, UID& outPrefabId, UID& outObjectId) const
+    {
+        if (!WaitForLoaded())
+        {
+            return false;
+        }
+
+        const DeserializeStream* data;
+        const bool               found = ObjectsDataCache.TryGet(objectId, data);
+
+        // The caller can reuse objectId as the output when following a chain of prefabs.
+        outPrefabId = UID::Empty;
+        outObjectId = UID::Empty;
+        if (!found || !JsonTools::GetGuidIfValid(outPrefabId, *data, "PrefabID"))
+        {
+            return false;
+        }
+        return JsonTools::GetGuidIfValid(outObjectId, *data, "PrefabObjectID");
+    }
+
     Actor* Prefab::GetDefaultInstance()
     {
         Threading::ScopeLock lock(Locker);

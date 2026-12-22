@@ -36,6 +36,12 @@ namespace SE
     class SE_API_RUNTIME SceneObjectsFactory
     {
     public:
+        struct NestedPrefabInstance
+        {
+            Prefab*              Prefab;
+            Dictionary<UID, UID> IdsMapping;
+        };
+
         struct PrefabInstance
         {
             int32 StatIndex;
@@ -44,6 +50,8 @@ namespace SE
             Prefab* Prefab;
             bool FixRootParent = false;
             Dictionary<UID, UID> IdsMapping;
+            List<NestedPrefabInstance>   Nested;
+            Dictionary<UID, List<int32>> ObjectToNested;
         };
 
         struct Context

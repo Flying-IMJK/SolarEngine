@@ -288,14 +288,16 @@ namespace SE
 		/// <param name="timeoutInMilliseconds">Custom timeout value in milliseconds.</param>
 		/// <typeparam name="T">Type of the asset to load. Includes any asset types derived from the type.</typeparam>
 		/// <returns>Asset instance if loaded, null otherwise.</returns>
-		template<typename T>
-		static T* Load(const UID& id, double timeoutInMilliseconds = 30000.0)
-		{
-			auto asset = LoadAsync<T>(id);
-			if (asset && !asset->WaitForLoaded(timeoutInMilliseconds))
-				return asset;
-			return nullptr;
-		}
+        template<typename T>
+        static T* Load(const UID& id, double timeoutInMilliseconds = 30000.0)
+        {
+            auto asset = LoadAsync<T>(id);
+            if (asset && asset->WaitForLoaded(timeoutInMilliseconds))
+            {
+                return asset;
+            }
+            return nullptr;
+        }
 
 		/// <summary>
 		/// Loads asset to the Content Pool and holds it until it won't be referenced by any object. Returns null if asset is missing. Actual asset data loading is performed on a other thread in async.

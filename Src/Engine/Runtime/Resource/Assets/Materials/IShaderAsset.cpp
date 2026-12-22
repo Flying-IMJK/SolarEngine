@@ -117,6 +117,7 @@ namespace SE
                 stream.SetPosition(stream.GetPosition() + length * sizeof(Char));
                 DateTime timestamp;
                 stream.Read(timestamp);
+                path = AssetsImporting::RestoreImportPath(path);
                 if (!FileSystem::FileExists(path) || FileSystem::GetFileLastEditTime(path) != timestamp)
                     return false;
                 includes.Add(path);
@@ -132,8 +133,9 @@ namespace SE
             writer.Write(static_cast<uint32>(includes.Count()));
             for (const String& path : includes)
             {
-                writer.Write(static_cast<uint32>(path.Length()));
-                writer.WriteBytes(reinterpret_cast<const byte*>(path.Get()), path.Length() * sizeof(Char));
+                const String importPath = AssetsImporting::GetImportPath(path);
+                writer.Write(static_cast<uint32>(importPath.Length()));
+                writer.WriteBytes(reinterpret_cast<const byte*>(importPath.Get()), importPath.Length() * sizeof(Char));
                 writer.Write(FileSystem::GetFileLastEditTime(path));
             }
         }

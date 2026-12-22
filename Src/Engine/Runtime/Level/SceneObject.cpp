@@ -32,17 +32,6 @@ namespace SE
 		// Link
 		m_PrefabID = prefabId;
 		m_PrefabObjectID = prefabObjectId;
-
-		if (m_PrefabID.IsValid() && m_PrefabObjectID.IsValid())
-		{
-			/*auto prefab = AssetContent::LoadAsync<Prefab>(_prefabID);
-			if (prefab == nullptr || prefab->WaitForLoaded())
-			{
-				_prefabID = SGUID::Empty;
-				_prefabObjectID = SGUID::Empty;
-				LOG_WARNING("Level", "Failed to load prefab linked to the actor.");
-			}*/
-		}
 	}
 
 	void SceneObject::BreakPrefabLink()
@@ -158,52 +147,54 @@ namespace SE
 		return !otherObj || v != (SceneObject*)otherObj;
 	}
 
-	void Serialization::Serialize(SerializeContext& context, SceneObject* obj)
-	{
-		context.stream.StartObject();
+    bool Serialization::Serialize(SerializeContext& context, SceneObject* obj)
+    {
+        context.stream.StartObject();
 
-		// Serialize prefab instances with diff detection
-		if (obj->HasPrefabLink())
-		{
-			// Load prefab
-			auto prefab = AssetContent::Load<Prefab>(obj->GetPrefabID());
-			if (prefab)
-			{
-				// Request the prefab to be deserialized to the default instance (used for comparison to generate a diff)
-				prefab->GetDefaultInstance();
+        // Serialize prefab instances with diff detection
+        if (obj->HasPrefabLink())
+        {
+            // Load prefab
+            auto prefab = AssetContent::Load<Prefab>(obj->GetPrefabID());
+            if (prefab)
+            {
+                // Request the prefab to be deserialized to the default instance (used for comparison to generate a diff)
+                prefab->GetDefaultInstance();
 
-				// Get prefab object instance from the prefab
-				SceneObject* prefabObject;
-				if (prefab->ObjectsCache.TryGet(obj->GetPrefabObjectID(), prefabObject))
-				{
-					// Serialize modified properties compared with the default object from prefab
-					SerializeContext::ObjectScope scope(context, prefabObject);
-					context.stream.EndObject();
-					return;
-				}
-				else
-				{
-					LOG_WARNING("Level", "Missing object {1} in prefab {0}.", prefab->ToString(), obj->GetPrefabObjectID());
-				}
-			}
-			else
-			{
-				LOG_WARNING("Level", "Missing prefab {0}.", obj->GetPrefabID());
-			}
-		}
+                // Get prefab object instance from the prefab
+                SceneObject* prefabObject;
+                if (prefab->ObjectsCache.TryGet(obj->GetPrefabObjectID(), prefabObject))
+                {
+                    // Serialize modified properties compared with the default object from prefab
+                    SerializeContext::ObjectScope scope(context, prefabObject);
+                    obj->Serialize(context);
+                    context.stream.EndObject();
+                    return true;
+                }
+                else
+                {
+                    LOG_WARNING("Level", "Missing object {1} in prefab {0}.", prefab->ToString(), obj->GetPrefabObjectID());
+                }
+            }
+            else
+            {
+                LOG_WARNING("Level", "Missing prefab {0}.", obj->GetPrefabID());
+            }
+        }
 
-		// Serialize modified properties compared with the default class object
-		{
-			const void* defaultInstance =  obj->GetTypeInfo()->GetDefaultInstance();
-			SerializeContext::ObjectScope scope(context, defaultInstance);
-			obj->Serialize(context);
-		}
+        // Serialize modified properties compared with the default class object
+        {
+            const void*                   defaultInstance = obj->GetTypeInfo()->GetDefaultInstance();
+            SerializeContext::ObjectScope scope(context, defaultInstance);
+            obj->Serialize(context);
+        }
 
-		context.stream.EndObject();
-	}
+        context.stream.EndObject();
+        return !obj->HasPrefabLink();
+    }
 
-	void Serialization::Deserialize(DeserializeContext& context, SceneObject* v)
-	{
+    void Serialization::Deserialize(DeserializeContext& context, SceneObject* v)
+    {
 
-	}
+    }
 } // SE

@@ -56,6 +56,11 @@ namespace SE
         UID GetRootObjectId() const;
 
         /// <summary>
+        /// Gets the nested prefab and object referenced by an object in this prefab.
+        /// </summary>
+        bool GetNestedObject(const UID& objectId, UID& outPrefabId, UID& outObjectId) const;
+
+        /// <summary>
         /// Requests the default prefab object instance. Deserializes the prefab objects from the asset. Skips if already done.
         /// </summary>
         /// <returns>The root of the prefab object loaded from the prefab. Contains the default values. It's not added to gameplay but deserialized with postLoad and init event fired.</returns>

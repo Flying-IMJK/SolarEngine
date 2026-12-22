@@ -160,13 +160,13 @@ namespace SE
 		SE_FUNCTION(API())
 		void Reload();
 
-		/// <summary>
-		/// Stops the current thread execution and waits until asset will be loaded (loading will fail, success or be cancelled).
-		/// </summary>
-		/// <param name="timeoutInMilliseconds">Custom timeout value in milliseconds.</param>
-		/// <returns>True if cannot load that asset (failed or has been cancelled), otherwise false.</returns>
+        /// <summary>
+        /// Stops the current thread execution and waits until asset will be loaded (loading will fail, success or be cancelled).
+        /// </summary>
+        /// <param name="timeoutInMilliseconds">Custom timeout value in milliseconds.</param>
+        /// <returns>True if the asset has loaded successfully, otherwise false.</returns>
         SE_FUNCTION(API())
-		bool WaitForLoaded(double timeoutInMilliseconds = 30000.0) const;
+        bool WaitForLoaded(double timeoutInMilliseconds = 30000.0) const;
 
 		/// <summary>
 		/// Initializes asset data as virtual asset.
