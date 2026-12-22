@@ -5,7 +5,7 @@ using SE.GUI;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Numerics;
+using System.Linq;
 
 namespace SE.Editor
 {
@@ -369,22 +369,81 @@ namespace SE.Editor
             SE.Level.LoadSceneAsync(sceneId);
         }
 
+        internal void FinishEditing()
+        {
+            Editor.Windows.Properties?.Presenter.FinishEditing();
+            Editor.Windows.EditScene?.Viewport?.TransformGizmo.EndTransforming();
+        }
+
         public void Duplicate()
         {
+            FinishEditing();
             List<ActorGraphNode> roots = GetSelectedActorRoots(node => node.CanDuplicate);
             if (roots.Count != 0)
             {
-                PasteActors(SerializeActors(roots, node => node.CanDuplicate), null);
+                PasteActors(SerializeActors(roots, node => node.CanDuplicate), null, "Duplicate Actors");
             }
         }
 
         public void Delete()
         {
-            List<ActorGraphNode> roots = GetSelectedActorRoots(node => node.CanDelete);
-            foreach (ActorGraphNode node in roots)
+            FinishEditing();
+            DeleteActors(GetSelectedActorRoots(node => node.CanDelete), "Delete Actors");
+        }
+
+        private void DeleteActors(List<ActorGraphNode> roots, string name)
+        {
+            if (roots.Count == 0)
             {
-                SE.Level.DeleteActor(node.Actor);
+                return;
             }
+            try
+            {
+                ActorExistenceAction removal = new(roots, false, name);
+                MultiUndoAction action = new(name, new()
+                {
+                    new SelectionChangeAction(Selection, Array.Empty<ScenesGraphNode>()),
+                    removal
+                });
+                action.Do();
+                Editor.Undo.AddAction(action);
+            }
+            catch (InvalidOperationException exception)
+            {
+                SE.Debug.LogError(exception.Message);
+            }
+        }
+
+        private void RecordCreation(List<ActorGraphNode> roots, string name, bool select, bool pasted)
+        {
+            List<IUndoAction> actions = new();
+            try
+            {
+                if (pasted)
+                {
+                    actions.Add(new PasteActorsAction(roots, name));
+                }
+                else
+                {
+                    actions.Add(new ActorExistenceAction(roots, true, name));
+                }
+            }
+            catch (InvalidOperationException exception)
+            {
+                foreach (ActorGraphNode root in roots)
+                {
+                    SE.Level.DeleteActor(root.Actor);
+                }
+                SE.Debug.LogError(exception.Message);
+                return;
+            }
+            if (select)
+            {
+                SelectionChangeAction selection = new(Selection, roots);
+                selection.Do();
+                actions.Add(selection);
+            }
+            Editor.Undo.AddAction(new MultiUndoAction(name, actions));
         }
 
         private List<ActorGraphNode> GetSelectedActorRoots(Func<ScenesGraphNode, bool> canEdit)
@@ -419,31 +478,32 @@ namespace SE.Editor
             TryCopy(GetSelectedActorRoots(node => node.CanCopyPaste));
         }
 
-        private static byte[] SerializeActors(List<ActorGraphNode> roots, Func<ScenesGraphNode, bool> canCopy)
+        private byte[] SerializeActors(List<ActorGraphNode> roots, Func<ScenesGraphNode, bool> canCopy)
         {
-            List<ScenesGraphNode> nodes = new(roots);
+            List<ActorGraphNode> nodes = new(roots);
+            List<SE.Actor> actors = new(roots.Count);
             for (int index = 0; index < nodes.Count; index++)
             {
-                foreach (ScenesGraphNode child in nodes[index].ChildNodes)
+                ActorGraphNode node = nodes[index];
+                if (canCopy(node))
                 {
-                    if (!child.IsDisposed && !nodes.Contains(child))
+                    actors.Add(node.Actor);
+                }
+
+                // The scene object stream restores siblings in their serialized order.
+                for (int i = 0; i < node.Actor.ChildrenCount; i++)
+                {
+                    ActorGraphNode child = GetActorNode(node.Actor.GetChild(i));
+                    if (child != null && !child.IsDisposed && !nodes.Contains(child))
                     {
                         nodes.Add(child);
                     }
                 }
             }
-            List<SE.Actor> actors = new(nodes.Count);
-            foreach (ScenesGraphNode node in nodes)
-            {
-                if (canCopy(node) && node is ActorGraphNode actorNode)
-                {
-                    actors.Add(actorNode.Actor);
-                }
-            }
             return SE.Actor.ToBytes(actors.ToArray());
         }
 
-        private static bool TryCopy(List<ActorGraphNode> roots)
+        private bool TryCopy(List<ActorGraphNode> roots)
         {
             if (roots.Count == 0)
             {
@@ -482,10 +542,11 @@ namespace SE.Editor
             {
                 pasteTargetActor = node.Actor;
             }
-            PasteActors(Clipboard.RawData, pasteTargetActor);
+            FinishEditing();
+            PasteActors(Clipboard.RawData, pasteTargetActor, "Paste Actors");
         }
 
-        private void PasteActors(byte[] data, SE.Actor parent)
+        private void PasteActors(byte[] data, SE.Actor parent, string actionName)
         {
             if (data == null || data.Length == 0 || !SE.Level.IsAnySceneLoaded)
             {
@@ -510,7 +571,7 @@ namespace SE.Editor
             }
 
             HashSet<Guid> createdIds = new(newIds);
-            List<ScenesGraphNode> selection = new();
+            List<ActorGraphNode> selection = new();
             foreach (SE.Actor actor in actors)
             {
                 if (actor.Parent != null && createdIds.Contains(actor.Parent.SceneObjectId))
@@ -556,21 +617,18 @@ namespace SE.Editor
                 actor.Name = name;
 
                 ActorGraphNode node = GetActorNode(actor);
-                MarkSceneEdited(node.ParentScene);
                 selection.Add(node);
             }
-            Select(selection);
+            RecordCreation(selection, actionName, true, true);
         }
 
         public void Cut()
         {
+            FinishEditing();
             List<ActorGraphNode> roots = GetSelectedActorRoots(node => node.CanCopyPaste && node.CanDelete);
             if (TryCopy(roots))
             {
-                foreach (ActorGraphNode node in roots)
-                {
-                    SE.Level.DeleteActor(node.Actor);
-                }
+                DeleteActors(roots, "Cut Actors");
             }
         }
 
@@ -582,9 +640,11 @@ namespace SE.Editor
                 return;
             }
 
-            SE.Level.SpawnActor(actor, parent);
-
-            MarkSceneEdited(actor.Scene);
+            FinishEditing();
+            if (SE.Level.SpawnActor(actor, parent) && GetActorNode(actor) is ActorGraphNode node)
+            {
+                RecordCreation(new List<ActorGraphNode> { node }, "Create Actor", autoSelect, false);
+            }
         }
 
         /// <summary>
@@ -600,6 +660,7 @@ namespace SE.Editor
                 return false;
             }
 
+            FinishEditing();
             // Validate the whole operation before any native hierarchy is changed.
             HashSet<ActorGraphNode> requested = new();
             foreach (ActorGraphNode node in nodes)
@@ -684,6 +745,7 @@ namespace SE.Editor
                 return false;
             }
 
+            ParentActorsAction.Entry[] before = ParentActorsAction.Capture(actors);
             HashSet<SceneGraphNode> editedScenes = new() { parentNode.ParentScene };
             HashSet<SE.Actor> previousParents = new();
             foreach (ActorGraphNode node in roots)
@@ -709,10 +771,7 @@ namespace SE.Editor
                     GetActorNode(previousParent.GetChild(0))?.TreeNode.OnOrderInParentChanged();
                 }
             }
-            foreach (SceneGraphNode scene in editedScenes)
-            {
-                MarkSceneEdited(scene);
-            }
+            Editor.Undo.AddAction(new ParentActorsAction(before, actors, editedScenes.Select(scene => scene.ID)));
             parentNode.TreeNode.Expand();
             Select(roots.ConvertAll<ScenesGraphNode>(node => node));
             roots[0].TreeNode.Focus();
@@ -820,6 +879,8 @@ namespace SE.Editor
 
         private void OnSceneUnloading(SE.Scene scene, Guid sceneId)
         {
+            Editor.Windows.Properties?.Presenter.FinishEditing();
+            Editor.Undo.Clear();
             ActorGraphNode node = Root.FindChildActor(scene);
             if (node == null)
             {
@@ -908,6 +969,18 @@ namespace SE.Editor
                 }
                 return false;
             });
+            PropertiesWindow properties = Editor.Windows?.Properties;
+            if (properties != null && properties.LockSelection)
+            {
+                foreach (object value in properties.Presenter.Selection)
+                {
+                    if (value is SE.Actor selected && (selected == actor || node.Find(selected) != null))
+                    {
+                        properties.LockSelection = false;
+                        break;
+                    }
+                }
+            }
             OnActorDeleted(node);
             if (removed != 0)
             {
@@ -975,7 +1048,7 @@ namespace SE.Editor
         {
             if (GetActorNode(actor) != null)
             {
-                SE.Debug.Assert(false, "Unreachable code encountered!");
+                GetActorNode(actor).TreeNode.UpdateText();
             }
         }
 

@@ -63,7 +63,7 @@ namespace SE.Editor
                 }
 
                 Guid id = parameter.ParameterID;
-                MaterialWindow.ParameterValues values = new(GetEditableMaterial, OnParameterEdited, id, type);
+                MaterialWindow.ParameterValues values = new(GetEditableMaterial, OnParameterEdited, id, type, Presenter.Undo, water);
                 CheckablePropertyNameLabel label = new(parameter.Name);
                 label.CheckBox.Checked = parameter.IsOverride;
                 label.CheckChanged += changed =>
@@ -100,10 +100,6 @@ namespace SE.Editor
             {
                 RebuildLayoutOnRefresh();
                 return;
-            }
-            if (m_Water.Scene != null)
-            {
-                Editor.Instance.Scene.MarkSceneEdited(m_Water.Scene);
             }
         }
 

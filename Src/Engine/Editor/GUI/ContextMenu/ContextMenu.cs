@@ -33,7 +33,7 @@ namespace SE.Editor.GUI
                 // Arrange controls
                 Margin margin = m_Menu._itemsMargin;
                 float y = 0;
-                float width = Width - margin.Width;
+                float right = Width - margin.Right;
                 for (int i = 0; i < m_Children.Count; i++)
                 {
                     Control control = m_Children[i];
@@ -46,7 +46,13 @@ namespace SE.Editor.GUI
                     if (item != null)
                     {
                         float height = item.Height;
-                        item.Bounds = new Rectangle(margin.Left, y, width, height);
+                        float left = margin.Left;
+                        if (item is ContextMenuButton)
+                        {
+                            // Buttons include the icon column in their hit area.
+                            left = 0;
+                        }
+                        item.Bounds = new Rectangle(left, y, right - left, height);
                         y += height + margin.Height;
                     }
                 }
@@ -61,7 +67,7 @@ namespace SE.Editor.GUI
         /// <summary>
         /// The items margin.
         /// </summary>
-        protected Margin _itemsMargin = new Margin(16, 0, 2, 0);
+        protected Margin _itemsMargin = new Margin(26, 0, 2, 0);
 
         /// <summary>
         /// The items panel.
@@ -313,9 +319,11 @@ namespace SE.Editor.GUI
         /// Adds the separator.
         /// </summary>
         /// <returns>Created context menu item control.</returns>
-        public ContextMenuSeparator AddSeparator()
+        public ContextMenuSeparator AddSeparator() => AddSeparator(null);
+
+        public ContextMenuSeparator AddSeparator(string group)
         {
-            ContextMenuSeparator item = new ContextMenuSeparator(this);
+            ContextMenuSeparator item = new ContextMenuSeparator(this, group);
             item.Parent = _panel;
             return item;
         }
@@ -344,9 +352,25 @@ namespace SE.Editor.GUI
             ButtonClicked?.Invoke(button);
         }
 
+        internal Action<ContextMenu> Populate;
+
         /// <inheritdoc />
         public override void Show(Control parent, Float2 location)
         {
+            // Rebuild before the popup is measured, including its first opening.
+            if (Populate != null)
+            {
+                foreach (ContextMenuItem item in Items)
+                {
+                    if (item is ContextMenuChildMenu child)
+                    {
+                        child.ContextMenu.Dispose();
+                    }
+                }
+                DisposeAllItems();
+                Populate(this);
+            }
+
             // Remove last separator to make context menu look better
             int lastIndex = _panel.ChildrenCount - 1;
             if (lastIndex >= 0)
@@ -522,16 +546,18 @@ namespace SE.Editor.GUI
             {
                 height -= _itemsMargin.Height; // Remove item margin from top and bottom
             }
-            maxWidth = MathF.Max(maxWidth + 20, MinimumWidth);
-
-            // Move child arrows to accommodate scroll bar showing
-            float extraAdjustmentAmount = overflowItemCount > 0 && _panel.vScrollBar != null ? -_panel.vScrollBar.Width : 0;
+            float scrollBarWidth = 0;
+            if (overflowItemCount > 0 && _panel.vScrollBar != null)
+            {
+                scrollBarWidth = _panel.vScrollBar.Width;
+            }
+            maxWidth = MathF.Max(maxWidth + _itemsAreaMargin.Width + _itemsMargin.Width + 4 + scrollBarWidth, MinimumWidth);
             foreach (Control child in _panel.Children)
             {
                 ContextMenuButton item = child as ContextMenuButton;
                 if (item != null && item.Visible)
                 {
-                    item.ExtraAdjustmentAmount = extraAdjustmentAmount;
+                    item.ExtraAdjustmentAmount = -scrollBarWidth;
                 }
             }
 

@@ -1,5 +1,4 @@
 #include <Editor/Gizmo/GizmoRenderer.h>
-// #include <Editor/Gizmo/TransformObjectsAction.h>
 
 #include <Runtime/Graphics/GPUContext.h>
 #include <Runtime/Graphics/GPUDevice.h>
@@ -34,7 +33,6 @@ namespace SE::Editor
             m_Shader->OnReloadingEvent.Unbind<GizmoRenderer, &GizmoRenderer::OnShaderReloading>(this);
         }
 #endif
-        // ClearUndo();
         ReleaseResources();
     }
 
@@ -66,62 +64,6 @@ namespace SE::Editor
                    distance :
                    -1.0f;
     }
-
-    // void GizmoRenderer::BeginTransform()
-    // {
-    //     CancelTransform();
-    //     m_TransformAction = New<TransformObjectsAction>(this);
-    // }
-    //
-    // void GizmoRenderer::RecordTransform(Actor* pActor)
-    // {
-    //     if (m_TransformAction != nullptr)
-    //     {
-    //         m_TransformAction->AddActor(pActor);
-    //     }
-    // }
-    //
-    // void GizmoRenderer::EndTransform()
-    // {
-    //     if (m_TransformAction != nullptr && m_TransformAction->CaptureAfter())
-    //     {
-    //         // Transfer ownership once, on mouse release, rather than once per update.
-    //         m_Undo.RegisterAction(m_TransformAction);
-    //         m_TransformAction = nullptr;
-    //     }
-    //     else
-    //     {
-    //         CancelTransform();
-    //     }
-    // }
-    //
-    // void GizmoRenderer::CancelTransform()
-    // {
-    //     Delete(m_TransformAction);
-    //     m_TransformAction = nullptr;
-    // }
-    //
-    // void GizmoRenderer::Undo()
-    // {
-    //     if (m_TransformAction == nullptr && m_Undo.CanUndo())
-    //     {
-    //         m_Undo.Undo();
-    //     }
-    // }
-    //
-    // void GizmoRenderer::Redo()
-    // {
-    //     if (m_TransformAction == nullptr && m_Undo.CanRedo())
-    //     {
-    //         m_Undo.Redo();
-    //     }
-    // }
-    //
-    // void GizmoRenderer::ClearUndo()
-    // {
-    //     CancelTransform();
-    //     m_Undo.Reset();
-    // }
 
     void GizmoRenderer::Draw(SceneRenderTask* pTask,
                              GPUContext*      pContext,

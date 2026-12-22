@@ -16,6 +16,7 @@ namespace SE.Editor
     /// <summary>Owns the content item, edit state and lifetime of an asset editor.</summary>
     public abstract class AssetEditorWindow : EditorWindow, IEditable, IContentItemOwner
     {
+        public override Undo Undo { get; } = new();
         protected AssetItem m_Item;
         protected readonly ToolStrip m_Toolstrip;
         private bool m_IsEdited;
@@ -29,6 +30,9 @@ namespace SE.Editor
         protected AssetEditorWindow(Editor editor, AssetItem item) : base(editor, false, ScrollBars.None)
         {
             m_Item = item ?? throw new ArgumentNullException(nameof(item));
+            Undo.ActionDone += OnHistoryChanged;
+            Undo.UndoDone += OnHistoryChanged;
+            Undo.RedoDone += OnHistoryChanged;
             m_Item.AddReference(this);
             Name = item.Id.ToString();
             m_Toolstrip = new ToolStrip(24.0f) { Parent = this };
@@ -50,6 +54,11 @@ namespace SE.Editor
                     ClearEditedFlag();
                 }
             }
+        }
+
+        protected virtual void OnHistoryChanged(IUndoAction action)
+        {
+            MarkAsEdited();
         }
 
         public void MarkAsEdited()
@@ -120,6 +129,7 @@ namespace SE.Editor
 
         protected virtual void UnlinkItem()
         {
+            Undo.Dispose();
             m_Item.RemoveReference(this);
             m_Item = null;
         }
@@ -293,6 +303,11 @@ namespace SE.Editor
                 {
                     m_IsWaitingForLoaded = false;
                     OnAssetLoaded();
+                    if (!m_LastImportFailed)
+                    {
+                        Undo.Clear();
+                        ClearEditedFlag();
+                    }
                 }
                 else if (m_Asset.LastLoadFailed())
                 {
@@ -307,8 +322,9 @@ namespace SE.Editor
         {
             if (asset == m_Asset)
             {
-                OnAssetReloading();
                 m_IsWaitingForLoaded = true;
+                OnAssetReloading();
+                Undo.Clear();
             }
         }
 

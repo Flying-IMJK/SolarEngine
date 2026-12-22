@@ -80,7 +80,8 @@ namespace SE.Editor
                 Presenter.Panel.Parent = scrollPanel;
                 if (modifiesAsset)
                 {
-                    Presenter.Modified += window.MarkAsEdited;
+                    Presenter.Undo = window.Undo;
+                    Presenter.BeginUndo = () => window.BeginModelEdit("Edit material slots");
                 }
             }
 
@@ -169,11 +170,11 @@ namespace SE.Editor
                 {
                     return;
                 }
+                using UndoBlock edit = Window.BeginModelEdit("Assign mesh material");
                 mesh.MaterialSlotIndex = index;
                 Window.UpdateEffectsOnAsset();
                 Window.InvalidateUVPreview();
                 UpdateEffectsOnUI();
-                Window.MarkAsEdited();
             }
 
             public void SetIsolate(MeshBase mesh)
@@ -223,11 +224,7 @@ namespace SE.Editor
                     minSize.SetLimits(0.0f, 1.0f);
                     minSize.SetSpeed(0.005f);
                     minSize.SetValue(asset.MinScreenSize);
-                    minSize.ValueChanged += () =>
-                    {
-                        asset.MinScreenSize = minSize.GetValue();
-                        proxy.Window.MarkAsEdited();
-                    };
+                    proxy.Window.BindScreenSize(minSize, size => asset.MinScreenSize = size);
                     proxy.OnGeneral(layout);
 
                     for (int lodIndex = 0; lodIndex < countLODs; lodIndex++)
@@ -252,11 +249,7 @@ namespace SE.Editor
                         FloatValueBox screenSize = group.AddPropertyItem("Screen Size").Custom<FloatValueBox>().CustomControl;
                         screenSize.SetLimits(0.0f, 10.0f);
                         screenSize.SetValue(lod.ScreenSize);
-                        screenSize.ValueChanged += () =>
-                        {
-                            lod.ScreenSize = screenSize.GetValue();
-                            proxy.Window.MarkAsEdited();
-                        };
+                        proxy.Window.BindScreenSize(screenSize, size => lod.ScreenSize = size);
                         for (int meshIndex = 0; meshIndex < meshes.Length; meshIndex++)
                         {
                             MeshBase mesh = meshes[meshIndex];
@@ -347,7 +340,6 @@ namespace SE.Editor
                     Window.m_MeshProxy?.UpdateMaterialSlotsUI();
                     Window.UpdateEffectsOnAsset();
                     Window.InvalidateUVPreview();
-                    Window.MarkAsEdited();
                 }
             }
 
@@ -452,12 +444,76 @@ namespace SE.Editor
 
         protected abstract void UpdateEffectsOnAsset();
 
+        private UndoBlock m_SizeEdit;
+
+        private UndoBlock BeginModelEdit(string name)
+        {
+            ModelAction action = new ModelAction(m_Asset, name);
+            return new UndoBlock(Undo, () => action.Finish(m_Asset));
+        }
+
+        private void BindScreenSize(FloatValueBox box, Action<float> set)
+        {
+            box.ValueChanged += () =>
+            {
+                m_SizeEdit ??= BeginModelEdit("Edit screen size");
+                set(box.GetValue());
+                if (!box.IsSliding)
+                {
+                    FinishSizeEdit();
+                }
+            };
+            box.SlidingEnd += FinishSizeEdit;
+        }
+
+        private void FinishSizeEdit()
+        {
+            if (m_SizeEdit != null)
+            {
+                m_SizeEdit.Dispose();
+                m_SizeEdit = null;
+            }
+        }
+
+        protected override void OnHistoryChanged(IUndoAction action)
+        {
+            base.OnHistoryChanged(action);
+            int count = m_Asset.GetMaterialSlotsCount();
+            if (m_IsolateIndex >= count)
+            {
+                m_IsolateIndex = -1;
+            }
+            if (m_HighlightIndex >= count)
+            {
+                m_HighlightIndex = -1;
+            }
+            m_MeshProxy?.UpdateMaterialSlotsUI();
+            UpdateEffectsOnAsset();
+            InvalidateUVPreview();
+            foreach (Control child in m_Tabs.Children)
+            {
+                if (child is Tab tab && tab.Presenter.Undo != null)
+                {
+                    tab.Presenter.BuildLayoutOnUpdate();
+                }
+            }
+        }
+
+        internal override Undo PrepareUndo()
+        {
+            UpdatePresenters();
+            return Undo;
+        }
+
         protected void UpdatePresenters()
         {
+            FinishSizeEdit();
             foreach (Control child in m_Tabs.Children)
             {
                 if (child is Tab tab)
                 {
+                    // Update can rebuild the layout and discard pending input.
+                    tab.Presenter.FinishEditing();
                     tab.Presenter.Update();
                 }
             }
@@ -495,6 +551,7 @@ namespace SE.Editor
 
         protected override void OnAssetReloading()
         {
+            m_SizeEdit = null;
             m_MeshData?.Dispose();
             m_MeshData = null;
             foreach (Control child in m_Tabs.Children)

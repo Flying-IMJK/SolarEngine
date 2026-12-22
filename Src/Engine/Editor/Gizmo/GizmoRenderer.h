@@ -9,7 +9,6 @@
 #include <Runtime/Resource/AssetRef.h>
 #include <Runtime/Resource/Assets/Materials/Shader.h>
 #include <Editor/API.h>
-// #include <Editor/Core/UndoStack.h>
 
 namespace SE
 {
@@ -20,7 +19,6 @@ namespace SE
 
 namespace SE::Editor
 {
-    // class TransformObjectsAction;
     /// Owns the native resources used to draw a viewport's FBX gizmo meshes.
     SE_CLASS(API())
     class SE_API_EDITOR GizmoRenderer : public ScriptingObject
@@ -43,16 +41,6 @@ namespace SE::Editor
         SE_FUNCTION(API())
         static float RayCast(Actor* pActor, const Ray& ray);
 
-        // UndoStack support is intentionally disabled until the editor enables undo/redo.
-        // SE_FUNCTION(API()) void BeginTransform();
-        // SE_FUNCTION(API()) void RecordTransform(Actor* pActor);
-        // SE_FUNCTION(API()) void EndTransform();
-        // SE_FUNCTION(API()) void CancelTransform();
-        // SE_FUNCTION(API()) void Undo();
-        // SE_FUNCTION(API()) void Redo();
-        // SE_FUNCTION(API()) void ClearUndo();
-        // SE_EVENT(API()) Delegate<Actor*> TransformRestored;
-
     private:
         void ReleaseResources();
 #if COMPILE_WITH_DEV_ENV
@@ -63,8 +51,5 @@ namespace SE::Editor
         AssetRef<Shader>        m_Shader;
         GPUPipelineState*   m_Pipeline = nullptr;
         ShaderProgramInstance*  m_Program  = nullptr;
-
-        // UndoStack m_Undo;
-        // TransformObjectsAction* m_TransformAction = nullptr;
     };
 } // namespace SE::Editor

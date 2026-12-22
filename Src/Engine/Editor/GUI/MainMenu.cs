@@ -1,4 +1,7 @@
-
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using SE.GUI;
 
 namespace SE.Editor.GUI
@@ -14,6 +17,166 @@ namespace SE.Editor.GUI
         private Button m_MaximizeButton = null;
         private Window m_Window = null;
         private MainMenuButton m_Selected = null;
+        private EditorWindow m_UndoTargetBeforeActivation;
+
+        private sealed class MenuEntry
+        {
+            public readonly string Name;
+            public readonly Dictionary<string, MenuEntry> Children = new(StringComparer.Ordinal);
+            public CreateMainMenuAttribute Attribute;
+            public Delegate Handler;
+            public PropertyInfo Icon;
+
+            public MenuEntry(string name)
+            {
+                Name = name;
+            }
+
+            public int Order => Attribute?.Order ?? Children.Values.Min(child => child.Order);
+
+            public IEnumerable<MenuEntry> OrderedChildren => Children.Values
+                .OrderBy(item => item.Order)
+                .ThenBy(item => item.Name, StringComparer.Ordinal);
+
+            // GroupBy retains the order of the first command in each group.
+            public IEnumerable<IGrouping<string, MenuEntry>> Groups => OrderedChildren
+                .GroupBy(item => item.Attribute?.Group?.Trim() ?? string.Empty, StringComparer.Ordinal);
+        }
+
+        internal void BuildMenus()
+        {
+            IEnumerable<Type> GetMenuTypes()
+            {
+                foreach (Assembly assembly in Interop.NativeInteropUtils.GetAssemblies())
+                {
+                    IEnumerable<Type> attribute = assembly.GetTypes();
+
+                    foreach (Type type in attribute)
+                    {
+                        yield return type;
+                    }
+                }
+            }
+
+            IEnumerable<Type> menuTypes = GetMenuTypes();
+
+            MenuEntry root = new MenuEntry(string.Empty);
+            const BindingFlags flags = BindingFlags.DeclaredOnly | BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            foreach (Type type in menuTypes)
+            {
+                foreach (MethodInfo method in type.GetMethods(flags))
+                {
+                    CreateMainMenuAttribute menu = method.GetCustomAttribute<CreateMainMenuAttribute>(false);
+                    if (menu == null)
+                    {
+                        continue;
+                    }
+
+                    string source = $"{type.FullName}.{method.Name}";
+                    ParameterInfo[] parameters = method.GetParameters();
+                    if (!method.IsStatic || method.IsAbstract || method.ContainsGenericParameters || method.ReturnType != typeof(void) ||
+                        parameters.Length > 1 || (parameters.Length == 1 && parameters[0].ParameterType != typeof(ContextMenu)))
+                    {
+                        Debug.LogError($"Invalid [CreateMainMenu] on {source}. Expected static void with no parameters or one ContextMenu.");
+                        continue;
+                    }
+                    string[] path = menu.Path?.Split('/', StringSplitOptions.TrimEntries);
+                    if (path == null || path.Length < 2 || path.Any(string.IsNullOrEmpty))
+                    {
+                        Debug.LogError($"Invalid menu path '{menu.Path}' on {source}. Expected a path such as Window/Log.");
+                        continue;
+                    }
+
+                    PropertyInfo icon = null;
+                    if (!string.IsNullOrEmpty(menu.Icon))
+                    {
+                        icon = typeof(EditorIcons).GetProperty(menu.Icon, BindingFlags.Static | BindingFlags.Public);
+                        if (icon == null || icon.PropertyType != typeof(SpriteHandle) || !icon.CanRead)
+                        {
+                            Debug.LogError($"Unknown EditorIcons property '{menu.Icon}' on {source}.");
+                            continue;
+                        }
+                    }
+
+                    MenuEntry entry = root;
+                    foreach (string name in path)
+                    {
+                        if (entry.Handler != null)
+                        {
+                            break;
+                        }
+                        if (!entry.Children.TryGetValue(name, out MenuEntry child))
+                        {
+                            child = new MenuEntry(name);
+                            entry.Children.Add(name, child);
+                        }
+                        entry = child;
+                    }
+                    if (entry.Handler != null || entry.Children.Count != 0)
+                    {
+                        Debug.LogError($"Duplicate or conflicting menu path '{menu.Path}' on {source}.");
+                        continue;
+                    }
+
+                    if (parameters.Length == 0)
+                    {
+                        entry.Handler = method.CreateDelegate<Action>();
+                    }
+                    else
+                    {
+                        entry.Handler = method.CreateDelegate<Action<ContextMenu>>();
+                    }
+                    entry.Attribute = menu;
+                    entry.Icon = icon;
+                }
+            }
+
+            foreach (MenuEntry top in root.OrderedChildren)
+            {
+                BuildItems(top, AddButton(top.Name).ContextMenu);
+            }
+        }
+
+        private static void BuildItems(MenuEntry parent, ContextMenu menu)
+        {
+            foreach (IGrouping<string, MenuEntry> group in parent.Groups)
+            {
+                if (group.Key.Length != 0)
+                {
+                    menu.AddSeparator(group.Key);
+                }
+                else if (menu.ItemsContainer.ChildrenCount != 0)
+                {
+                    menu.AddSeparator();
+                }
+
+                foreach (MenuEntry entry in group)
+                {
+                    ContextMenuButton button;
+                    if (entry.Handler is Action command)
+                    {
+                        button = menu.AddButton(entry.Name, entry.Attribute.Shortcut ?? string.Empty, command);
+                    }
+                    else
+                    {
+                        ContextMenuChildMenu child = menu.AddChildMenu(entry.Name);
+                        if (entry.Handler is Action<ContextMenu> populate)
+                        {
+                            child.ContextMenu.Populate = populate;
+                        }
+                        else
+                        {
+                            BuildItems(entry, child.ContextMenu);
+                        }
+                        button = child;
+                    }
+                    if (entry.Icon != null)
+                    {
+                        button.Icon = (SpriteHandle)entry.Icon.GetValue(null);
+                    }
+                }
+            }
+        }
 
         private void OnSelectedContextMenuVisibleChanged(Control control)
         {
@@ -46,10 +209,18 @@ namespace SE.Editor.GUI
             return b;
         }
 
+        private void OnWindowGotFocus()
+        {
+            // The main host restores its focused editor before dispatching the menu press.
+            m_UndoTargetBeforeActivation = Editor.Instance.Windows.UndoTarget;
+        }
+
         private void OnWindowClosed()
         {
             if (m_Window != null)
             {
+                m_Window.GetFocus -= OnWindowGotFocus;
+                m_Window.Closed -= OnWindowClosed;
                 m_Window.HitTest = null;
                 m_Window = null;
             }
@@ -154,6 +325,13 @@ namespace SE.Editor.GUI
 
                 if (m_Selected != null && m_Selected.ContextMenu.HasChildren)
                 {
+                    // An inactive tab is detached from the control tree but still belongs to its dock panel.
+                    if (m_UndoTargetBeforeActivation is { IsDisposed: false, Visible: true } target &&
+                        (target.Root ?? target.ParentDockPanel?.Root) is RootControl host && host != Root)
+                    {
+                        Editor.Instance.Windows.UndoTarget = target;
+                    }
+                    m_UndoTargetBeforeActivation = null;
                     m_Selected.ContextMenu.Show(m_Selected, new Float2(0, m_Selected.Height));
                     m_Selected.ContextMenu.VisibleChanged += OnSelectedContextMenuVisibleChanged;
                 }
@@ -168,6 +346,10 @@ namespace SE.Editor.GUI
         {
             AutoFocus = false;
             AnchorPreset = AnchorPresets.HorizontalStretchTop;
+
+            m_Window = mainWindow.RootWindow().Window;
+            m_Window.GetFocus += OnWindowGotFocus;
+            m_Window.Closed += OnWindowClosed;
 
             m_UseCustomWindowSystem = true;
             if (m_UseCustomWindowSystem)
@@ -184,9 +366,7 @@ namespace SE.Editor.GUI
                 Font iconFont = windowIconsFont.CreateFont(9);
                 m_HitTestCall = OnWindowHitTest;
 
-                m_Window = mainWindow.RootWindow().Window;
                 m_Window.HitTest = m_HitTestCall;
-                m_Window.Closed += OnWindowClosed;
 
                 // ScriptsBuilder.GetBinariesConfiguration(...)
                 m_Icon = new Image();
@@ -270,6 +450,8 @@ namespace SE.Editor.GUI
 
         public override void Update(float deltaTime)
         {
+            // A normal window activation without a menu press keeps the newly focused editor.
+            m_UndoTargetBeforeActivation = null;
             base.Update(deltaTime);
 
             if (m_MaximizeButton != null)
@@ -343,8 +525,7 @@ namespace SE.Editor.GUI
                 return true;
             }
 
-            // Fallback to the edit window for shortcuts
-            return false;
+            return Editor.Instance.Windows.UndoTarget?.HandleUndoShortcut(Root, key) ?? false;
         }
 
         /// <inheritdoc />

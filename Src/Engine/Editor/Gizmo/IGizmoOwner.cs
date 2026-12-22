@@ -7,6 +7,7 @@ namespace SE.Editor.Gizmo
 {
     public interface IGizmoOwner
     {
+        Undo Undo { get; }
         EditorGizmoViewport Viewport { get; }
         GizmosCollection Gizmos { get; }
         GizmoRenderer Renderer { get; }
@@ -16,10 +17,6 @@ namespace SE.Editor.Gizmo
         Float2 MousePosition { get; }
         bool IsControlDown { get; }
         bool UseSnapping { get; }
-
-        // UndoStack integration is migrated but intentionally disabled.
-        // void BeginTransform();
-        // void EndTransform();
 
         void Select(List<ScenesGraphNode> nodes);
     }

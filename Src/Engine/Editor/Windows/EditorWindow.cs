@@ -23,7 +23,40 @@ namespace SE.Editor
         /// Gets the managed editor root that owns this window.
         /// </summary>
         protected Editor Editor { get; }
+        public virtual Undo Undo => null;
 
+        // Commit pending input before moving the history or changing selection.
+        internal virtual Undo PrepareUndo() => Undo;
+
+        public override void OnStartContainsFocus()
+        {
+            base.OnStartContainsFocus();
+            // A floating window retains its focused child while another window is active.
+            WindowRootControl root = RootWindow();
+            if (root?.Window is Window window)
+            {
+                window.GetFocus += OnWindowGotFocus;
+                if (!root.IsFocused)
+                {
+                    return;
+                }
+            }
+            OnWindowGotFocus();
+        }
+
+        public override void OnEndContainsFocus()
+        {
+            if (RootWindow()?.Window is Window window)
+            {
+                window.GetFocus -= OnWindowGotFocus;
+            }
+            base.OnEndContainsFocus();
+        }
+
+        protected virtual void OnWindowGotFocus()
+        {
+            Editor.Windows.UndoTarget = this;
+        }
 
         /// <summary>
         /// Determines whether this window is editing a given content item.
@@ -86,37 +119,44 @@ namespace SE.Editor
 
         public override bool OnKeyDown(KeyboardKeys key)
         {
-            /*// Prevent closing the editor window when using RMB + Ctrl + W to slow down the camera flight
-            if (Editor.Options.Options.Input.CloseTab.Process(this, key))
-            {
-                if (Root->GetMouseButton(MouseButton::Right))
-                    return true;
-            }*/
-
             if (base.OnKeyDown(key))
             {
                 return true;
             }
+            return HandleUndoShortcut(Root, key);
+        }
 
-            /*            switch (key)
-                        {
-                            case KeyboardKeys.Return:
-                                if (CanUseNavigation() && Root != null && Root->GetFocusedControl() != null)
-                                {
-                                    Root->SubmitFocused();
-                                    return true;
-                                }
-                                break;
-                            case KeyboardKeys.Tab:
-                                if (CanUseNavigation() && Root != null)
-                                {
-                                    bool shiftDown = Root->GetKey(KeyboardKeys::Shift);
-                                    Root.Navigate(shiftDown ? NavDirection.Previous : NavDirection.Next);
-                                    return true;
-                                }
-                                break;
-                        }*/
-            return false;
+        internal bool HandleUndoShortcut(RootControl root, KeyboardKeys key)
+        {
+            if ((key != KeyboardKeys.Z && key != KeyboardKeys.Y) || Undo == null || root == null || !root.GetKey(KeyboardKeys.Control))
+            {
+                return false;
+            }
+            for (Control child = root.GetFocusedControl(); child != null && child != this; child = child.Parent)
+            {
+                if (child is TextBoxBase)
+                {
+                    return true;
+                }
+            }
+            if (key == KeyboardKeys.Y || root.GetKey(KeyboardKeys.Shift))
+            {
+                WindowsModule.Redo();
+            }
+            else
+            {
+                WindowsModule.Undo();
+            }
+            return true;
+        }
+
+        protected override void OnClose()
+        {
+            if (Editor.Windows.UndoTarget == this)
+            {
+                Editor.Windows.UndoTarget = null;
+            }
+            base.OnClose();
         }
 
         public override void OnDestroy()

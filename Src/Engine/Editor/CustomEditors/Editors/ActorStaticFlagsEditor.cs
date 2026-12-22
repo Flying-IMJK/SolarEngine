@@ -35,7 +35,7 @@ namespace SE.Editor
                         }
                     }
 
-                    // SolarEngine currently has no editor undo block; update the whole tree through the Actor property.
+                    using UndoMultiBlock record = new(Presenter.Undo, actors, "Change Static Flags");
                     foreach (Actor child in actors)
                     {
                         child.StaticFlags = value;

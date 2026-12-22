@@ -19,6 +19,7 @@ namespace SE.Editor
         protected bool _hasReferenceValue;
         protected object _referenceValue;
 
+        internal virtual UndoBlock BeginUndo(Undo stack) => null;
         public MemberInfo Info { get; }
         public Type Type { get; private set; }
         public bool IsSingleObject => Count == 1;

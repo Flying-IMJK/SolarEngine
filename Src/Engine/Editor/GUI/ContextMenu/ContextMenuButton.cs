@@ -125,7 +125,13 @@ namespace SE.Editor.GUI
         {
             Style style = Style.Current;
             Rectangle backgroundRect = new Rectangle(-X + 3, 0, Parent.Width - 6, Height);
-            Rectangle textRect = new Rectangle(0, 0, Width - 8 - (CheckOnRight ? 20 : 0), Height);
+            float textLeft = ParentContextMenu.ItemsMargin.Left;
+            float textWidth = Width - textLeft - 8 + ExtraAdjustmentAmount;
+            if (CheckOnRight)
+            {
+                textWidth -= 20;
+            }
+            Rectangle textRect = new Rectangle(textLeft, 0, textWidth, Height);
             Color textColor = Enabled ? style.TextColor : style.ForegroundDisabled;
 
             // Draw background
@@ -146,9 +152,7 @@ namespace SE.Editor.GUI
             if (ShortKeys.Length > 0)
             {
                 // Draw short keys
-                Render2D.RenderText(style.FontMedium, ShortKeys,
-                    new Rectangle(textRect.X + ExtraAdjustmentAmount, textRect.Y, textRect.Width, textRect.Height),
-                    textColor, TextAlignment.Far, TextAlignment.Center);
+                Render2D.RenderText(style.FontMedium, ShortKeys, textRect, textColor, TextAlignment.Far, TextAlignment.Center);
             }
 
             // Draw icon
@@ -162,7 +166,7 @@ namespace SE.Editor.GUI
             if (icon.IsValid)
             {
                 Render2D.DrawSprite(icon,
-                    new Rectangle(-iconSize - 1, (Height - iconSize) / 2, iconSize, iconSize), textColor);
+                    new Rectangle((textLeft - iconSize) / 2, (Height - iconSize) / 2, iconSize, iconSize), textColor);
             }
         }
 

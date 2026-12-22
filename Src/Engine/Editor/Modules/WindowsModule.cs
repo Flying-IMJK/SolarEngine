@@ -33,6 +33,8 @@ namespace SE.Editor
         public SceneHierarchyWindow SceneHierarchy { get; private set; } = null!;
         public EditSceneWindow EditScene { get; private set; } = null!;
         public PropertiesWindow Properties { get; private set; } = null!;
+        public UndoHistoryWindow UndoHistory { get; private set; }
+
         public ProfilerWindow Profiler { get; private set; }
 
         // Flax-compatible names for editor features that use the traditional
@@ -43,6 +45,7 @@ namespace SE.Editor
         public SceneHierarchyWindow SceneWin => SceneHierarchy;
         public EditSceneWindow EditWin => EditScene;
 
+        internal EditorWindow UndoTarget { get; set; }
         public IReadOnlyList<EditorWindow> Windows => m_Windows;
 
         internal override int Order => -90;
@@ -448,6 +451,7 @@ namespace SE.Editor
             EditScene = new EditSceneWindow(Editor);
             Properties = new PropertiesWindow(Editor);
             Profiler = new ProfilerWindow(Editor);
+            UndoHistory = new UndoHistoryWindow(Editor);
         }
 
         public override void OnEndInit()
@@ -521,8 +525,125 @@ namespace SE.Editor
         {
             if (window != null && m_Windows.Remove(window))
             {
+                if (UndoTarget == window)
+                {
+                    UndoTarget = null;
+                }
                 WindowRemoved?.Invoke(window);
             }
+        }
+
+        [CreateMainMenu("Edit/Undo", 10, Group = "History", Icon = nameof(EditorIcons.Undo64), Shortcut = "Ctrl+Z")]
+        internal static void Undo()
+        {
+            Editor.Instance.Windows.UndoTarget?.PrepareUndo()?.PerformUndo();
+        }
+
+        [CreateMainMenu("Edit/Redo", 20, Group = "History", Icon = nameof(EditorIcons.Redo64), Shortcut = "Ctrl+Y")]
+        internal static void Redo()
+        {
+            Editor.Instance.Windows.UndoTarget?.PrepareUndo()?.PerformRedo();
+        }
+
+        [CreateMainMenu("Window/Content", 10, Group = "Panels", Icon = nameof(EditorIcons.Folder32))]
+        private static void OpenContent()
+        {
+            Editor.Instance.Windows.Content.FocusOrShow();
+        }
+
+        [CreateMainMenu("Window/Scene Hierarchy", 20, Group = "Panels", Icon = nameof(EditorIcons.HierarchyWindow32))]
+        private static void OpenSceneHierarchy()
+        {
+            Editor.Instance.Windows.SceneHierarchy.FocusOrShow();
+        }
+
+        [CreateMainMenu("Window/Log", 30, Group = "Panels", Icon = nameof(EditorIcons.LogWindow32))]
+        private static void OpenLog()
+        {
+            Editor.Instance.Windows.Log.FocusOrShow();
+        }
+
+        [CreateMainMenu("Window/Undo History", 40, Group = "Panels")]
+        private static void OpenUndoHistory()
+        {
+            Editor.Instance.Windows.UndoHistory.FocusOrShow();
+        }
+
+        [CreateMainMenu("Window/Profiler", 50, Group = "Panels")]
+        private static void OpenProfiler()
+        {
+            Editor.Instance.Windows.Profiler.FocusOrShow();
+        }
+
+        [CreateMainMenu("Window/Edit Scene", 60, Group = "Panels", Icon = nameof(EditorIcons.SceneWindow32))]
+        private static void OpenEditScene()
+        {
+            Editor.Instance.Windows.EditScene.FocusOrShow();
+        }
+
+        [CreateMainMenu("Window/Properties", 70, Group = "Panels", Icon = nameof(EditorIcons.PropertiesWindow32))]
+        private static void OpenProperties()
+        {
+            Editor.Instance.Windows.Properties.FocusOrShow();
+        }
+
+        [CreateMainMenu("Window/Window Layouts", 90, Group = "Layout")]
+        private static void BuildWindowLayouts(ContextMenu layouts)
+        {
+            WindowsModule windows = Editor.Instance.Windows;
+            try
+            {
+                string folder = windows.LayoutsFolder;
+                if (!Directory.Exists(folder))
+                {
+                    return;
+                }
+                string[] files = Directory.GetFiles(folder, "Layout_*.xml");
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                foreach (string file in files)
+                {
+                    string name = Path.GetFileNameWithoutExtension(file).Substring("Layout_".Length);
+                    ContextMenuChildMenu layout = layouts.AddChildMenu(name);
+
+                    layout.ContextMenu.AddButton("Apply", () =>
+                    {
+                        if (!windows.LoadLayout(file))
+                        {
+                            windows.LoadDefaultLayout();
+                        }
+                    });
+
+                    layout.ContextMenu.AddButton("Delete", () =>
+                    {
+                        try
+                        {
+                            File.Delete(file);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.LogWarning($"Failed to delete windows layout '{file}'.");
+                            Debug.LogWarning(ex);
+                        }
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("Failed to list windows layouts.");
+                Debug.LogWarning(ex);
+            }
+        }
+
+        [CreateMainMenu("Window/Save Layout", 100, Group = "Layout", Icon = nameof(EditorIcons.Save64))]
+        private static void SaveWindowLayout()
+        {
+            Editor.Instance.Windows.SaveLayout();
+        }
+
+        [CreateMainMenu("Window/Restore Default Layout", 110, Group = "Layout")]
+        private static void RestoreDefaultLayout()
+        {
+            Editor.Instance.Windows.LoadDefaultLayout();
         }
     }
 }

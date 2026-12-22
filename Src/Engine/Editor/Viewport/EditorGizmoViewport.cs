@@ -20,6 +20,7 @@ namespace SE.Editor
         public GizmosCollection Gizmos { get; }
         public TransformGizmo TransformGizmo { get; }
         public GizmoRenderer Renderer { get; }
+        public Undo Undo => Editor.Instance.Undo;
         public RootGraphNode SceneGraphRoot => m_Scene.Root;
         public SceneRenderTask RenderTask => m_Task;
         public Float2 MousePosition => m_ViewMousePos;
@@ -54,7 +55,6 @@ namespace SE.Editor
         {
             m_Scene = scene;
             Renderer = new GizmoRenderer();
-            // Renderer.TransformRestored += OnTransformRestored;
             Gizmos = new GizmosCollection(this);
             TransformGizmo = new TransformGizmo(this);
             Gizmos.AddMode(new TransformGizmoMode());
@@ -231,20 +231,8 @@ namespace SE.Editor
                     case KeyboardKeys.P: CyclePivot(); return true;
                 }
             }
-            // UndoStack keyboard integration is intentionally disabled.
-            // if (!TransformGizmo.IsTransforming && IsControlDown && key == KeyboardKeys.Z) { Renderer.Undo(); return true; }
-            // if (!TransformGizmo.IsTransforming && IsControlDown && key == KeyboardKeys.Y) { Renderer.Redo(); return true; }
             return base.OnKeyDown(key);
         }
-
-        // private void OnTransformRestored(Actor actor)
-        // {
-        //     SceneGraphNode scene = m_Scene.GetActorNode(actor)?.ParentScene;
-        //     if (scene != null)
-        //     {
-        //         scene.IsEdited = true;
-        //     }
-        // }
 
         public override void OnLostFocus()
         {
@@ -316,7 +304,6 @@ namespace SE.Editor
             RenderView view = m_Task.View;
             view.DrawGizmos = false;
             m_Task.View = view;
-            // Renderer.TransformRestored -= OnTransformRestored;
             Gizmos.Clear();
             Object.DestroyNow(Renderer);
             base.OnDestroy();

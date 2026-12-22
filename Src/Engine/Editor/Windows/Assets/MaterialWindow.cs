@@ -24,12 +24,28 @@ namespace SE.Editor
             private readonly Func<MaterialBase> m_GetMaterial;
             private readonly Action<string> m_OnEdit;
             private readonly Guid m_Id;
+            private readonly Undo m_Undo;
+            private readonly WaterBody m_Water;
 
-            public ParameterValues(Func<MaterialBase> getMaterial, Action<string> onEdit, Guid id, Type type) : base(type)
+            internal override UndoBlock BeginUndo(Undo stack)
+            {
+                MaterialBase material = m_GetMaterial();
+                MaterialParameter parameter = material?.GetParameter(m_Id);
+                if (parameter == null)
+                {
+                    return null;
+                }
+                MaterialAction action = new(material, parameter, m_Water);
+                return new UndoBlock(stack, () => action.Finish(m_GetMaterial()));
+            }
+
+            public ParameterValues(Func<MaterialBase> getMaterial, Action<string> onEdit, Guid id, Type type, Undo undo, WaterBody water = null) : base(type)
             {
                 m_GetMaterial = getMaterial;
                 m_OnEdit = onEdit;
                 m_Id = id;
+                m_Undo = undo;
+                m_Water = water;
                 Add(null);
                 Refresh(null);
             }
@@ -94,11 +110,14 @@ namespace SE.Editor
 
             public bool SetOverride(bool enabled)
             {
-                MaterialParameter parameter = m_GetMaterial()?.GetParameter(m_Id);
+                MaterialBase material = m_GetMaterial();
+                MaterialParameter parameter = material?.GetParameter(m_Id);
                 if (parameter == null)
                 {
                     return false;
                 }
+                MaterialAction action = new(material, parameter, m_Water);
+                using UndoBlock edit = new(m_Undo, () => action.Finish(m_GetMaterial()));
                 Refresh(null);
                 if (enabled && !parameter.IsOverride && parameter.TrySetValue(this[0]) != MaterialParameterSetResult.Success)
                 {
@@ -171,10 +190,6 @@ namespace SE.Editor
             private void OnParameterEdited(string error)
             {
                 m_Window.m_Error = error;
-                if (error == null)
-                {
-                    m_Window.MarkAsEdited();
-                }
             }
 
             public override void Initialize(LayoutElementsContainer layout)
@@ -212,13 +227,14 @@ namespace SE.Editor
                                 {
                                     return;
                                 }
+                                MaterialAction action = new(instance, group.Name);
+                                using UndoBlock edit = new(m_Window.Undo, () => action.Finish(instance));
                                 bool applied = changed.CheckBox.Checked
                                     ? instance.SetVariantSelection(group.Name, instance.GetVariantSelection(group.Name))
                                     : instance.ClearVariantOverride(group.Name);
                                 if (applied)
                                 {
                                     m_Window.m_Error = null;
-                                    m_Window.MarkAsEdited();
                                 }
                                 else
                                 {
@@ -244,10 +260,11 @@ namespace SE.Editor
                             {
                                 return;
                             }
+                            MaterialAction action = new(material, group.Name);
+                            using UndoBlock edit = new(m_Window.Undo, () => action.Finish(material));
                             if (material.SetVariantSelection(group.Name, variantGroup[combo.SelectedIndex]))
                             {
                                 m_Window.m_Error = null;
-                                m_Window.MarkAsEdited();
                             }
                             else
                             {
@@ -283,7 +300,7 @@ namespace SE.Editor
                         parameterLayout.Label(name + " (unsupported parameter type)");
                         continue;
                     }
-                    ParameterValues values = new ParameterValues(GetEditableMaterial, OnParameterEdited, id, valueType);
+                    ParameterValues values = new ParameterValues(GetEditableMaterial, OnParameterEdited, id, valueType, m_Window.Undo);
                     CheckablePropertyNameLabel label = null;
                     if (m_Window.Asset.IsMaterialInstance())
                     {
@@ -384,13 +401,10 @@ namespace SE.Editor
             m_Save.Enabled = false;
             m_Reimport = m_Toolstrip.AddButton("Reimport", () =>
             {
+                Save();
                 if (IsEdited)
                 {
-                    Save();
-                    if (IsEdited)
-                    {
-                        return;
-                    }
+                    return;
                 }
                 if (m_Asset is Material && m_Item is BinaryAssetItem binary)
                 {
@@ -425,7 +439,7 @@ namespace SE.Editor
                 Parent = split.Panel2,
             };
             m_Properties = new PropertiesProxy { Window = this };
-            m_Presenter = new CustomEditorPresenter { OverrideEditor = new PropertiesEditor() };
+            m_Presenter = new CustomEditorPresenter { Undo = Undo, OverrideEditor = new PropertiesEditor() };
             m_Presenter.Panel.Parent = properties;
         }
 
@@ -526,8 +540,26 @@ namespace SE.Editor
             }
         }
 
+        protected override void OnAssetLoaded()
+        {
+            if (!m_LastImportFailed)
+            {
+                m_Presenter.Deselect();
+                m_WasReady = false;
+                m_Error = null;
+            }
+            base.OnAssetLoaded();
+        }
+
+        internal override Undo PrepareUndo()
+        {
+            m_Presenter.FinishEditing();
+            return Undo;
+        }
+
         public override void Save()
         {
+            m_Presenter.FinishEditing();
             if (!CanEditMaterial || !IsEdited)
             {
                 return;
@@ -552,6 +584,7 @@ namespace SE.Editor
 
         protected override bool OnClosing(ClosingReason reason)
         {
+            m_Presenter.FinishEditing();
             bool cancel = base.OnClosing(reason);
             if (!cancel && reason == ClosingReason.User && IsEdited && m_Asset != null && System.IO.File.Exists(m_Item.Path))
             {

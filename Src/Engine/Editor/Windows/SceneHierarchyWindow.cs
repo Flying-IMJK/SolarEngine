@@ -223,7 +223,6 @@ namespace SE.Editor
             }
 
             sceneModule.Spawn(actor, parentActor);
-            sceneModule.Select(actor);
             Rename();
         }
 
@@ -313,6 +312,22 @@ namespace SE.Editor
             contextMenu.AddSeparator();
             button = contextMenu.AddButton("Rename", Rename);
             button.Enabled = isSingleActorSelected;
+            if (isSingleActorSelected && sceneModule.Selection[0] is ActorGraphNode selected && selected.CanDelete)
+            {
+                string caption = "Enable Actor";
+                if (selected.Actor.IsActive)
+                {
+                    caption = "Disable Actor";
+                }
+                contextMenu.AddButton(caption, () =>
+                {
+                    if (!selected.IsDisposed && selected.Actor != null)
+                    {
+                        using UndoBlock record = new(Editor.Undo, selected.Actor, caption);
+                        selected.Actor.IsActive = !selected.Actor.IsActive;
+                    }
+                });
+            }
             button = contextMenu.AddButton("Duplicate", sceneModule.Duplicate);
             button.Enabled = canDuplicate;
             button = contextMenu.AddButton("Delete", sceneModule.Delete);

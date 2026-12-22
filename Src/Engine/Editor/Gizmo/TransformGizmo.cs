@@ -9,6 +9,7 @@ namespace SE.Editor.Gizmo
         private readonly List<ScenesGraphNode> m_Selection = new();
         private readonly List<ScenesGraphNode> m_SelectedParents = new();
 
+        private readonly List<Transform> m_StartLocal = new();
         private Transform m_StartVolumeTransform;
         private Float3 m_StartVolumeSize;
         private Float3 m_StartLocalPosition;
@@ -109,6 +110,14 @@ namespace SE.Editor.Gizmo
 
         protected override void OnStartTransforming()
         {
+            m_StartLocal.Clear();
+            foreach (ScenesGraphNode node in m_SelectedParents)
+            {
+                if (node is ActorGraphNode actor)
+                {
+                    m_StartLocal.Add(actor.Actor.LocalTransform);
+                }
+            }
             if (SelectedFace is { } face)
             {
                 PostFxVolume volume = face.Owner.Volume;
@@ -120,6 +129,35 @@ namespace SE.Editor.Gizmo
 
         protected override void OnEndTransforming(bool cancelled, bool changed)
         {
+            if (SelectedFace == null)
+            {
+                List<IUndoAction> actions = new();
+                for (int i = 0; i < m_StartLocal.Count; i++)
+                {
+                    ActorGraphNode node = (ActorGraphNode)m_SelectedParents[i];
+                    if (node.IsDisposed || node.Actor == null)
+                    {
+                        continue;
+                    }
+                    if (cancelled || !changed)
+                    {
+                        node.Actor.LocalTransform = m_StartLocal[i];
+                    }
+                    else if (node.Actor.LocalTransform != m_StartLocal[i])
+                    {
+                        actions.Add(new TransformObjectsAction(node.Actor, m_StartLocal[i]));
+                    }
+                }
+                if (actions.Count == 1)
+                {
+                    Owner.Undo.AddAction(actions[0]);
+                }
+                else if (actions.Count > 1)
+                {
+                    Owner.Undo.AddAction(new MultiUndoAction("Transform Actors", actions));
+                }
+                return;
+            }
             if (SelectedFace is not { IsDisposed: false } face || face.Owner.Volume == null)
             {
                 return;
@@ -133,7 +171,7 @@ namespace SE.Editor.Gizmo
             }
             else if (volume.BoxSize != m_StartVolumeSize || volume.LocalPosition != m_StartLocalPosition)
             {
-                Editor.Instance.Scene.MarkSceneEdited(face.ParentScene);
+                Owner.Undo.AddAction(new TransformObjectsAction(volume, m_StartLocalPosition, m_StartVolumeSize));
             }
         }
 
@@ -151,7 +189,6 @@ namespace SE.Editor.Gizmo
             if (!node.IsDisposed && node.Transform != value)
             {
                 node.Transform = value;
-                Editor.Instance.Scene.MarkSceneEdited(node.ParentScene);
             }
         }
 

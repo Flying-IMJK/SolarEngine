@@ -522,8 +522,8 @@ namespace SE.Editor.GUI
             {
                 return;
             }
+            using UndoBlock record = new(Editor.Instance.Undo, GetActor(), "Rename Actor");
             GetActor().Name = name;
-            Editor.Instance.Scene.MarkSceneEdited(m_ActorNode.ParentScene);
         }
 
         private bool ValidateDragActor(ActorGraphNode actorNode)

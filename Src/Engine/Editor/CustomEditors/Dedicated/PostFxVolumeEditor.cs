@@ -93,6 +93,7 @@ namespace SE.Editor
                 {
                     return;
                 }
+                using UndoMultiBlock record = new(Presenter.Undo, m_Volumes, "Change Override");
                 foreach (PostFxVolume volume in m_Volumes)
                 {
                     int mask = Convert.ToInt32(m_Mask.GetValue(volume));

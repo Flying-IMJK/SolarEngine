@@ -1,8 +1,7 @@
-// Copyright (c) Wojciech Figat. All rights reserved.
 
 using System;
 using System.Collections.Generic;
-using SE.Editor.Utilities;
+
 using SE.GUI;
 
 namespace SE.Editor.GUI

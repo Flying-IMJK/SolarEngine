@@ -1,7 +1,7 @@
 // Copyright (c) Wojciech Figat. All rights reserved.
 
 using SE.Editor.GUI;
-using SE.Editor.Utilities;
+
 using SE.GUI;
 
 namespace SE.Editor

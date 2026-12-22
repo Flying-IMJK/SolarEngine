@@ -119,6 +119,7 @@ namespace SE.Editor
         private Label m_Resident;
         private Label m_Memory;
         private bool m_HasSettings;
+        private TextureUtilsOptions m_LoadedSettings;
         private bool m_Pending;
         private bool m_ResetMip;
         private float m_SplitPosition = 0.72f;
@@ -153,7 +154,7 @@ namespace SE.Editor
             m_Preview = new TexturePreview { Parent = m_Split.Panel1 };
             m_Presenter = new CustomEditorPresenter("Loading texture...") { OverrideEditor = new PropertiesEditor { Window = this } };
             m_Presenter.Panel.Parent = m_Split.Panel2;
-            m_Presenter.Modified += () => m_Pending = true;
+            m_Presenter.Undo = Undo;
 
             m_Reimport = m_Toolstrip.AddButton("Reimport", Reimport);
             m_Reimport.Enabled = false;
@@ -244,6 +245,11 @@ namespace SE.Editor
             }
         }
 
+        protected override void OnHistoryChanged(IUndoAction action)
+        {
+            m_Pending = m_HasSettings && !m_Settings.Settings.Equals(m_LoadedSettings);
+        }
+
         protected override void OnAssetLoaded()
         {
             StopReading();
@@ -254,13 +260,14 @@ namespace SE.Editor
                 m_Preview.MipLevel = -1;
                 m_ResetMip = true;
             }
+            m_Presenter.Deselect();
             if (!m_LastImportFailed)
             {
                 m_Settings.Settings = TextureUtilsOptions.Default;
                 m_HasSettings = AssetsImporting.TryRestoreImportOptions(ref m_Settings.Settings, Item.Path);
+                m_LoadedSettings = m_Settings.Settings;
                 m_Pending = false;
             }
-            m_Presenter.Deselect();
             m_Presenter.Select(m_Settings);
             m_Presenter.ReadOnly = false;
             base.OnAssetLoaded();
@@ -285,6 +292,16 @@ namespace SE.Editor
             base.OnAssetLoadFailed();
         }
 
+        internal override Undo PrepareUndo()
+        {
+            if (m_IsImporting || m_IsWaitingForLoaded)
+            {
+                return null;
+            }
+            m_Presenter.FinishEditing();
+            return Undo;
+        }
+
         private void Reimport()
         {
             if (!m_HasSettings || m_IsImporting || m_Item is not BinaryAssetItem binary)
@@ -292,6 +309,7 @@ namespace SE.Editor
                 return;
             }
             m_Presenter.Update();
+            m_Presenter.FinishEditing();
             if (m_Settings.Settings.Type == TextureFormatType.Unknown || (m_Settings.Settings.Type == TextureFormatType.CubeMap) != (m_Asset is CubeTexture) || m_Settings.Settings.IsAtlas)
             {
                 MessageBox.Show("Choose a format that preserves the current texture asset type.", "Reimport Texture");
@@ -345,7 +363,19 @@ namespace SE.Editor
             m_Zoom.Text = $"{scale * 100:0.##}%";
             int mip = m_Preview.MipLevel;
             bool available = resident > 0 && (mip == -1 || mip >= first);
-            string message = m_LastImportFailed ? "Import failed. " : m_Pending ? "Pending reimport. " : m_ResetMip ? "Previous mip unavailable. " : string.Empty;
+            string message = string.Empty;
+            if (m_LastImportFailed)
+            {
+                message = "Import failed. ";
+            }
+            if (m_Pending)
+            {
+                message += "Pending reimport. ";
+            }
+            else if (m_ResetMip)
+            {
+                message += "Previous mip unavailable. ";
+            }
             if (!available || scale <= 0)
             {
                 m_Status.Text = message + (resident == 0 ? "Waiting for resident mips..." : $"Mip {mip} unavailable");

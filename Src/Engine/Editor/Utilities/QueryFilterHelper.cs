@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SE.Editor.Utilities
+namespace SE.Editor
 {
     /// <summary>
     /// Helper class to filter items based on a input filter query.

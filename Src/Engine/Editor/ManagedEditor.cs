@@ -27,6 +27,7 @@ namespace SE.Editor
 
         public SettingModule Settings { get; private set; }
         public UIModule UI { get; private set; }
+        public EditorUndo Undo { get; private set; }
         public SceneModule Scene { get; private set; }
         public WindowsModule Windows { get; private set; }
         public ProfilerModule Profiler { get; private set; }
@@ -56,6 +57,7 @@ namespace SE.Editor
 
             EnsureMainWindow();
 
+            Undo = new EditorUndo(this);
             m_Modules.Clear();
             m_Modules.Add(Settings = new SettingModule(this));
             m_Modules.Add(UI = new UIModule(this));
@@ -140,6 +142,7 @@ namespace SE.Editor
                 m_Modules[index].OnDispose();
             }
 
+            Undo?.Dispose();
             m_IsInitialized = false;
             Instance = null;
         }
