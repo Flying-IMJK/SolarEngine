@@ -197,13 +197,13 @@ namespace SE
         class Thread
         {
         private:
-            String _name;
-            int32  _depth = 0;
+            String m_Name;
+            int32  m_Depth = 0;
 
         public:
-            Thread(const Char* name) { _name = name; }
+            explicit Thread(const Char* name) { m_Name = name; }
 
-            Thread(const String& name) { _name = name; }
+            explicit Thread(const String& name) { m_Name = name; }
 
         public:
             /// <summary>
@@ -215,7 +215,7 @@ namespace SE
             /// <summary>
             /// Gets the name.
             /// </summary>
-            inline const String& GetName() const { return _name; }
+            inline const String& GetName() const { return m_Name; }
 
             /// <summary>
             /// The events buffer.

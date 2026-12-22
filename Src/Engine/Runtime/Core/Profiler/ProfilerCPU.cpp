@@ -106,7 +106,7 @@ namespace SE
         Event&       e            = Buffer.Get(index);
         e.Start                   = time;
         e.End                     = 0;
-        e.Depth                   = _depth++;
+        e.Depth                   = m_Depth++;
         e.NativeMemoryAllocation  = 0;
         e.ManagedMemoryAllocation = 0;
         return index;
@@ -115,7 +115,7 @@ namespace SE
     void ProfilerCPU::Thread::EndEvent(int32 index)
     {
         const double time = Platform::GetTimeSeconds() * 1000.0;
-        _depth--;
+        m_Depth--;
         Event& e = Buffer.Get(index);
         e.End    = time;
     }
@@ -123,7 +123,7 @@ namespace SE
     void ProfilerCPU::Thread::EndEvent()
     {
         const double time = Platform::GetTimeSeconds() * 1000.0;
-        _depth--;
+        m_Depth--;
         for (auto i = Buffer.Last(); i != Buffer.Begin(); --i)
         {
             Event& e = i.Event();

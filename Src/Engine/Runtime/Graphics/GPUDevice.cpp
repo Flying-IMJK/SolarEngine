@@ -99,7 +99,7 @@ namespace SE
         if (ProfilerGPU::CurrentBuffer >= 0)
         {
             frameTimer = ProfilerGPU::GetTimerQuery();
-            ProfilerGPU::Buffers[ProfilerGPU::CurrentBuffer].FrameTimer = frameTimer;
+            ProfilerGPU::Buffers[ProfilerGPU::CurrentBuffer].TimerQuery = frameTimer;
             frameTimer->Begin();
         }
 #endif

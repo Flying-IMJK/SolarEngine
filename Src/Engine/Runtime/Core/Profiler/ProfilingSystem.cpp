@@ -1,22 +1,19 @@
 #include <Runtime/Core/Profiler/ProfilingSystem.h>
 
-#include "Runtime/Core/Scripting/ManagedCLR/CLRUtils.h"
-#include "Runtime/Core/Thread/ThreadLocal.h"
-#include "Runtime/Core/Types/Collections/ChunkedArray.h"
+#include <Runtime/Core/Platform/MemoryStats.h>
 #include <Runtime/Core/Profiler/ProfilerLocalData.h>
+#include <Runtime/Core/Scripting/Internal/InternalCalls.h>
+#include <Runtime/Core/Scripting/ManagedCLR/CLRUtils.h>
+#include <Runtime/Core/Thread/ThreadLocal.h>
 #include <Runtime/Core/Thread/Threading.h>
+#include <Runtime/Core/Types/Collections/ChunkedArray.h>
 #include <Runtime/Engine.h>
 #include <Runtime/Graphics/GPUContext.h>
 #include <Runtime/Graphics/GPUDevice.h>
 #include <Runtime/Graphics/GPUTimerQuery.h>
-#include <Runtime/Core/Scripting/Internal/InternalCalls.h>
 
 namespace SE
 {
-    ProfilingSystem::MainStats                                ProfilingSystem::Stats;
-    List<ProfilingSystem::ThreadStats, InlinedAllocation<64>> ProfilingSystem::EventsCPU;
-    List<ProfilerGPU::Event>                                  ProfilingSystem::EventsGPU;
-    List<ProfilingSystem::NetworkEventStat>                   ProfilingSystem::EventsNetwork;
     ENGINE_SYSTEM_REGISTER(ProfilingSystem)
 
     static int64 NowNs() { return static_cast<int64>(Platform::GetTimeSeconds() * 1000000000.0); }
@@ -41,9 +38,7 @@ namespace SE
         return offset;
     }
 
-
-    
-	namespace
+    namespace
     {
 #if SE_PROFILER
         List<int32, InlinedAllocation<32>> ManagedEventsGPU;
@@ -63,11 +58,11 @@ namespace SE
 #endif
     } // namespace
 
-    DEFINE_INTERNAL_CALL(void) Native_BeginEvent(CLRString* nameObj)
+    DEFINE_INTERNAL_CALL(void) Native_BeginEvent(CLRString* pNameObj)
     {
 #if SE_PROFILER
         StringView name;
-        CLRUtils::ToString(nameObj, name);
+        CLRUtils::ToString(pNameObj, name);
         ProfilerCPU::BeginEvent(*name);
 #if TRACY_ENABLE
 #if PROFILE_CPU_USE_TRANSIENT_DATA
@@ -96,8 +91,6 @@ namespace SE
             srcLoc->line     = 0;
             srcLoc->color    = 0;
         }
-        // static constexpr tracy::SourceLocationData tracySrcLoc{ nullptr, __FUNCTION__, __FILE__, (uint32_t)__LINE__,
-        // 0 };
         if (tracy::ScopedZone::Begin(srcLoc))
             ManagedEventsCount.Get()++;
 #endif
@@ -120,10 +113,10 @@ namespace SE
 #endif
     }
 
-    DEFINE_INTERNAL_CALL(void) Native_BeginEventGPU(CLRString* nameObj)
+    DEFINE_INTERNAL_CALL(void) Native_BeginEventGPU(CLRString* pNameObj)
     {
 #if SE_PROFILER
-        const StringView nameChars = CLRCore::String::GetChars(nameObj);
+        const StringView nameChars = CLRCore::String::GetChars(pNameObj);
         const auto       index     = ProfilerGPU::BeginEvent(nameChars.Get());
         ManagedEventsGPU.Push(index);
 #endif
@@ -137,13 +130,11 @@ namespace SE
 #endif
     }
 
-
     ProfilingSystem::ProfilingSystem() : ISystem(SE_TEXT("Profiling"))
     {
         m_Local            = New<ProfilerLocalData>();
         m_Local->Published = MakeRef<ProfilerLocalData::History>();
         m_Local->View      = m_Local->Published;
-        Platform::MemoryClear(&Stats, sizeof(Stats));
         ProfilerGPU::GetFrameCountCall = []() { return Engine::FrameCount; };
         ProfilerGPU::EventBeginCall    = [](const Char* pName) {
             if (GPUDevice::instance)
@@ -157,9 +148,13 @@ namespace SE
             return GPUDevice::instance->CreateTimerQuery();
         };
         ProfilerGPU::DelateTimerQueryProfileCall = [](IGPUTimerQueryProfile* pTimer) {
+            if (pTimer == nullptr)
+            {
+                return;
+            }
             GPUTimerQuery* pQuery = static_cast<GPUTimerQuery*>(pTimer);
             pQuery->ReleaseGPU();
-            Delete(pQuery);
+            DeleteObjectSafe(pQuery);
         };
     }
 
@@ -188,16 +183,9 @@ namespace SE
     {
         m_Local->Recording = false;
         DrainCollector(true);
-        ProfilerCPU::Enabled = false;
-        ProfilerGPU::Enabled = false;
+        SetEnabled(false);
         ProfilerGPU::s_FrameDataCall.Unbind();
-        ResetView();
-        ResetMemoryHistory();
-        ResetGpuHistory();
-        m_Local->View.reset();
-        m_Local->Published.reset();
-        m_Local->Working = ProfilerLocalData::History();
-        m_Local->Retired.clear();
+        ResetHistory();
         m_CaptureInitialized = false;
     }
 
@@ -396,16 +384,20 @@ namespace SE
                         if (!includeRoot)
                             continue;
                         ProfilerLocalData::CpuEvent event;
-                        event.Name           = LocalUtf8(source.Name);
-                        event.Value.BeginNs  = static_cast<int64>(source.Start * 1000000.0);
-                        event.Value.EndNs    = source.End > 0 ? static_cast<int64>(source.End * 1000000.0) : -1;
-                        event.Value.Depth    = source.Depth;
-                        event.Value.EndValid = source.End > 0;
+                        event.Name          = LocalUtf8(source.Name);
+                        event.Value.BeginNs = static_cast<int64>(source.Start * 1000000.0);
+                        event.Value.Depth   = source.Depth;
+                        if (source.End > 0)
+                        {
+                            event.Value.EndNs    = static_cast<int64>(source.End * 1000000.0);
+                            event.Value.EndValid = 1;
+                        }
                         while (parents.Count() > source.Depth && parents.HasItems())
                             parents.RemoveLast();
                         if (source.Depth >= 0 && parents.Count() == source.Depth)
                         {
-                            event.Value.ParentIndex = parents.IsEmpty() ? -1 : parents.Last();
+                            if (parents.HasItems())
+                                event.Value.ParentIndex = parents.Last();
                             parents.Add(thread.Events.Count());
                         }
                         else
@@ -475,7 +467,8 @@ namespace SE
                             parents.RemoveLast();
                         if (source.Depth >= 0 && parents.Count() == source.Depth)
                         {
-                            event.ParentIndex = parents.IsEmpty() ? -1 : parents.Last();
+                            if (parents.HasItems())
+                                event.ParentIndex = parents.Last();
                             parents.Add(record->Events.Count());
                         }
                         else
@@ -556,9 +549,7 @@ namespace SE
             return CaptureResult::NotReady;
         if (m_CaptureStateData.State != CaptureState::Idle)
             return CaptureResult::Busy;
-        ResetView();
-        ResetGpuHistory();
-        ResetMemoryHistory();
+        ResetHistory();
         m_Local->LastEngineFrame     = ~uint64(0);
         m_Local->LastSampleNs        = NowNs();
         m_CaptureStateData           = CaptureInfo();
@@ -575,7 +566,6 @@ namespace SE
         m_Local->SubmissionGap = false;
         m_Local->Exit          = false;
         m_Local->Accepting     = true;
-        m_Local->Working       = ProfilerLocalData::History();
         m_Local->Working.Info  = m_CaptureStateData;
         m_Local->Published     = MakeRef<ProfilerLocalData::History>(m_Local->Working);
         m_Local->View          = m_Local->Published;
@@ -587,11 +577,9 @@ namespace SE
             m_CaptureStateData.Error = CaptureResult::InternalError;
             return CaptureResult::InternalError;
         }
-        m_Local->CpuCursors.Clear();
         m_Local->SessionStartMs = Platform::GetTimeSeconds() * 1000.0;
-        ProfilerCPU::Enabled    = true;
-        ProfilerGPU::Enabled    = true;
-        m_Local->Recording      = true;
+        SetEnabled(true);
+        m_Local->Recording = true;
         return CaptureResult::Ok;
     }
 
@@ -608,8 +596,7 @@ namespace SE
             Threading::ScopeLock inboxLock(m_Local->InboxLocker);
             m_Local->Accepting = false;
         }
-        ProfilerCPU::Enabled = false;
-        ProfilerGPU::Enabled = false;
+        SetEnabled(false);
         DrainCollector(false);
         m_CaptureStateData.State      = CaptureState::Stopped;
         m_CaptureStateData.StopReason = StopReason::User;
@@ -628,13 +615,7 @@ namespace SE
             return CaptureResult::Busy;
         }
         DrainCollector(true);
-        ResetView();
-        ResetMemoryHistory();
-        ResetGpuHistory();
-        m_Local->View.reset();
-        m_Local->Published.reset();
-        m_Local->Working = ProfilerLocalData::History();
-        m_Local->Retired.clear();
+        ResetHistory();
         m_Local->DroppedRequests = 0;
         m_Local->GpuLossThrough  = 0;
         m_Local->SessionId       = 0;
@@ -673,8 +654,6 @@ namespace SE
         return CaptureResult::Ok;
     }
 
-    void ProfilingSystem::ResetGpuHistory() { m_Local->Working.GpuSamples.clear(); }
-
     void ProfilingSystem::OnGpuSubmitted(uint64 frameId, const ProfilerGPU::EventBuffer* pFrame)
     {
         uint64 sessionId;
@@ -686,12 +665,11 @@ namespace SE
         }
         auto request         = MakeRef<ProfilerLocalData::Request>();
         request->Type        = ProfilerLocalData::RequestType::GpuSubmitted;
-        request->SubmittedNs = NowNs();
         request->Gpu.FrameId = frameId;
         if (pFrame)
         {
             // A frame without event markers can still have an outstanding whole-frame query.
-            if (!pFrame->FrameTimer && pFrame->Count() == 0)
+            if (!pFrame->TimerQuery && pFrame->Count() == 0)
                 request->Gpu.State = ProfilerGpuFrameState::NoEvents;
             request->Gpu.EventCount       = pFrame->Count();
             request->Gpu.PresentMs        = pFrame->PresentTime;
@@ -727,7 +705,6 @@ namespace SE
         }
         auto request                 = MakeRef<ProfilerLocalData::Request>();
         request->Type                = ProfilerLocalData::RequestType::GpuResolved;
-        request->SubmittedNs         = NowNs();
         request->Gpu.FrameId         = frame.FrameIndex;
         request->Gpu.ResolvedAtFrame = Engine::FrameCount;
         if (frame.FrameTimeMs >= 0 && frame.FrameTimeMs < Math::POS_INFINITY)
@@ -765,12 +742,12 @@ namespace SE
     }
 
     CaptureResult ProfilingSystem::RefreshGpuView(uint64                  sessionId,
-                                                                   uint64                  frameId,
-                                                                   CaptureInfo&            capture,
-                                                                   ProfilerGpuViewInfo&    info,
-                                                                   List<ProfilerGpuFrame>& frames,
-                                                                   List<ProfilerGpuEvent>& events,
-                                                                   List<byte>&             text)
+                                                  uint64                  frameId,
+                                                  CaptureInfo&            capture,
+                                                  ProfilerGpuViewInfo&    info,
+                                                  List<ProfilerGpuFrame>& frames,
+                                                  List<ProfilerGpuEvent>& events,
+                                                  List<byte>&             text)
     {
         capture = CaptureInfo();
         info    = ProfilerGpuViewInfo();
@@ -795,36 +772,23 @@ namespace SE
             return CaptureResult::InvalidFrame;
         if (selected >= 0)
         {
-            const auto& sample = m_Local->View->GpuSamples[selected];
-            for (const auto& event : sample->Events)
-                events.Add(event);
-            for (byte value : sample->Text)
-                text.Add(value);
+            const auto& sample   = m_Local->View->GpuSamples[selected];
+            events               = sample->Events;
+            text                 = sample->Text;
             info.SelectedFrameId = sample->Info.FrameId;
         }
         info.SessionId     = sessionId;
         info.SnapshotId    = ++m_FrameViewSequence;
         info.SelectedIndex = selected;
         ResetView();
-        m_CurrentGpuView   = info;
-        m_CurrentGpuFrames = frames;
-        m_CurrentGpuEvents = events;
-        m_CurrentGpuText   = text;
         return CaptureResult::Ok;
     }
 
-    void ProfilingSystem::ResetMemoryHistory()
-    {
-        m_ManagedMemory = ProfilerMemorySample();
-        m_Local->CpuCursors.Clear();
-        m_Local->CpuCursors.SetCapacity(0);
-    }
-
     CaptureResult ProfilingSystem::RefreshMemoryOverview(uint64                      sessionId,
-                                                                          int64                       first,
-                                                                          ProfilerCaptureInfo&        capture,
-                                                                          ProfilerMemoryOverviewInfo& info,
-                                                                          List<ProfilerMemorySample>& samples)
+                                                         int64                       first,
+                                                         ProfilerCaptureInfo&        capture,
+                                                         ProfilerMemoryOverviewInfo& info,
+                                                         List<ProfilerMemorySample>& samples)
     {
         capture = CaptureInfo();
         info    = ProfilerMemoryOverviewInfo();
@@ -852,17 +816,16 @@ namespace SE
         for (int32 i = 0; i < info.Count; ++i)
             samples.Add(m_Local->View->Samples[first - oldest + i]->Memory);
         ResetView();
-        m_CurrentMemoryOverview = info;
-        m_CurrentMemorySamples  = samples;
         return CaptureResult::Ok;
     }
+
     CaptureResult ProfilingSystem::SubmitManagedMemory(uint64 sessionId,
-                                                                        int64  heapBytes,
-                                                                        int64  allocatedBytes,
-                                                                        int32  gc0,
-                                                                        int32  gc1,
-                                                                        int32  gc2,
-                                                                        double readSeconds)
+                                                       int64  heapBytes,
+                                                       int64  allocatedBytes,
+                                                       int32  gc0,
+                                                       int32  gc1,
+                                                       int32  gc2,
+                                                       double readSeconds)
     {
         if (!Threading::IsMainThread())
         {
@@ -895,49 +858,32 @@ namespace SE
         return CaptureResult::Ok;
     }
 
-    void ProfilingSystem::ResetMemoryView()
+    void ProfilingSystem::ResetHistory()
     {
-        m_CurrentMemoryOverview = ProfilerMemoryOverviewInfo();
-        m_CurrentMemorySamples.Clear();
-        m_CurrentMemorySamples.SetCapacity(0);
+        ResetView();
+        m_ManagedMemory = ProfilerMemorySample();
+        m_Local->CpuCursors.SetCapacity(0);
+        m_Local->View.reset();
+        m_Local->Published.reset();
+        m_Local->Working = ProfilerLocalData::History();
+        m_Local->Retired.clear();
     }
 
     void ProfilingSystem::ResetView()
     {
-        ResetMemoryView();
-        m_CurrentGpuView = ProfilerGpuViewInfo();
-        m_CurrentGpuFrames.Clear();
-        m_CurrentGpuFrames.SetCapacity(0);
-        m_CurrentGpuEvents.Clear();
-        m_CurrentGpuEvents.SetCapacity(0);
-        m_CurrentGpuText.Clear();
-        m_CurrentGpuText.SetCapacity(0);
         m_CurrentFrameView = FrameViewInfo();
-        m_CurrentCpuThreads.Clear();
-        m_CurrentCpuThreads.SetCapacity(0);
-        m_CurrentCpuEvents.Clear();
-        m_CurrentCpuEvents.SetCapacity(0);
-        m_CurrentCpuText.Clear();
-        m_CurrentCpuText.SetCapacity(0);
-        m_CurrentCpuStatistics.Clear();
-        m_CurrentCpuStatistics.SetCapacity(0);
-        m_PendingCpuThreads.Clear();
         m_PendingCpuThreads.SetCapacity(0);
-        m_PendingCpuEvents.Clear();
         m_PendingCpuEvents.SetCapacity(0);
-        m_PendingCpuText.Clear();
         m_PendingCpuText.SetCapacity(0);
-        m_PendingCpuStatistics.Clear();
         m_PendingCpuStatistics.SetCapacity(0);
     }
-
-    int32 ProfilingSystem::CopyCpuText(const char* pText) { return AddText(m_PendingCpuText, pText); }
 
     CaptureResult ProfilingSystem::CopyCpuView(uint64 firstSample, int32 sampleCount, uint64 threadId, int32& incomplete)
     {
         m_PendingCpuThreads.Clear();
         m_PendingCpuEvents.Clear();
         m_PendingCpuText.Clear();
+        m_PendingCpuStatistics.Clear();
         m_PendingCpuText.Add(0);
         Dictionary<uint64, List<const ProfilerLocalData::CpuThread*>> threads;
         bool                                                          knownThread = threadId == 0;
@@ -962,7 +908,7 @@ namespace SE
         {
             ProfilerCpuThread thread;
             thread.Id         = entry.Key;
-            thread.NameOffset = CopyCpuText(entry.Value.First()->Name.Get());
+            thread.NameOffset = AddText(m_PendingCpuText, entry.Value.First()->Name.Get());
             thread.FirstEvent = m_PendingCpuEvents.Count();
             for (const auto* eventSet : entry.Value)
             {
@@ -973,10 +919,17 @@ namespace SE
                         m_PendingCpuText.Count() + source.Name.Length() + 1 > MaxCpuTextBytes)
                         return CaptureResult::QueryTooLarge;
                     auto event       = source.Value;
-                    event.NameOffset = CopyCpuText(source.Name.Get());
+                    event.NameOffset = AddText(m_PendingCpuText, source.Name.Get());
                     int32& sourceId  = sources[source.Name];
                     if (!sourceId)
-                        sourceId = sources.Count();
+                    {
+                        // IDs are one-based indices into this view's statistics.
+                        sourceId = m_PendingCpuStatistics.Count() + 1;
+                        ProfilerCpuStatistic row;
+                        row.SourceLocationId = sourceId;
+                        row.NameOffset       = event.NameOffset;
+                        m_PendingCpuStatistics.Add(row);
+                    }
                     event.SourceLocationId = sourceId;
                     if (event.ParentIndex >= 0)
                         event.ParentIndex += firstEvent;
@@ -995,24 +948,12 @@ namespace SE
     {
         // Direct-child coverage uses a union so overlapping siblings are subtracted once.
         const int32            count = m_PendingCpuEvents.Count();
-        List<CpuChildCoverage> m_CpuChildCoverage;
-        m_CpuChildCoverage.Resize(count);
-        m_PendingCpuStatistics.Clear();
-        Dictionary<int32, int32> statisticIndices;
-        for (const auto& event : m_PendingCpuEvents)
-        {
-            if (statisticIndices.ContainsKey(event.SourceLocationId))
-                continue;
-            statisticIndices.Add(event.SourceLocationId, m_PendingCpuStatistics.Count());
-            ProfilerCpuStatistic row;
-            row.SourceLocationId = event.SourceLocationId;
-            row.NameOffset       = event.NameOffset;
-            m_PendingCpuStatistics.Add(row);
-        }
+        List<CpuChildCoverage> childCoverage;
+        childCoverage.Resize(count);
         for (int32 i = 0; i < count; i++)
         {
-            m_CpuChildCoverage[i]       = CpuChildCoverage();
-            m_CpuChildCoverage[i].EndNs = Math::Max(beginNs, m_PendingCpuEvents[i].BeginNs);
+            childCoverage[i]       = CpuChildCoverage();
+            childCoverage[i].EndNs = Math::Max(beginNs, m_PendingCpuEvents[i].BeginNs);
         }
         for (int32 i = 0; i < count; i++)
         {
@@ -1020,9 +961,11 @@ namespace SE
             if (event.ParentIndex < 0)
                 continue;
             const ProfilerCpuEvent& parent    = m_PendingCpuEvents[event.ParentIndex];
-            CpuChildCoverage&       coverage  = m_CpuChildCoverage[event.ParentIndex];
+            CpuChildCoverage&       coverage  = childCoverage[event.ParentIndex];
             const int64             begin     = Math::Max(beginNs, Math::Max(parent.BeginNs, event.BeginNs));
-            const int64             parentEnd = parent.EndValid ? Math::Min(endNs, parent.EndNs) : endNs;
+            int64                   parentEnd = endNs;
+            if (parent.EndValid)
+                parentEnd = Math::Min(endNs, parent.EndNs);
             if (!event.EndValid)
             {
                 // A missing child end cannot be treated as zero when reporting the parent's self time.
@@ -1040,7 +983,7 @@ namespace SE
         for (int32 i = 0; i < count; i++)
         {
             const ProfilerCpuEvent& event = m_PendingCpuEvents[i];
-            ProfilerCpuStatistic&   row   = m_PendingCpuStatistics[statisticIndices[event.SourceLocationId]];
+            ProfilerCpuStatistic&   row   = m_PendingCpuStatistics[event.SourceLocationId - 1];
             if (!event.EndValid)
             {
                 row.IncompleteCalls++;
@@ -1048,7 +991,9 @@ namespace SE
             }
             const int64  begin    = Math::Max(beginNs, event.BeginNs);
             const int64  end      = Math::Min(endNs, event.EndNs);
-            const uint64 duration = end > begin ? static_cast<uint64>(end - begin) : 0;
+            uint64       duration = 0;
+            if (end > begin)
+                duration = static_cast<uint64>(end - begin);
             row.Calls++;
             row.TotalNs += duration;
             if (row.RepresentativeEvent < 0 || duration > row.MaxNs)
@@ -1056,28 +1001,31 @@ namespace SE
                 row.MaxNs               = duration;
                 row.RepresentativeEvent = i;
             }
-            if (m_CpuChildCoverage[i].Incomplete)
+            if (childCoverage[i].Incomplete)
                 row.SelfIncompleteCalls++;
             else
-                row.SelfNs += duration - m_CpuChildCoverage[i].CoveredNs;
+                row.SelfNs += duration - childCoverage[i].CoveredNs;
         }
         for (ProfilerCpuStatistic& row : m_PendingCpuStatistics)
-            row.AverageNs = row.Calls != 0 ? static_cast<double>(row.TotalNs) / row.Calls : 0;
+        {
+            if (row.Calls)
+                row.AverageNs = static_cast<double>(row.TotalNs) / row.Calls;
+        }
     }
 
     CaptureResult ProfilingSystem::RefreshFrameView(uint64                      sessionId,
-                                                                     uint64                      firstFrame,
-                                                                     int32                       count,
-                                                                     uint64                      selectionFirst,
-                                                                     int32                       selectionCount,
-                                                                     uint64                      threadId,
-                                                                     CaptureInfo&                capture,
-                                                                     FrameViewInfo&              info,
-                                                                     List<CaptureFrame>&         frames,
-                                                                     List<ProfilerCpuThread>&    threads,
-                                                                     List<ProfilerCpuEvent>&     events,
-                                                                     List<byte>&                 text,
-                                                                     List<ProfilerCpuStatistic>& statistics)
+                                                    uint64                      firstFrame,
+                                                    int32                       count,
+                                                    uint64                      selectionFirst,
+                                                    int32                       selectionCount,
+                                                    uint64                      threadId,
+                                                    CaptureInfo&                capture,
+                                                    FrameViewInfo&              info,
+                                                    List<CaptureFrame>&         frames,
+                                                    List<ProfilerCpuThread>&    threads,
+                                                    List<ProfilerCpuEvent>&     events,
+                                                    List<byte>&                 text,
+                                                    List<ProfilerCpuStatistic>& statistics)
     {
         capture = CaptureInfo();
         info    = FrameViewInfo();
@@ -1097,10 +1045,13 @@ namespace SE
             return CaptureResult::InvalidRange;
         if (count > MaxFrameViewFrames)
             return CaptureResult::QueryTooLarge;
-        const uint64 oldest =
-            m_Local->View->Samples.empty() ? capture.CompleteFrames : m_Local->View->Samples.front()->Frame.Index;
+        const uint64 oldest = capture.OldestFrame;
         if (firstFrame == ~uint64(0))
-            firstFrame = Math::Max(oldest, capture.CompleteFrames > uint64(count) ? capture.CompleteFrames - count : 0);
+        {
+            firstFrame = oldest;
+            if (capture.CompleteFrames - oldest > uint64(count))
+                firstFrame = capture.CompleteFrames - count;
+        }
         if (firstFrame < oldest || firstFrame > capture.CompleteFrames)
             return CaptureResult::InvalidRange;
         FrameViewInfo next;
@@ -1110,13 +1061,17 @@ namespace SE
         next.FirstFrame     = firstFrame;
         next.FrameCount     = static_cast<int32>(Math::Min(uint64(count), capture.CompleteFrames - firstFrame));
         next.FilterThreadId = threadId;
-        next.SelectionFirst =
-            selectionCount == 0 && next.FrameCount ? firstFrame + next.FrameCount - 1 : selectionFirst;
-        next.SelectionCount = selectionCount == 0 ? (next.FrameCount ? 1 : 0) : selectionCount;
-        if (next.SelectionCount &&
-            (next.SelectionFirst < firstFrame || next.SelectionFirst >= firstFrame + next.FrameCount ||
-             next.SelectionCount > firstFrame + next.FrameCount - next.SelectionFirst))
+        if (selectionCount == 0 && next.FrameCount)
+        {
+            selectionFirst = firstFrame + next.FrameCount - 1;
+            selectionCount = 1;
+        }
+        if (selectionCount &&
+            (selectionFirst < firstFrame || selectionFirst >= firstFrame + next.FrameCount ||
+             uint64(selectionCount) > firstFrame + next.FrameCount - selectionFirst))
             return CaptureResult::InvalidRange;
+        next.SelectionFirst = selectionFirst;
+        next.SelectionCount = selectionCount;
         for (int32 i = 0; i < next.FrameCount; ++i)
         {
             frames.Add(m_Local->View->Samples[firstFrame - oldest + i]->Frame);
@@ -1131,8 +1086,7 @@ namespace SE
             next.SelectionEndNs =
                 frames[static_cast<int32>(next.SelectionFirst - firstFrame + next.SelectionCount - 1)].EndNs;
         }
-        auto result = CopyCpuView(
-            next.SelectionFirst, static_cast<int32>(next.SelectionCount), threadId, next.IncompleteCpuEvents);
+        auto result = CopyCpuView(selectionFirst, selectionCount, threadId, next.IncompleteCpuEvents);
         if (result != CaptureResult::Ok)
         {
             frames.Clear();
@@ -1149,23 +1103,14 @@ namespace SE
         next.BeginNs = Math::Min(next.BeginNs, next.SelectionBeginNs);
         next.EndNs   = Math::Max(next.EndNs, next.SelectionEndNs);
         BuildCpuStatistics(next.SelectionBeginNs, next.SelectionEndNs);
-        ResetMemoryView();
-        m_CurrentGpuView = ProfilerGpuViewInfo();
-        m_CurrentGpuFrames.Clear();
-        m_CurrentGpuEvents.Clear();
-        m_CurrentGpuText.Clear();
         m_CurrentFrameView = next;
         for (int32 i = 0; i < frames.Count(); ++i)
             m_CurrentViewFrames[i] = frames[i];
-        m_CurrentCpuThreads    = m_PendingCpuThreads;
-        m_CurrentCpuEvents     = m_PendingCpuEvents;
-        m_CurrentCpuText       = m_PendingCpuText;
-        m_CurrentCpuStatistics = m_PendingCpuStatistics;
-        threads                = m_CurrentCpuThreads;
-        events                 = m_CurrentCpuEvents;
-        text                   = m_CurrentCpuText;
-        statistics             = m_CurrentCpuStatistics;
-        info                   = next;
+        threads    = m_PendingCpuThreads;
+        events     = m_PendingCpuEvents;
+        text       = m_PendingCpuText;
+        statistics = m_PendingCpuStatistics;
+        info       = next;
         return CaptureResult::Ok;
     }
 
@@ -1188,10 +1133,10 @@ namespace SE
     }
 
     CaptureResult ProfilingSystem::ReadCaptureThreads(uint64                   sessionId,
-                                                                       int32                    first,
-                                                                       int32&                   total,
-                                                                       List<ProfilerCpuThread>& threads,
-                                                                       List<byte>&              text)
+                                                      int32                    first,
+                                                      int32&                   total,
+                                                      List<ProfilerCpuThread>& threads,
+                                                      List<byte>&              text)
     {
         total = 0;
         threads.Clear();

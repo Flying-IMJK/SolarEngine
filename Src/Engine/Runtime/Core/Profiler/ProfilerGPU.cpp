@@ -39,9 +39,11 @@ namespace SE
     void ProfilerGPU::EventBuffer::TryResolve()
     {
         if (IsReusable())
+        {
             return;
+        }
 
-        if (FrameTimer && !FrameTimer->HasResult())
+        if (TimerQuery && !TimerQuery->HasResult())
             return;
 
         // Check all the queries from the back to the front (in some cases inner queries are not finished)
@@ -56,26 +58,34 @@ namespace SE
         }
 
         // Return the frame query to the pool only after all queries in this buffer are ready.
-        if (FrameTimer)
+        if (TimerQuery)
         {
-            if (FrameTimer->IsSupported())
-                FrameTimeMs = FrameTimer->GetResult();
-            m_TimerQueriesFree.Add(FrameTimer);
-            FrameTimer = nullptr;
+            if (TimerQuery->IsSupported())
+            {
+                FrameTimeMs = TimerQuery->GetResult();
+            }
+            m_TimerQueriesFree.Push(TimerQuery);
+            TimerQuery = nullptr;
         }
 
         // Collect queries results and free them
         for (int32 i = 0; i < m_Data.Count(); i++)
         {
             auto& e = m_Data[i];
-            e.Time  = e.Timer->IsSupported() ? e.Timer->GetResult() : -1.0f;
-            m_TimerQueriesFree.Add(e.Timer);
+            e.Time = -1.0f;
+            if (e.Timer->IsSupported())
+            {
+                e.Time = e.Timer->GetResult();
+            }
+            m_TimerQueriesFree.Push(e.Timer);
             e.Timer = nullptr;
         }
 
         m_IsResolved = true;
         if (s_FrameDataCall.IsBinded())
+        {
             s_FrameDataCall(FrameIndex, this);
+        }
     }
 
     int32 ProfilerGPU::EventBuffer::Add(const Event& e)
@@ -97,7 +107,7 @@ namespace SE
         m_Data.Clear();
         m_IsResolved    = false;
         FrameIndex      = 0;
-        FrameTimer      = nullptr;
+        TimerQuery      = nullptr;
         FrameTimeMs     = -1;
         PresentTime     = 0.0f;
         PresentMeasured = false;
@@ -108,8 +118,7 @@ namespace SE
         IGPUTimerQueryProfile* result;
         if (m_TimerQueriesFree.HasItems())
         {
-            result = m_TimerQueriesFree.Last();
-            m_TimerQueriesFree.RemoveLast();
+            result = m_TimerQueriesFree.Pop();
         }
         else
         {
@@ -209,7 +218,9 @@ namespace SE
     void ProfilerGPU::OnPresentTime(float time)
     {
         if (CurrentBuffer < 0)
+        {
             return;
+        }
         auto& buffer = Buffers[CurrentBuffer];
         buffer.PresentTime += time;
         buffer.PresentMeasured = true;
@@ -223,7 +234,9 @@ namespace SE
         }
 
         if (s_FrameDataCall.IsBinded())
+        {
             s_FrameDataCall(GetFrameCountCall(), CurrentBuffer >= 0 ? &Buffers[CurrentBuffer] : nullptr);
+        }
         CurrentBuffer = -1;
     }
 
@@ -259,7 +272,7 @@ namespace SE
 
     void ProfilerGPU::Dispose()
     {
-        for (size_t i = 0; i < m_TimerQueriesPool.Count(); i++)
+        for (int i = 0; i < m_TimerQueriesPool.Count(); i++)
         {
             IGPUTimerQueryProfile* profile = m_TimerQueriesPool[i];
             DelateTimerQueryProfileCall(profile);
@@ -267,6 +280,8 @@ namespace SE
         m_TimerQueriesFree.Clear();
         m_TimerQueriesPool.Clear();
         for (EventBuffer& buffer : Buffers)
+        {
             buffer.Clear();
+        }
     }
 } // namespace SE

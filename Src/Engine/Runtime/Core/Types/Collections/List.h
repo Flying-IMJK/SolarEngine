@@ -779,6 +779,7 @@ namespace SE
         /// </summary>
         T Pop()
         {
+            ENGINE_ASSERT(HasItems());
             T item(Last());
             RemoveLast();
             return item;

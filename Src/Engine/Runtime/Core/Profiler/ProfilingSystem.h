@@ -4,7 +4,6 @@
 #include <Runtime/API.h>
 
 #include <Runtime/Core/Platform/CriticalSection.h>
-#include <Runtime/Core/Platform/MemoryStats.h>
 #include <Runtime/Core/Profiler/Profiler.h>
 #include <Runtime/Core/Profiler/ProfilerStats.h>
 #include <Runtime/Core/Systems.h>
@@ -24,8 +23,6 @@ namespace SE
     {
         ENGINE_SYSTEM(ProfilingSystem)
     public:
-
-
         // The single capacity setting for CPU, GPU and memory sample histories.
         static constexpr int32 MaxSamples         = 600;
         static constexpr int32 MaxFrameViewFrames = 256;
@@ -83,106 +80,6 @@ namespace SE
                                          List<byte>&              text);
 
         /// <summary>
-        /// The GPU memory stats.
-        /// </summary>
-        struct MemoryStatsGPU
-        {
-            /// <summary>
-            /// The total amount of memory in bytes (as reported by the driver).
-            /// </summary>
-            uint64 Total;
-
-            /// <summary>
-            /// The used by the game amount of memory in bytes (estimated).
-            /// </summary>
-            uint64 Used;
-        };
-
-        /// <summary>
-        /// Engine profiling data header. Contains main info and stats.
-        /// </summary>
-        struct MainStats
-        {
-            /// <summary>
-            /// The process memory stats.
-            /// </summary>
-            ProcessMemoryStats ProcessMemory;
-
-            /// <summary>
-            /// The CPU memory stats.
-            /// </summary>
-            MemoryStats MemoryCPU;
-
-            /// <summary>
-            /// The GPU memory stats.
-            /// </summary>
-            MemoryStatsGPU MemoryGPU;
-
-            /// <summary>
-            /// The frames per second (fps counter).
-            /// </summary>
-            int32 FPS;
-
-            /// <summary>
-            /// The update time on CPU (in milliseconds).
-            /// </summary>
-            float UpdateTimeMs;
-
-            /// <summary>
-            /// The fixed update time on CPU (in milliseconds).
-            /// </summary>
-            float PhysicsTimeMs;
-
-            /// <summary>
-            /// The draw time on CPU (in milliseconds).
-            /// </summary>
-            float DrawCPUTimeMs;
-
-            /// <summary>
-            /// The draw time on GPU (in milliseconds).
-            /// </summary>
-            float DrawGPUTimeMs;
-
-            /// <summary>
-            /// The last rendered frame stats.
-            /// </summary>
-            RenderStatsData DrawStats;
-        };
-
-        /// <summary>
-        /// The CPU thread stats.
-        /// </summary>
-        struct ThreadStats
-        {
-            /// <summary>
-            /// The thread name.
-            /// </summary>
-            String Name;
-
-            /// <summary>
-            /// The events list.
-            /// </summary>
-            List<ProfilerCPU::Event> Events;
-        };
-
-        /// <summary>
-        /// The network stat.
-        /// </summary>
-        struct NetworkEventStat
-        {
-            // Amount of occurrences.
-            uint16 Count;
-            // Transferred data size (in bytes).
-            uint16 DataSize;
-            // Transferred message (data+header) size (in bytes).
-            uint16 MessageSize;
-            // Amount of peers that will receive this message.
-            uint16 Receivers;
-            byte   Name[120];
-        };
-
-    public:
-        /// <summary>
         /// Controls the engine profiler (CPU, GPU, etc.) usage.
         /// </summary>
         static bool GetEnabled();
@@ -192,27 +89,6 @@ namespace SE
         /// </summary>
         static void SetEnabled(bool enabled);
 
-        /// <summary>
-        /// The current collected main stats by the profiler from the local session. Updated every frame.
-        /// </summary>
-        static MainStats Stats;
-
-        /// <summary>
-        /// The CPU threads profiler events.
-        /// </summary>
-        static List<ThreadStats, InlinedAllocation<64>> EventsCPU;
-
-        /// <summary>
-        /// The GPU rendering profiler events.
-        /// </summary>
-        static List<ProfilerGPU::Event> EventsGPU;
-
-        /// <summary>
-        /// The networking profiler events.
-        /// </summary>
-        static List<NetworkEventStat> EventsNetwork;
-
-    public:
         ProfilingSystem();
         ~ProfilingSystem() override;
 
@@ -234,14 +110,11 @@ namespace SE
         int32                Collect();
         void                 DrainCollector(bool exit);
         void                 PublishHistory();
-        void                 ResetMemoryHistory();
-        void                 ResetGpuHistory();
-        void                 ResetMemoryView();
+        void                 ResetHistory();
         void                 ResetView();
         void                 UpdateCaptureState();
         void                 BuildCpuStatistics(int64 beginNs, int64 endNs);
         CaptureResult        CopyCpuView(uint64 firstSample, int32 sampleCount, uint64 threadId, int32& incomplete);
-        int32                CopyCpuText(const char* pText);
         ProfilerLocalData*   m_Local = nullptr;
         CaptureInfo          m_CaptureStateData;
         CriticalSection      m_CaptureLocker;
@@ -250,21 +123,12 @@ namespace SE
         uint64               m_FrameViewSequence  = 0;
         double               m_MemoryStart        = 0;
         ProfilerMemorySample m_ManagedMemory;
-        ProfilerMemoryOverviewInfo m_CurrentMemoryOverview;
-        List<ProfilerMemorySample> m_CurrentMemorySamples;
-        ProfilerGpuViewInfo        m_CurrentGpuView;
-        List<ProfilerGpuFrame>     m_CurrentGpuFrames;
-        List<ProfilerGpuEvent>     m_CurrentGpuEvents;
-        List<byte>                 m_CurrentGpuText;
+
         FrameViewInfo              m_CurrentFrameView;
         CaptureFrame               m_CurrentViewFrames[MaxFrameViewFrames];
-        List<ProfilerCpuThread>    m_CurrentCpuThreads;
-        List<ProfilerCpuEvent>     m_CurrentCpuEvents;
-        List<byte>                 m_CurrentCpuText;
         List<ProfilerCpuThread>    m_PendingCpuThreads;
         List<ProfilerCpuEvent>     m_PendingCpuEvents;
         List<byte>                 m_PendingCpuText;
-        List<ProfilerCpuStatistic> m_CurrentCpuStatistics;
         List<ProfilerCpuStatistic> m_PendingCpuStatistics;
     };
 

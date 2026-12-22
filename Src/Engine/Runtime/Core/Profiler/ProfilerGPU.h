@@ -94,15 +94,15 @@ namespace SE
             float PresentTime = 0;
 
             // The render thread keeps this pooled query until the frame and all its events resolve.
-            IGPUTimerQueryProfile* FrameTimer  = nullptr;
-            float                  FrameTimeMs = -1;
+            IGPUTimerQueryProfile* TimerQuery  = nullptr;
+            float FrameTimeMs = -1;
 
             /// <summary>
             /// Determines whether this buffer has ready data (resolved and not empty).
             /// </summary>
             bool  HasData() const;
             bool  IsResolved() const { return m_IsResolved; }
-            bool  IsReusable() const { return m_IsResolved || (!FrameTimer && m_Data.IsEmpty()); }
+            bool  IsReusable() const { return m_IsResolved || (!TimerQuery && m_Data.IsEmpty()); }
             int32 Count() const { return m_Data.Count(); }
             bool  PresentMeasured = false;
 
