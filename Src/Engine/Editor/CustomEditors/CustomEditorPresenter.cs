@@ -79,10 +79,12 @@ namespace SE.Editor
         private bool m_GroupStateLoaded;
 
         public readonly PresenterPanel Panel;
-        /// <summary>
-        /// Current selection values. Change them through Select or Deselect.
-        /// </summary>
-        /// 
+        internal Func<UndoBlock> BeginUndo { get; set; }
+        internal void FinishEditing() => m_Root.FinishEditing();
+        public Undo Undo { get; set; }
+        public Func<IEnumerable<object>> GetUndoObjects { get; set; }
+
+        /// <summary>Current selection values. Change them through Select or Deselect.</summary>
         public readonly ValueContainer Selection = new();
         public string SearchText = string.Empty;
         public FeatureFlags Features = FeatureFlags.UsePrefab | FeatureFlags.UseDefault;
@@ -158,6 +160,7 @@ namespace SE.Editor
                 return;
             }
 
+            m_Root.FinishEditing();
             Selection.Clear();
             Selection.Add(obj);
             Selection.SetType(obj.GetType());
@@ -185,6 +188,7 @@ namespace SE.Editor
                 return;
             }
 
+            m_Root.FinishEditing();
             Selection.Clear();
             Selection.AddRange(array);
             Selection.SetType(array.Length > 0 && !Selection.HasDifferentTypes
@@ -201,6 +205,7 @@ namespace SE.Editor
             {
                 return;
             }
+            m_Root.FinishEditing();
             Selection.Clear();
             Selection.SetType(typeof(object));
             OnSelectionChanged();
