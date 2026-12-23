@@ -2,6 +2,8 @@
 
 #include <Runtime/Core/Math/BoundingVolumes.h>
 #include <Runtime/Core/Profiler/Profiler.h>
+
+#include "Runtime/Utilities/Time.h"
 #include <Runtime/Graphics/Base/GPULimits.h>
 #include <Runtime/Graphics/Base/GPUPipelineState.h>
 #include <Runtime/Graphics/GPUContext.h>
@@ -274,7 +276,7 @@ namespace SE
             data.HasSkyLight   = 1;
         }
         GPUTextureView* preIntegratedGF = skyLight.GetPreIntegratedGF();
-        const bool      canTrace        = !surface.IsEmpty() && renderContext.buffers->HZBSubmitted &&
+        const bool      canTrace        = !surface.IsEmpty() &&
                                           renderContext.buffers->SSR->IsAllocated() && SSRPass::Instance().IsReady();
         data.HasReflections = preIntegratedGF && (data.HasSkyLight || canTrace);
         gpu->UpdateCB(m_WaterViewBuffer, &data);
@@ -306,7 +308,7 @@ namespace SE
                 view.Pass |= DrawPass::WaterCoverage;
             }
             IMaterial::BindParameters surfaceParams(gpu, renderContext);
-            list.ExecuteDrawCalls(surfaceParams, ToSpan(surface), list.DrawCalls, prepareDraw);
+            list.ExecuteDrawCalls(renderContext, surfaceParams, ToSpan(surface), list.DrawCalls, prepareDraw);
             view.Pass = previous;
             gpu->ResetRenderTarget();
 
@@ -359,7 +361,7 @@ namespace SE
                 };
                 view.Pass = DrawPass::WaterCoverage;
                 IMaterial::BindParameters coverageParams(gpu, renderContext);
-                list.ExecuteDrawCalls(coverageParams, ToSpan(coverage), list.DrawCalls, prepareCoverage);
+                list.ExecuteDrawCalls(renderContext, coverageParams, ToSpan(coverage), list.DrawCalls, prepareCoverage);
                 gpu->ResetRenderTarget();
                 gpu->SetViewportAndScissors(static_cast<float>(pInput->Width()), static_cast<float>(pInput->Height()));
                 gpu->SetRenderTarget(pOutput->View());
@@ -377,9 +379,11 @@ namespace SE
                     }
                     prepareDraw(material);
                     const auto water = list.WaterDraws.TryGet(material);
+                    float timeParam = Time::Render.UnscaledTime.GetTotalSeconds();
+
                     program->SetUInt(SE_TEXT("WaterDraw.IsOcean"), water && water->IsOcean ? 1u : 0u);
                     program->SetFloat(SE_TEXT("WaterDraw.WaterIndex"), static_cast<float>(i + 1));
-                    program->SetFloat(SE_TEXT("ViewData.TimeParam"), params.timeParam);
+                    program->SetFloat(SE_TEXT("ViewData.TimeParam"), timeParam);
                     program->SetUniform(SE_TEXT("ViewData.ViewMatrix"), &view.View, sizeof(Matrix));
                     program->SetUniform(SE_TEXT("ViewData.ViewProjectionMatrix"), &viewProjection, sizeof(Matrix));
                     program->SetUInt(SE_TEXT("WaterDraw.HasAirFog"), heightFog.BindAirSegment(renderContext, *program, atmosphere));

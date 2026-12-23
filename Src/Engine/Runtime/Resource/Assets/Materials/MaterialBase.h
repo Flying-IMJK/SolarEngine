@@ -3,8 +3,8 @@
 #include "Runtime/Render/Assets/Material/IMaterial.h"
 #include "Runtime/Render/Assets/Material/MaterialParams.h"
 
-#include "Runtime//Resource/BinaryAsset.h"
-#include "Runtime/ShaderCompilation/Slang/ShaderVariantPlanner.h"
+#include <Runtime/Resource/BinaryAsset.h>
+#include <Runtime/ShaderCompilation/ShaderCompileTypes.h>
 
 namespace SE
 {
@@ -16,6 +16,11 @@ namespace SE
     {
         SE_DEFINE_CLASS(MaterialBase, BinaryAsset);
         ASSET_HEADER(MaterialBase);
+
+    protected:
+        // Effective selections in shader declaration order, including inherited values.
+        ShaderVariants m_Variants;
+
     public:
         /// <summary>
         /// The material parameters collection.
@@ -28,6 +33,9 @@ namespace SE
         /// Event called when parameters collections gets modified.
         /// </summary>
         Action ParamsChanged;
+
+        /// Propagates selection changes independently of the parameter layout.
+        Action VariantsChanged;
 
         /// <summary>
         /// Returns true if material is an material instance.
@@ -54,6 +62,9 @@ namespace SE
         }
 
     public:
+        /// Borrowed selections. Reacquire after a variant change or reload.
+        const ShaderVariants& GetVariants() const { return m_Variants; }
+
         SE_FUNCTION(API())
         virtual String GetVariantSelection(const StringView& group) const = 0;
         SE_FUNCTION(API())

@@ -64,7 +64,6 @@ namespace SE
         // The opaque depth hierarchy survives the water depth write. Both traces reuse SSR.
         GPUTexture* HZB;
         GPUTexture* SSR;
-        bool        HZBSubmitted = false;
 
         // Task-local exposure history. RG: exposure multiplier and adapted EV100.
         GPUTexture* AutoExposureHistogram    = nullptr;

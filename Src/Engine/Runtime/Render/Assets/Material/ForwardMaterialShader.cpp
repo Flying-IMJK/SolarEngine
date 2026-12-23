@@ -23,7 +23,7 @@ namespace SE
         m_SelectedProgram  = nullptr;
         auto   description = GetSurfacePipelineDescription(params);
         String program;
-        switch (params.renderContext.view.Pass)
+        switch (params.view.Pass)
         {
             case DrawPass::Depth:
                 program = SE_TEXT("Depth");

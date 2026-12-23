@@ -607,7 +607,7 @@ namespace SE
         void ExecuteDrawCalls(const RenderContext& renderContext, DrawCallsList& list, const RenderListBuffer<DrawCall>& drawCalls, Function<void(IMaterial*)> prepareDraw, GPUTextureView* input);
 
         /// Submit an ordered subset of draw calls without batching.
-        void ExecuteDrawCalls(IMaterial::BindParameters& params, Span<int32> indices, const RenderListBuffer<DrawCall>& drawCalls, Function<void(IMaterial*)>& prepareDraw);
+        void ExecuteDrawCalls(const RenderContext& renderContext, IMaterial::BindParameters& params, Span<int32> indices, const RenderListBuffer<DrawCall>& drawCalls, Function<void(IMaterial*)>& prepareDraw);
 
 
     private:

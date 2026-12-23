@@ -25,7 +25,6 @@ namespace SE
         MaterialShader*       m_MaterialShader = nullptr;
         ShaderStorage::Header m_ShaderHeader;
         List<ShaderMacroGroup> m_VariantGroups;
-        ShaderVariants         m_Variants;
 
     public:
         ~Material() override;

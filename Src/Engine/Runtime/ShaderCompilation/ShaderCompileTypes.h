@@ -55,7 +55,8 @@ namespace SE
 	    String value;
 
 	    ShaderVariant() = default;
-	    ShaderVariant(const String& name, const String& value) : name(name), value(value) {}
+        ShaderVariant(const String& name, const String& value) : name(name), value(value) {}
+	    ShaderVariant(String&& name, String&& value) : name(MoveTemp(name)), value(MoveTemp(value)) {}
 	};
 
     SE_STRUCT(API())
@@ -71,9 +72,13 @@ namespace SE
 
         void Push(const ShaderVariant& variant);
 
-        void Push(String& name, String& value);
+        void Push(const ShaderVariants& variants);
+
+        void Push(const String& name, const String& value);
 
         void Pop();
+
+        void Pop(int count);
 
         int Count() const;
 

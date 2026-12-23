@@ -42,14 +42,24 @@ namespace SE
         m_VariantList.Push(variant);
     }
 
-    void ShaderVariants::Push(String& name, String& value)
+    void ShaderVariants::Push(const ShaderVariants& variants)
+    {
+        m_VariantList.Add(variants.m_VariantList);
+    }
+
+    void ShaderVariants::Push(const String& name, const String& value)
     {
         m_VariantList.Push(ShaderVariant(name, value));
     }
 
     void ShaderVariants::Pop()
     {
-        m_VariantList.Pop();
+        m_VariantList.RemoveLast();
+    }
+
+    void ShaderVariants::Pop(int count)
+    {
+        m_VariantList.RemoveAt(m_VariantList.Count() - count, count);
     }
 
     int ShaderVariants::Count() const

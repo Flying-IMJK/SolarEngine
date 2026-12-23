@@ -18,7 +18,7 @@ namespace SE
         }
 
         String program;
-        switch (params.renderContext.view.Pass)
+        switch (params.view.Pass)
         {
             case DrawPass::Depth:
                 program = SE_TEXT("Depth");
@@ -34,7 +34,7 @@ namespace SE
         }
         auto description = GetSurfacePipelineDescription(params);
 
-        if (params.renderContext.view.Pass == DrawPass::Forward)
+        if (params.view.Pass == DrawPass::Forward)
         {
             description.DepthWriteEnable = false;
             description.BlendMode        = m_Info.BlendMode == MaterialBlendMode::Additive ? BlendingMode::Additive :

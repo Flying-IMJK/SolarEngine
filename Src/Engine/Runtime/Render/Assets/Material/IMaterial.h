@@ -1,11 +1,14 @@
 #pragma once
 
-#include "Runtime/API.h"
-#include "Runtime/Render/RenderEnum.h"
-#include "MaterialInfo.h"
+#include <Runtime/API.h>
+#include <Runtime/Render/Assets/Material/MaterialInfo.h>
+#include <Runtime/Render/RenderEnum.h>
+#include <Runtime/ShaderCompilation/ShaderCompileTypes.h>
 
 namespace SE
 {
+    class RenderBuffers;
+    struct RenderView;
     class GPUPipelineState;
     struct StaticMeshInstanceData;
     class GPUConstantBuffer;
@@ -14,7 +17,7 @@ namespace SE
     class GPUTextureView;
     class GPUShader;
     class ShaderProgramInstance;
-    class MaterialParamsLink;
+    struct MaterialParamsLink;
     struct DrawCall;
 
     /// <summary>
@@ -99,18 +102,16 @@ namespace SE
         struct BindParameters
         {
             GPUContext* gpuContext;
-            const RenderContext&  renderContext;
+            const RenderView& view;
+            const RenderBuffers* renderBuffer;
             const DrawCall* firstDrawCall;
             int32 drawCallsCount;
             MaterialParamsLink* paramsLink = nullptr;
-            void* customData = nullptr;
-            float timeParam;
-            bool                 UseInstancing = false;
-
-            /// <summary>
-            /// The input scene color. It's optional and used in forward/postFx rendering.
-            /// </summary>
-            GPUTextureView* Input = nullptr;
+            // Pass and draw selections persist until the caller pops them.
+            ShaderVariants variants;
+            // Borrowed from the outermost material for the duration of Bind.
+            const ShaderVariants* materialVariants = nullptr;
+            bool UseInstancing = false;
 
             BindParameters(GPUContext* context, const RenderContext& renderContext);
             BindParameters(GPUContext* context, const RenderContext& renderContext, const DrawCall& drawCall);

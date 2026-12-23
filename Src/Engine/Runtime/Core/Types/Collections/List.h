@@ -651,25 +651,31 @@ namespace SE
         }
 
         /// <summary>
-        /// Removes the item at the specified index of the collection and keeps order of the items in the collection.
+        /// Removes consecutive items while preserving the order of the remaining items.
         /// </summary>
-        /// <param name="index">The zero-based index of the item to remove.</param>
-        void RemoveAtKeepOrder(const int32 index)
+        /// <param name="index">The zero-based index of the first item to remove.</param>
+        /// <param name="count">The number of items to remove. Zero leaves the collection unchanged.</param>
+        void RemoveAtKeepOrder(const int32 index, int32 count = 1)
         {
-            ENGINE_ASSERT(index < m_count && index >= 0);
-            m_count--;
+            ENGINE_ASSERT(index >= 0 && index <= m_count && count >= 0 && count <= m_count - index);
+            if (count == 0)
+            {
+                return;
+            }
+
+            m_count -= count;
             T *data = m_allocation.Get();
             if (index < m_count)
             {
                 T *dst = data + index;
-                T *src = data + (index + 1);
-                const int32 count = m_count - index;
-                for (int32 i = 0; i < count; i++)
+                T *src = data + (index + count);
+                const int32 moveCount = m_count - index;
+                for (int32 i = 0; i < moveCount; i++)
                 {
                     dst[i] = MoveTemp(src[i]);
                 }
             }
-            Memory::DestructItems(data + m_count, 1);
+            Memory::DestructItems(data + m_count, count);
         }
 
         /// <summary>
@@ -708,19 +714,33 @@ namespace SE
         }
 
         /// <summary>
-        /// Removes the item at the specified index of the collection.
+        /// Removes consecutive items without preserving the order of the remaining items.
         /// </summary>
-        /// <param name="index">The zero-based index of the item to remove.</param>
-        void RemoveAt(const int32 index)
+        /// <param name="index">The zero-based index of the first item to remove.</param>
+        /// <param name="count">The number of items to remove. Zero leaves the collection unchanged.</param>
+        void RemoveAt(const int32 index, int32 count = 1)
         {
-            ENGINE_ASSERT(index < m_count && index >= 0);
-            m_count--;
-            T *data = m_allocation.Get();
-            if (m_count)
+            ENGINE_ASSERT(index >= 0 && index <= m_count && count >= 0 && count <= m_count - index);
+            if (count == 0)
             {
-                data[index] = data[m_count];
+                return;
             }
-            Memory::DestructItems(data + m_count, 1);
+
+            // Only fill gaps that remain inside the shortened list.
+            int32 fillCount = m_count - index - count;
+            if (fillCount > count)
+            {
+                fillCount = count;
+            }
+
+            T *data = m_allocation.Get();
+            const int32 srcIndex = m_count - fillCount;
+            m_count -= count;
+            for (int32 i = 0; i < fillCount; i++)
+            {
+                data[index + i] = data[srcIndex + i];
+            }
+            Memory::DestructItems(data + m_count, count);
         }
 
         /// <summary>

@@ -8,6 +8,8 @@
 #include <Runtime/Core/Profiler/ProfilerCPU.h>
 #include <Runtime/Core/Systems.h>
 #include <Runtime/Core/Types/Collections/Sorting.h>
+
+#include "Runtime/Utilities/Time.h"
 #include <Runtime/Graphics/GPUContext.h>
 #include <Runtime/Graphics/GPUDevice.h>
 #include <Runtime/Graphics/Shaders/ShaderProgramInstance.h>
@@ -604,8 +606,6 @@ namespace SE
         }
 
         IMaterial::BindParameters params(context, renderContext);
-        params.Input = input;
-
         DrawSubmitContext submitContext = {};
 
         submitContext.renderContext  = &renderContext;
@@ -706,14 +706,14 @@ namespace SE
 
         if (list.Batches.IsEmpty())
         {
-            ExecuteDrawCalls(params, ToSpan(indices, list.Indices.Count()), drawCalls, prepareDraw);
+            ExecuteDrawCalls(renderContext, params, ToSpan(indices, list.Indices.Count()), drawCalls, prepareDraw);
         }
     }
 
-    void RenderList::ExecuteDrawCalls(IMaterial::BindParameters& params, Span<int32> indices, const RenderListBuffer<DrawCall>& drawCalls, Function<void(IMaterial*)>& prepareDraw)
+    void RenderList::ExecuteDrawCalls(const RenderContext& renderContext, IMaterial::BindParameters& params, Span<int32> indices, const RenderListBuffer<DrawCall>& drawCalls, Function<void(IMaterial*)>& prepareDraw)
     {
         DrawSubmitContext submitContext = {};
-        submitContext.renderContext     = &params.renderContext;
+        submitContext.renderContext     = &renderContext;
         submitContext.bindParameters    = &params;
         submitContext.PrepareDraw       = &prepareDraw;
         for (int32 index : indices)
@@ -759,6 +759,7 @@ namespace SE
         const Matrix mainViewProjectionMatrix = view.MainViewProjection;
         const Matrix worldMatrix              = draw.World;
         const Matrix prevWorldMatrix          = draw.Surface.PrevWorld;
+        const float timeParam = Time::Render.UnscaledTime.GetTotalSeconds();
         const struct
         {
             const Char* Path;
@@ -773,7 +774,7 @@ namespace SE
             {SE_TEXT("ViewData.ViewPos"), &view.Position, sizeof(view.Position)},
             {SE_TEXT("ViewData.ViewFar"), &view.Far, sizeof(view.Far)},
             {SE_TEXT("ViewData.ViewDir"), &view.Direction, sizeof(view.Direction)},
-            {SE_TEXT("ViewData.TimeParam"), &bindParameters.timeParam, sizeof(bindParameters.timeParam)},
+            {SE_TEXT("ViewData.TimeParam"), &timeParam, sizeof(timeParam)},
             {SE_TEXT("ViewData.ViewInfo"), &view.ViewInfo, sizeof(view.ViewInfo)},
             {SE_TEXT("ViewData.ScreenSize"), &view.ScreenSize, sizeof(view.ScreenSize)},
             {SE_TEXT("ViewData.TemporalAAJitter"), &view.TemporalAAJitter, sizeof(view.TemporalAAJitter)},

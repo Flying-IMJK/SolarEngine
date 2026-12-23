@@ -75,7 +75,7 @@ namespace SE
                 if (m_Variants[index].name == group)
                 {
                     m_Variants[index].value = String(member);
-                    m_MaterialShader->SetVariants(m_Variants);
+                    VariantsChanged();
                     return true;
                 }
             }
@@ -147,7 +147,13 @@ namespace SE
         link.Up = lastLink;
         link.Down = nullptr;
 
+        const ShaderVariants* previousVariants = params.materialVariants;
+        if (!previousVariants)
+        {
+            params.materialVariants = &m_Variants;
+        }
         m_MaterialShader->Bind(params);
+        params.materialVariants = previousVariants;
 
         if (lastLink)
         {
@@ -455,6 +461,7 @@ namespace SE
                 return LoadResult::Failed;
             }
 #endif
+            VariantsChanged();
             ParamsChanged();
             return LoadResult::Ok;
         }
@@ -684,7 +691,6 @@ namespace SE
             LOG_WARNING("Resource", "Cannot load material.");
             return LoadResult::Failed;
         }
-        materialShader->SetVariants(m_Variants);
 
 #if SE_EDITOR
         bool saved = true;
@@ -704,6 +710,7 @@ namespace SE
         }
 #endif
         m_MaterialShader = materialShader;
+        VariantsChanged();
         ParamsChanged();
 
         return LoadResult::Ok;
@@ -716,6 +723,7 @@ namespace SE
         m_MaterialShader = nullptr;
         m_VariantGroups.Clear();
         m_Variants.Clear();
+        VariantsChanged();
         Params.Dispose();
     }
 

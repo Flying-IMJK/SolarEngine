@@ -28,8 +28,9 @@ namespace SE
     } // namespace
 
     IMaterial::BindParameters::BindParameters(GPUContext* pContext, const RenderContext& renderContext) :
-        gpuContext(pContext), renderContext(renderContext), firstDrawCall(nullptr), drawCallsCount(0),
-        timeParam(Time::Render.UnscaledTime.GetTotalSeconds())
+        gpuContext(pContext), view(renderContext.view),
+        renderBuffer(renderContext.buffers),
+        firstDrawCall(nullptr), drawCallsCount(0)
     {}
 
     IMaterial::BindParameters::BindParameters(GPUContext*          pContext,
@@ -174,15 +175,10 @@ namespace SE
 
     ShaderProgramInstance* MaterialShader::GetProgram() { return m_SelectedProgram; }
 
-    void MaterialShader::SetVariants(const ShaderVariants& variants)
-    {
-        m_Variants = variants;
-    }
-
     GPUPipelineState::Description MaterialShader::GetSurfacePipelineDescription(const BindParameters& params) const
     {
         auto        description      = GPUPipelineState::Description::Default;
-        const auto& view             = params.renderContext.view;
+        const auto& view             = params.view;
         description.DepthWriteEnable = EnumHasNoneFlags(m_Info.FeaturesFlags, MaterialFeatures::DisableDepthWrite);
         if (EnumHasAnyFlags(m_Info.FeaturesFlags, MaterialFeatures::DisableDepthTest))
         {
@@ -202,12 +198,13 @@ namespace SE
             description.DepthEnable      = true;
             description.DepthFunc        = ComparisonFunc::LessEqual;
         }
-        description.Wireframe =
-            EnumHasAnyFlags(m_Info.FeaturesFlags, MaterialFeatures::Wireframe) || view.Mode == ViewMode::Wireframe;
+        description.Wireframe = EnumHasAnyFlags(m_Info.FeaturesFlags, MaterialFeatures::Wireframe) || view.Mode == ViewMode::Wireframe;
         description.CullMode = view.Pass == DrawPass::Depth ? CullMode::TwoSided : m_Info.CullMode;
         if (description.CullMode != CullMode::TwoSided && params.firstDrawCall &&
             params.firstDrawCall->WorldDeterminantSign < 0)
+        {
             description.CullMode = description.CullMode == CullMode::Normal ? CullMode::Inverted : CullMode::Normal;
+        }
         return description;
     }
 
@@ -216,44 +213,44 @@ namespace SE
                                      const GPUPipelineState::Description& description)
     {
         m_SelectedProgram = nullptr;
-        if (!m_IsLoaded || !m_Shader)
+        if (!m_IsLoaded || !m_Shader || !params.materialVariants)
         {
             return false;
         }
 
-        // The declaration order is fixed for this shader. Resolve each group from the nearest instance
-        // without copying strings or building a new variant key on every draw.
-        List<const String*, InlinedAllocation<8>> members;
-        for (int32 index = 0; index < m_Variants.Count(); index++)
-        {
-            const ShaderVariant& selection = m_Variants[index];
-            const String*        member    = &selection.value;
-            for (const MaterialParamsLink* link = params.paramsLink; link && link->VariantOverrides; link = link->Down)
-            {
-                if (const String* value = link->VariantOverrides->TryGet(selection.name))
-                {
-                    member = value;
-                    break;
-                }
-            }
-            members.Add(member);
-        }
-
-        ProgramState* selected = nullptr;
+        // Compare the two ranges in submission order without building a combined list on cache hits.
+        const ShaderVariants& materialVariants = *params.materialVariants;
+        const int32           renderCount      = params.variants.Count();
+        const int32           variantCount     = renderCount + materialVariants.Count();
+        ProgramState*         selected         = nullptr;
         for (ProgramState& state : m_Programs)
         {
             if (state.Name != programName || state.Instanced != params.UseInstancing ||
                 state.Description.CullMode != description.CullMode || state.Description.Wireframe != description.Wireframe ||
-                state.VariantMembers.Count() != members.Count())
+                state.Variants.Count() != variantCount)
             {
                 continue;
             }
             int32 index = 0;
-            while (index < members.Count() && state.VariantMembers[index] == *members[index])
+            while (index < variantCount)
             {
+                const ShaderVariant* requested;
+                if (index < renderCount)
+                {
+                    requested = &params.variants[index];
+                }
+                else
+                {
+                    requested = &materialVariants[index - renderCount];
+                }
+                const ShaderVariant& cached = state.Variants[index];
+                if (cached.name != requested->name || cached.value != requested->value)
+                {
+                    break;
+                }
                 index++;
             }
-            if (index == members.Count())
+            if (index == variantCount)
             {
                 selected = &state;
                 break;
@@ -262,25 +259,28 @@ namespace SE
 
         if (!selected)
         {
-            ProgramState   state;
-            ShaderVariants defines;
-            for (int32 index = 0; index < members.Count(); index++)
-            {
-                state.VariantMembers.Add(*members[index]);
-                defines.Add(ShaderVariant(m_Variants[index].name, *members[index]));
-            }
+            ProgramState state;
+            state.Variants = params.variants;
+            state.Variants.Push(materialVariants);
             if (params.UseInstancing)
             {
-                defines.Add(ShaderVariant(SE_TEXT("INSTANCING"), SE_TEXT("USE_INSTANCING")));
+                // Instancing is already part of the cache key. Only the GPU request needs the macro.
+                state.Variants.Push(SE_TEXT("INSTANCING"), SE_TEXT("USE_INSTANCING"));
+                const bool created = m_Shader->GetOrCreateProgram(programName + SE_TEXT("Instanced"), state.Variants, state.Program);
+                state.Variants.Pop();
+                if (!created)
+                {
+                    return false;
+                }
+            }
+            else if (!m_Shader->GetOrCreateProgram(programName, state.Variants, state.Program))
+            {
+                return false;
             }
 
             state.Name        = programName;
             state.Instanced   = params.UseInstancing;
             state.Description = description;
-            if (!m_Shader->GetOrCreateProgram(params.UseInstancing ? programName + SE_TEXT("Instanced") : programName, defines, state.Program))
-            {
-                return false;
-            }
             state.Instance = New<ShaderProgramInstance>();
 
             state.Pipeline = GPUDevice::instance->CreatePipelineState();
@@ -292,7 +292,7 @@ namespace SE
                 return false;
             }
 
-            m_Programs.Add(state);
+            m_Programs.Add(MoveTemp(state));
             selected = &m_Programs.Last();
         }
 
@@ -304,8 +304,7 @@ namespace SE
 
         MaterialParameter::BindMeta meta;
         meta.Program = selected->Instance;
-        meta.Input   = params.Input;
-        meta.Buffers = m_Info.Domain == MaterialDomain::GUI ? nullptr : params.renderContext.buffers;
+        meta.Buffers = m_Info.Domain == MaterialDomain::GUI ? nullptr : params.renderBuffer;
         meta.CanSampleDepth = m_Info.BlendMode != MaterialBlendMode::Opaque && GPUDevice::instance->GetGPULimits().HasReadOnlyDepth;
         meta.CanSampleGBuffer = m_Info.BlendMode != MaterialBlendMode::Opaque;
 

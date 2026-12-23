@@ -44,7 +44,6 @@ namespace SE
 
     void RenderBuffers::Prepare()
     {
-        HZBSubmitted = false;
         SkyAtmosphereLutsSubmitted = false;
         SkyAtmosphereCaptureBaseReady = false;
         SkyAtmosphereHeightFogSubmitted = false;
@@ -218,7 +217,7 @@ LastFrame##name = 0; \
         const int32 hzbWidth  = Math::NextPowerOfTwo((width + 1) / 2);
         const int32 hzbHeight = Math::NextPowerOfTwo((height + 1) / 2);
         const auto  hzbFlags  = GPUTextureFlags::ShaderResource | GPUTextureFlags::UnorderedAccess | GPUTextureFlags::PerMipViews;
-        HZBSubmitted = false;
+
         result |= HZB->Init(GPUTextureDescription::New2D(hzbWidth, hzbHeight, 0, PixelFormat::R32_Float, hzbFlags));
         result |= SSR->Init(GPUTextureDescription::New2D(width, height, PixelFormat::R32G32B32A32_Float, GPUTextureFlags::ShaderResource | GPUTextureFlags::RenderTarget));
 
@@ -238,7 +237,6 @@ LastFrame##name = 0; \
 
     void RenderBuffers::Release()
     {
-        HZBSubmitted = false;
         DeleteObjectSafe(CaptureSkyViewLut);
         DeleteObjectSafe(SkyLight.Capture);
         DeleteObjectSafe(SkyLight.Source);

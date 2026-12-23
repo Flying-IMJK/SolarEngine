@@ -13,7 +13,6 @@ namespace SE
     class GPUShader;
     class GPUShaderProgram;
 
-    /// Owns its GPUShader, render-thread Program instances, and pipelines.
     class MaterialShader : public IMaterial
     {
     protected:
@@ -34,9 +33,6 @@ namespace SE
         bool IsReady() const override;
         virtual void Unload();
 
-        /// Changes selection without releasing cached render resources. Synchronize with Bind on the owning material.
-        void SetVariants(const ShaderVariants& variants);
-
         static MaterialShader* Create(const StringView& name, MemoryReadStream& shaderCacheStream, const MaterialInfo& info);
         static MaterialShader* CreateDummy(MemoryReadStream& shaderCacheStream, const MaterialInfo& info);
 
@@ -45,7 +41,7 @@ namespace SE
         {
             String                      Name;
             bool                        Instanced = false;
-            List<String>                VariantMembers;
+            ShaderVariants              Variants;
             GPUShaderProgram*           Program   = nullptr;
             ShaderProgramInstance*      Instance  = nullptr;
 
@@ -58,6 +54,5 @@ namespace SE
         bool                m_IsLoaded = false;
         GPUShader*          m_Shader   = nullptr;
         List<ProgramState>  m_Programs;
-        ShaderVariants      m_Variants;
     };
 } // namespace SE

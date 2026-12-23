@@ -43,19 +43,15 @@ namespace SE
             return String::Empty;
         }
 
+        Threading::ScopeLock lock(root->Locker);
+        for (int32 index = 0; index < m_Variants.Count(); index++)
         {
-            Threading::ScopeLock lock(root->Locker);
-            for (const MaterialBase* current = this; current != root;)
+            if (m_Variants[index].name == group)
             {
-                const auto* instance = static_cast<const MaterialInstance*>(current);
-                if (const String* value = instance->m_VariantOverrides.TryGet(group))
-                {
-                    return *value;
-                }
-                current = instance->m_BaseMaterial;
+                return m_Variants[index].value;
             }
         }
-        return root->GetVariantSelection(group);
+        return String::Empty;
     }
 
     bool MaterialInstance::SetVariantSelection(const StringView& group, const StringView& member)
@@ -66,7 +62,6 @@ namespace SE
             return false;
         }
 
-        // Material::Bind reads the entire override chain under the root material's lock.
         Threading::ScopeLock lock(root->Locker);
         for (const ShaderMacroGroup& declaration : root->m_VariantGroups)
         {
@@ -75,6 +70,7 @@ namespace SE
                 continue;
             }
             m_VariantOverrides[declaration.Name] = String(member);
+            OnBaseVariantsChanged();
             return true;
         }
         return false;
@@ -101,7 +97,12 @@ namespace SE
         }
 
         Threading::ScopeLock lock(root->Locker);
-        return m_VariantOverrides.Remove(group);
+        if (!m_VariantOverrides.Remove(group))
+        {
+            return false;
+        }
+        OnBaseVariantsChanged();
+        return true;
     }
 
     void MaterialInstance::OnBaseSet()
@@ -112,6 +113,8 @@ namespace SE
         m_BaseMaterial->AddReference();
         m_BaseMaterial->OnUnloadedEvent.Bind<MaterialInstance, &MaterialInstance::OnBaseUnloaded>(this);
         m_BaseMaterial->ParamsChanged.Bind<MaterialInstance, &MaterialInstance::OnBaseParamsChanged>(this);
+        m_BaseMaterial->VariantsChanged.Bind<MaterialInstance, &MaterialInstance::OnBaseVariantsChanged>(this);
+        OnBaseVariantsChanged();
 
         // Sync parameters with the base parameters to ensure all data is valid for rendering (constants offset and resource register)
         MaterialParams& baseParams = m_BaseMaterial->Params;
@@ -165,6 +168,7 @@ namespace SE
         m_BaseMaterial->RemoveReference();
         m_BaseMaterial->OnUnloadedEvent.Unbind<MaterialInstance, &MaterialInstance::OnBaseUnloaded>(this);
         m_BaseMaterial->ParamsChanged.Unbind<MaterialInstance, &MaterialInstance::OnBaseParamsChanged>(this);
+        m_BaseMaterial->VariantsChanged.Unbind<MaterialInstance, &MaterialInstance::OnBaseVariantsChanged>(this);
     }
 
     void MaterialInstance::OnBaseUnloaded(Asset* p)
@@ -172,6 +176,27 @@ namespace SE
         // Keep the parent and saved overrides across a reload. Readiness follows the parent;
         // its next ParamsChanged notification reconciles the new parameters.
         ParamsChanged();
+    }
+
+    void MaterialInstance::OnBaseVariantsChanged()
+    {
+        // The parent has already resolved its ancestors. Only local selections override it.
+        m_Variants = m_BaseMaterial->GetVariants();
+        int32 unmatched = m_VariantOverrides.Count();
+        for (int32 index = 0; index < m_Variants.Count(); index++)
+        {
+            ShaderVariant& selection = m_Variants[index];
+            if (const String* value = m_VariantOverrides.TryGet(selection.name))
+            {
+                selection.value = *value;
+                unmatched--;
+            }
+        }
+        if (unmatched > 0 && m_BaseMaterial->IsReady() && !IsGraphShader())
+        {
+            LOG_WARNING("Render", "Material instance '{0}' retains {1} variant overrides for missing groups.", ToString(), unmatched);
+        }
+        VariantsChanged();
     }
 
     void MaterialInstance::OnBaseParamsChanged()
@@ -285,13 +310,9 @@ namespace SE
     {
         if (!IsReady())
             return;
-        //ENGINE_ASSERT(IsReady());
-        //ENGINE_ASSERT(_baseMaterial->Params.GetVersionHash() == Params.GetVersionHash());
-
         auto lastLink = params.paramsLink;
         MaterialParamsLink link;
-        link.This             = &Params;
-        link.VariantOverrides = &m_VariantOverrides;
+        link.This = &Params;
         if (lastLink)
         {
             while (lastLink->Down)
@@ -305,7 +326,13 @@ namespace SE
         link.Up = lastLink;
         link.Down = nullptr;
 
+        const ShaderVariants* previousVariants = params.materialVariants;
+        if (!previousVariants)
+        {
+            params.materialVariants = &m_Variants;
+        }
         m_BaseMaterial->Bind(params);
+        params.materialVariants = previousVariants;
 
         if (lastLink)
         {
@@ -371,6 +398,8 @@ namespace SE
         {
             // Clear parameters if has no material loaded
             m_BaseMaterial = nullptr;
+            m_Variants.Clear();
+            VariantsChanged();
             Params.Dispose();
             ParamsChanged();
         }
@@ -386,6 +415,8 @@ namespace SE
             m_BaseMaterial = nullptr;
         }
         m_VariantOverrides.Clear();
+        m_Variants.Clear();
+        VariantsChanged();
         Params.Dispose();
     }
 
@@ -431,8 +462,12 @@ namespace SE
         m_BaseMaterial = baseMaterial;
         if (baseMaterial)
         {
-            m_BaseMaterial = baseMaterial;
             OnBaseSet();
+        }
+        else
+        {
+            m_Variants.Clear();
+            VariantsChanged();
         }
     }
 

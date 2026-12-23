@@ -330,8 +330,10 @@ namespace SE
             case MaterialParameterType::SceneTexture: {
                 GPUTextureView* view = nullptr;
                 const auto      type = static_cast<MaterialSceneTextures>(_asInteger);
-                if (type == MaterialSceneTextures::SceneColor)
-                    view = meta.Input;
+                if (type == MaterialSceneTextures::SceneColor && m_AsGPUTexture != nullptr)
+                {
+                    view =  m_AsGPUTexture->View();
+                }
                 else if (meta.Buffers)
                 {
                     GPUTexture* texture = nullptr;

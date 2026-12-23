@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Runtime/Core/Types/Collections/Dictionary.h>
 #include <Runtime/Resource/Assets/Materials/MaterialBase.h>
 
 namespace SE
@@ -68,6 +69,7 @@ namespace SE
         void OnBaseUnset();
         void OnBaseUnloaded(Asset* p);
         void OnBaseParamsChanged();
+        void OnBaseVariantsChanged();
 
     public:
         // [MaterialBase]

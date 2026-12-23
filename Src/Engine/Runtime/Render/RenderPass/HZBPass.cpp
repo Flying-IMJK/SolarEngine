@@ -77,12 +77,17 @@ namespace SE
         return true;
     }
 
-    bool HZBPass::Render(RenderContext& context)
+    void HZBPass::Render(RenderContext& context)
     {
-        auto hzb = context.buffers->HZB;
-        if (!hzb->IsAllocated() || CheckIfSkipPass())
+        if (CheckIfSkipPass())
         {
-            return false;
+            return;
+        }
+
+        auto hzb = context.buffers->HZB;
+        if (!hzb->IsAllocated())
+        {
+            return;
         }
 
         PROFILE_GPU_CPU("HZB");
@@ -105,6 +110,5 @@ namespace SE
             // Only the last written subresource becomes the next batch's input.
             input = hzb->View(0, mip + count - 1);
         }
-        return true;
     }
 } // namespace SE

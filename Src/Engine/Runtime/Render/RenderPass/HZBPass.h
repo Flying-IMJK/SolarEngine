@@ -16,7 +16,7 @@ namespace SE
         void   Dispose() override;
 
         /// Render thread only. True when all opaque depth reductions have been submitted.
-        bool Render(RenderContext& context);
+        void Render(RenderContext& context);
 
     protected:
         bool SetupResources() override;

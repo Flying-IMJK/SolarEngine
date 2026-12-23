@@ -17,7 +17,7 @@ namespace SE
             return;
         }
 
-        const DrawPass pass = params.renderContext.view.Pass;
+        const DrawPass pass = params.view.Pass;
         if (pass == DrawPass::Underwater)
         {
             auto description = GPUPipelineState::Description::DefaultFullscreenTriangle;

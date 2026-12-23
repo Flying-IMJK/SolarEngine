@@ -67,8 +67,7 @@ namespace SE
 
     GPUTextureView* SSRPass::Render(RenderContext& context, GPUTexture* pSceneColor, SSRSurface surface)
     {
-        auto buffers = context.buffers;
-        if (!buffers->HZBSubmitted || !buffers->SSR->IsAllocated() || CheckIfSkipPass())
+        if (CheckIfSkipPass() || !context.buffers->SSR->IsAllocated())
         {
             return nullptr;
         }
@@ -84,7 +83,7 @@ namespace SE
             float       LastMip;
             uint32      Surface;
         } data = {};
-        auto hzb = buffers->HZB;
+        auto hzb = context.buffers->HZB;
         GBufferPass::SetInputs(context.view, data.GBuffer);
         data.ViewProjection = context.view.ViewProjection();
         data.ViewDirection  = context.view.Direction;
@@ -97,12 +96,12 @@ namespace SE
         gpu->ResetRenderTarget();
         m_Program->SetConstantBuffer(SE_TEXT("SSRView"), &data, sizeof(data));
         m_Program->SetTexture(SE_TEXT("SceneColor"), pSceneColor->View());
-        m_Program->SetTexture(SE_TEXT("Depth"), buffers->DepthBuffer->View());
-        m_Program->SetTexture(SE_TEXT("GBuffer1"), buffers->GBuffer1->View());
-        m_Program->SetTexture(SE_TEXT("GBuffer2"), buffers->GBuffer2->View());
+        m_Program->SetTexture(SE_TEXT("Depth"), context.buffers->DepthBuffer->View());
+        m_Program->SetTexture(SE_TEXT("GBuffer1"), context.buffers->GBuffer1->View());
+        m_Program->SetTexture(SE_TEXT("GBuffer2"), context.buffers->GBuffer2->View());
         m_Program->SetTexture(SE_TEXT("FurthestHZB"), hzb->View());
 
-        auto result = buffers->SSR->View();
+        auto result = context.buffers->SSR->View();
         gpu->SetRenderTarget(result);
         gpu->SetState(m_Pipeline);
         gpu->DrawFullscreenTriangle(m_Program);

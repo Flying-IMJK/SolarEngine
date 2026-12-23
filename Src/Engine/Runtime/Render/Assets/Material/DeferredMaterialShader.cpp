@@ -23,7 +23,7 @@ namespace SE
     {
         m_SelectedProgram = nullptr;
         String         program;
-        const DrawPass pass = params.renderContext.view.Pass;
+        const DrawPass pass = params.view.Pass;
         if (pass == DrawPass::Depth)
         {
             program = SE_TEXT("Depth");

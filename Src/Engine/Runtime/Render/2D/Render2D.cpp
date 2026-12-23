@@ -14,13 +14,14 @@
 #include <Runtime/Core/Profiler/Profiler.h>
 #include <Runtime/Core/Profiler/ProfilerGPU.h>
 #include <Runtime/Core/Systems.h>
+
+#include "Runtime/Utilities/Time.h"
 #include <Runtime/Graphics/DynamicBuffer.h>
 #include <Runtime/Graphics/GPUContext.h>
 #include <Runtime/Graphics/GPUDevice.h>
 #include <Runtime/Graphics/RenderTargetPool.h>
 #include <Runtime/Graphics/Shaders/GPUConstantBuffer.h>
 #include <Runtime/Graphics/Shaders/ShaderProgramInstance.h>
-#include <Runtime/Graphics/Textures/GPUSampler.h>
 #include <Runtime/Graphics/Textures/GPUTextureDescription.h>
 #include <Runtime/Resource/Assets/Materials/MaterialBase.h>
 #include <Runtime/Resource/Assets/Materials/Shader.h>
@@ -29,7 +30,6 @@
 #include <Runtime/Graphics/Base/VertexFactoryLayout.h>
 #include <Runtime/Render/Assets/Texture/CubeTexture.h>
 #include <Runtime/Render/RenderContext.h>
-#include <Runtime/Resource/Assets/Materials/Shader.h>
 
 namespace SE
 {
@@ -1071,6 +1071,7 @@ namespace SE
                                         Float2(d.AsMaterial.Width, d.AsMaterial.Height);
             const Float4 screen(viewport.Width, viewport.Height, 1.0f / viewport.Width, 1.0f / viewport.Height);
             const Float4 size(viewSize.X, viewSize.Y, 1.0f / viewSize.X, 1.0f / viewSize.Y);
+            float time = Time::Render.UnscaledTime.GetTotalSeconds();
             const struct
             {
                 const Char* Path;
@@ -1081,7 +1082,7 @@ namespace SE
                 {SE_TEXT("Data.WorldMatrix"), &Matrix::Identity, sizeof(Matrix::Identity)},
                 {SE_TEXT("Data.ViewMatrix"), &Matrix::Identity, sizeof(Matrix::Identity)},
                 {SE_TEXT("Data.ViewDir"), &Float3::Forward, sizeof(Float3::Forward)},
-                {SE_TEXT("Data.TimeParam"), &bindParams.timeParam, sizeof(bindParams.timeParam)},
+                {SE_TEXT("Data.TimeParam"), &time, sizeof(time)},
                 {SE_TEXT("Data.ScreenSize"), &screen, sizeof(screen)},
                 {SE_TEXT("Data.ViewSize"), &size, sizeof(size)},
             };

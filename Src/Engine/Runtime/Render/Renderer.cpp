@@ -276,7 +276,7 @@ namespace SE
 
 		// GBuffer
 		GBufferPass::Instance().Execute(renderContext, lightBuffer, rendererData->Sky);
-        renderContext.buffers->HZBSubmitted = HZBPass::Instance().Render(renderContext);
+        HZBPass::Instance().Render(renderContext);
 
 		// Render lighting
 		renderContextBatch.GetMainContext() = renderContext; // Sync render context in batch with the current value
