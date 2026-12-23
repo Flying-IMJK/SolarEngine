@@ -446,9 +446,9 @@ namespace SE.Editor
                 #region Camera toolbar controls
                 const string largestText = "Relative Panning";
                 Float2 textSize = Style.Current.FontMedium.MeasureText(largestText, TextLayoutOptions.Default);
-                float xLocationForExtras = textSize.X + 5;
-
                 ContextMenu cameraCM = new ContextMenu();
+                float xLocationForExtras = cameraCM.ItemsMargin.Left + textSize.X + 10;
+
                 m_ToolStripMenus.Add(cameraCM);
                 _cameraButton = new CameraSettingsButton(cameraCM, MovementSpeed);
                 _cameraButton.Tag = this;
