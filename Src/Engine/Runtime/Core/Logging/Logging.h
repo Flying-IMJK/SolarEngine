@@ -12,10 +12,10 @@ namespace SE::Log
 {
     enum class Severity
     {
-        Info = 1,
-        Warning = 2,
-        Error = 3,
-        Fatal = 4,
+        Info = 0,
+        Warning = 1,
+        Error = 2,
+        Fatal = 3,
     };
 
     enum class NotificationType
