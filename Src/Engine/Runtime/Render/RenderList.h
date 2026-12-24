@@ -22,7 +22,6 @@ namespace SE
     struct WaterDrawData
     {
         WaterSimulation* Provider;
-        uint32           Bands;
         bool             IsOcean;
         float            OceanCellSize = 0.0f;
         Float4           OceanGrid = Float4::Zero;

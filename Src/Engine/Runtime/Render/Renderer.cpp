@@ -13,7 +13,6 @@
 #include <Runtime/Graphics/Viewport.h>
 #include <Runtime/Render/RenderBuffers.h>
 #include <Runtime/Render/RenderContext.h>
-#include <Runtime/Render/RenderFeatures/ExponentialHeightFogRender.h>
 #include <Runtime/Render/RenderFeatures/PhysicalSky.h>
 #include <Runtime/Render/RenderFeatures/SkyLightRender.h>
 #include <Runtime/Render/RenderFeatures/SkyAtmospherePreCompute.h>
@@ -35,6 +34,8 @@
 #include <Runtime/Render/RendererPass.h>
 #include <Runtime/Render/Utils/RendererAllocation.hpp>
 
+#include "RenderPass/ExponentialHeightFogPass.h"
+
 namespace SE
 {
 
@@ -46,7 +47,7 @@ namespace SE
             SkyAtmospherePreCompute    AtmospherePreCompute;
             PhysicalSky                Sky;
             SkyLightRender             SkyLight;
-            ExponentialHeightFogRender HeightFog;
+            ExponentialHeightFogPass HeightFog;
 
         } *rendererData;
     }
@@ -91,6 +92,7 @@ namespace SE
         rendererData->PassList.Add(&SSRPass::Instance());
         rendererData->PassList.Add(&WaterPass::Instance());
         rendererData->PassList.Add(&ForwardPass::Instance());
+	    rendererData->PassList.Add(&ExponentialHeightFogPass::Instance());
         rendererData->PassList.Add(&AutoExposurePass::Instance());
         rendererData->PassList.Add(&LocalExposurePass::Instance());
         rendererData->PassList.Add(&ColorGradingPass::Instance());

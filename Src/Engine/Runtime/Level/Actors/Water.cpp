@@ -245,21 +245,12 @@ namespace SE
 
     void WaterBody::RegisterWaterDraw(RenderContext& renderContext, MaterialInstance* instance, bool ocean)
     {
-        // Resolve the first override by ID, in the same order as MaterialParams::Bind.
-        WaterDrawData water = {GetScene() ? GetScene()->Rendering.GetWaterSimulation() : nullptr, 0, ocean};
-        const Char* names[] = {SE_TEXT("Swells Amplitude"), SE_TEXT("Waves Amplitude"), SE_TEXT("Ripples Amplitude")};
-        for (uint32 i = 0; i < 3; ++i)
+        WaterDrawData water = {};
+        if (GetScene())
         {
-            MaterialBase* material = instance;
-            auto parameter = material->Params.Get(StringView(names[i]));
-            while (parameter && material->IsMaterialInstance() && !parameter->GetIsOverride())
-            {
-                material  = static_cast<MaterialInstance*>(material)->GetBaseMaterial();
-                parameter = material ? material->Params.Get(parameter->GetParameterID()) : nullptr;
-            }
-            if (parameter && parameter->GetParameterType() == MaterialParameterType::Float && parameter->GetValue().AsFloat > 0)
-                water.Bands |= 1u << i;
+            water.Provider = GetScene()->Rendering.GetWaterSimulation();
         }
+        water.IsOcean = ocean;
         renderContext.list->WaterDraws[static_cast<IMaterial*>(instance)] = water;
     }
 

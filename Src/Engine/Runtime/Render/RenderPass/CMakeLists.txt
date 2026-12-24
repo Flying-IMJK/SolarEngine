@@ -10,6 +10,8 @@ RUNTIME_ADD(
     LightPass.cpp
     WaterPass.h
     WaterPass.cpp
+    ExponentialHeightFogPass.h
+    ExponentialHeightFogPass.cpp
     ForwardPass.h
     ForwardPass.cpp
     ShadowPass.h

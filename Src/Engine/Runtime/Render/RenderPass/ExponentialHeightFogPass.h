@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Runtime/Render/RendererPass.h"
 #include <Runtime/Resource/AssetRef.h>
 #include <Runtime/Resource/Assets/Materials/Shader.h>
 
@@ -10,10 +11,10 @@ namespace SE
     struct RenderContext;
 
     /// Pipeline-owned, render-thread-only height fog. Programs are released before shader reload.
-    class ExponentialHeightFogRender
+    class ExponentialHeightFogPass : public RendererPass<ExponentialHeightFogPass>
     {
     public:
-        ~ExponentialHeightFogRender();
+        ~ExponentialHeightFogPass() override;
 
         /// Blends into an existing HDR target without reading its color or writing scene depth.
         /// Skips absent fog and unavailable draw resources; atmosphere data must belong to this view.

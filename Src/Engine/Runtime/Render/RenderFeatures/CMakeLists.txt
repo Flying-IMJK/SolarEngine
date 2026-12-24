@@ -11,7 +11,4 @@ RUNTIME_ADD(
         PhysicalSky.cpp
         SkyLightRender.h
         SkyLightRender.cpp
-        ExponentialHeightFogRender.h
-        ExponentialHeightFogRender.cpp
-
 )

@@ -24,7 +24,7 @@ namespace SE
         bool SetupResources(bool capture);
         void OnShaderReloading(Asset* pAsset);
 
-        AssetRef<Shader>        m_Shader;
+        AssetRef<Shader>       m_Shader;
         GPUPipelineState*      m_Pipeline = nullptr;
         ShaderProgramInstance* m_Program = nullptr;
         GPUPipelineState*      m_CapturePipeline = nullptr;

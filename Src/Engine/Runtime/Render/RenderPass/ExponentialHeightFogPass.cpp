@@ -1,4 +1,4 @@
-#include <Runtime/Render/RenderFeatures/ExponentialHeightFogRender.h>
+#include <Runtime/Render/RenderPass/ExponentialHeightFogPass.h>
 
 #include <Runtime/Core/Profiler/Profiler.h>
 #include <Runtime/Graphics/Base/GPUPipelineState.h>
@@ -12,16 +12,16 @@
 
 namespace SE
 {
-    ExponentialHeightFogRender::~ExponentialHeightFogRender()
+    ExponentialHeightFogPass::~ExponentialHeightFogPass()
     {
         if (m_Shader)
         {
-            m_Shader->OnReloadingEvent.Unbind<ExponentialHeightFogRender, &ExponentialHeightFogRender::OnShaderReloading>(this);
+            m_Shader->OnReloadingEvent.Unbind<ExponentialHeightFogPass, &ExponentialHeightFogPass::OnShaderReloading>(this);
         }
         OnShaderReloading(nullptr);
     }
 
-    void ExponentialHeightFogRender::OnShaderReloading(Asset* pAsset)
+    void ExponentialHeightFogPass::OnShaderReloading(Asset* pAsset)
     {
         for (int32 i = 0; i < 2; i++)
         {
@@ -30,7 +30,7 @@ namespace SE
         }
     }
 
-    bool ExponentialHeightFogRender::SetupResources(bool useAtmosphere)
+    bool ExponentialHeightFogPass::SetupResources(bool useAtmosphere)
     {
         auto device = GPUDevice::instance;
         if (!m_Shader)
@@ -41,7 +41,7 @@ namespace SE
                 LOG_ERROR("Render", "Cannot load exponential height fog shader.");
                 return false;
             }
-            m_Shader->OnReloadingEvent.Bind<ExponentialHeightFogRender, &ExponentialHeightFogRender::OnShaderReloading>(this);
+            m_Shader->OnReloadingEvent.Bind<ExponentialHeightFogPass, &ExponentialHeightFogPass::OnShaderReloading>(this);
         }
         if (!m_Shader->IsLoaded())
         {
@@ -79,7 +79,7 @@ namespace SE
         return true;
     }
 
-    bool ExponentialHeightFogRender::BindAirSegment(const RenderContext& renderContext, ShaderProgramInstance& program, GPUTextureView* pAtmosphere) const
+    bool ExponentialHeightFogPass::BindAirSegment(const RenderContext& renderContext, ShaderProgramInstance& program, GPUTextureView* pAtmosphere) const
     {
         auto list = renderContext.list;
         if (!list->AtmosphericFog)
@@ -141,7 +141,7 @@ namespace SE
         return true;
     }
 
-    GPUTextureView* ExponentialHeightFogRender::Render(RenderContext& renderContext, GPUTextureView* pOutput)
+    GPUTextureView* ExponentialHeightFogPass::Render(RenderContext& renderContext, GPUTextureView* pOutput)
     {
         if (!renderContext.list->AtmosphericFog)
         {

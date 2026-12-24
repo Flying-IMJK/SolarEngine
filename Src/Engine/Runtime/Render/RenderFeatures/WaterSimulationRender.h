@@ -17,11 +17,20 @@ namespace SE
     public:
         ~WaterSimulationRender();
         void Release();
-        void Update(GPUContext* pContext, const WaterSimulation& settings, uint32 bands);
-        static void Bind(ShaderProgramInstance* pProgram, const WaterSimulation* pProvider, uint32 bands);
+        void Update(GPUContext* pContext, const WaterSimulation& settings);
+        static void Bind(ShaderProgramInstance* pProgram, const WaterSimulation* pProvider);
 
     private:
-        enum Program { InitializeSpectrum, EvolveSpectrum, TransformRows, TransformColumns, BuildMips, ProgramCount };
+        enum Program
+        {
+            InitializeSpectrum,
+            EvolveSpectrum,
+            TransformRows,
+            TransformColumns,
+            BuildMips,
+            ProgramCount
+        };
+
         struct Band
         {
             GPUTexture* Initial = nullptr;
@@ -32,6 +41,7 @@ namespace SE
 
         bool SetupResources();
         void OnShaderReloading(Asset* pAsset);
+        bool AllocateTexture(GPUTexture*& texture, const Char* name, PixelFormat format, bool mipChain = false);
 
         AssetRef<Shader> m_Shader;
         ShaderProgramInstance* m_Programs[ProgramCount] = {};

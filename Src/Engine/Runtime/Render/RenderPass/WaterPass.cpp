@@ -15,7 +15,7 @@
 #include <Runtime/Level/Actors/WaterSimulation.h>
 #include <Runtime/Render/RenderBuffers.h>
 #include <Runtime/Render/RenderContext.h>
-#include <Runtime/Render/RenderFeatures/ExponentialHeightFogRender.h>
+#include <Runtime/Render/RenderPass/ExponentialHeightFogPass.h>
 #include <Runtime/Render/RenderFeatures/SkyLightRender.h>
 #include <Runtime/Render/RenderList.h>
 #include <Runtime/Render/RenderPass/GBufferPass.h>
@@ -127,7 +127,7 @@ namespace SE
         return true;
     }
 
-    bool WaterPass::Render(RenderContext& renderContext, GPUTexture* pInput, GPUTexture* pOutput, const SkyLightRender& skyLight, ExponentialHeightFogRender& heightFog)
+    bool WaterPass::Render(RenderContext& renderContext, GPUTexture* pInput, GPUTexture* pOutput, const SkyLightRender& skyLight, ExponentialHeightFogPass& heightFog)
     {
         if (CheckIfSkipPass())
         {
@@ -151,7 +151,7 @@ namespace SE
 
         List<int32> surface;
         List<int32> coverage;
-        Dictionary<WaterSimulation*, uint32> requestedBands;
+        List<WaterSimulation*, InlinedAllocation<4>> providers;
         for (int32 index : waterDrawList.Indices)
         {
             const DrawCall& draw = list.DrawCalls[index];
@@ -190,12 +190,9 @@ namespace SE
             {
                 coverage.Add(index);
             }
-            if ((visible || nearWater) && water.Provider && water.Bands)
+            if ((visible || nearWater) && water.Provider)
             {
-                if (auto bands = requestedBands.TryGet(water.Provider))
-                    *bands |= water.Bands;
-                else
-                    requestedBands.Add(water.Provider, water.Bands);
+                providers.AddUnique(water.Provider);
             }
         }
 
@@ -216,10 +213,11 @@ namespace SE
         GPUContext* gpu = renderContext.gpuContext;
         GPUTexture* depth = renderContext.buffers->DepthBuffer;
 
-        for (const auto& request : requestedBands)
+        for (WaterSimulation* provider : providers)
         {
-            request.Key->Simulation.Update(gpu, *request.Key, request.Value);
+            provider->Simulation.Update(gpu, *provider);
         }
+
         auto bindWaves = [&](IMaterial* material)
         {
             WaterDrawData water = {};
@@ -230,7 +228,7 @@ namespace SE
                 material->GetProgram()->SetFloat(SE_TEXT("WaterDraw.OceanCellSize"), water.OceanCellSize);
                 material->GetProgram()->SetFloat4(SE_TEXT("WaterDraw.OceanGrid"), water.OceanGrid);
             }
-            WaterSimulationRender::Bind(material->GetProgram(), water.Provider, water.Bands);
+            WaterSimulationRender::Bind(material->GetProgram(), water.Provider);
         };
         {
             PROFILE_GPU_CPU("PrepareWater");

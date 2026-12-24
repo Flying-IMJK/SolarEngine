@@ -27,6 +27,35 @@ namespace SE
         m_Initialized = m_Published = 0;
     }
 
+    bool WaterSimulationRender::AllocateTexture(GPUTexture*& texture, const Char* name, PixelFormat format, bool mipChain)
+    {
+        if (!texture)
+        {
+            texture = GPUDevice::instance->CreateTexture(name);
+        }
+
+        if (!texture)
+        {
+            return false;
+        }
+
+        auto flags = GPUTextureFlags::ShaderResource | GPUTextureFlags::UnorderedAccess;
+        int mipCount = 1;
+        if (mipChain)
+        {
+            flags |= GPUTextureFlags::PerMipViews;
+            mipCount = 9;
+        }
+        if (!texture->IsAllocated() &&
+            !texture->Init(GPUTextureDescription::New2D(256, 256, mipCount, format, flags)))
+        {
+            LOG_ERROR("Render", "Cannot allocate water FFT texture {0}.", String(name));
+            DeleteObjectSafe(texture);
+            return false;
+        }
+        return true;
+    }
+
     void WaterSimulationRender::Release()
     {
         if (m_Shader)
@@ -109,8 +138,13 @@ namespace SE
         return true;
     }
 
-    void WaterSimulationRender::Update(GPUContext* pContext, const WaterSimulation& settings, uint32 bands)
+    void WaterSimulationRender::Update(GPUContext* pContext, const WaterSimulation& settings)
     {
+        if (!SetupResources())
+        {
+            return;
+        }
+
         if (m_Frame != Engine::FrameCount)
         {
             m_Frame = Engine::FrameCount;
@@ -134,37 +168,28 @@ namespace SE
             }
         }
 
-        // A later viewport can request additional bands without advancing the scene clock.
-        if (m_Wind.X == 0.0f)
-            return;
-        bands &= ~m_Published;
+        uint32 bands = 0;
         for (uint32 i = 0; i < 3; ++i)
         {
-            if (m_Amplitude.Raw[i] <= 0)
-                bands &= ~(1u << i);
-        }
-        if (!bands || !SetupResources())
-            return;
-
-        auto allocate = [](GPUTexture*& texture, const Char* name, PixelFormat format, bool mipChain = false)
-        {
-            if (!texture)
-                texture = GPUDevice::instance->CreateTexture(name);
-            auto flags = GPUTextureFlags::ShaderResource | GPUTextureFlags::UnorderedAccess;
-            if (mipChain)
-                flags |= GPUTextureFlags::PerMipViews;
-            if (!texture || (!texture->IsAllocated() && !texture->Init(GPUTextureDescription::New2D(256, 256, mipChain ? 9 : 1, format, flags))))
+            if (m_Amplitude.Raw[i] > 0)
             {
-                LOG_ERROR("Render", "Cannot allocate water FFT texture {0}.", String(name));
-                DeleteObjectSafe(texture);
-                return false;
+                bands |= 1u << i;
             }
-            return true;
-        };
+        }
+
+        bands &= ~m_Published;
+        if (!bands)
+        {
+            return;
+        }
+
+
         for (auto& texture : m_Work)
         {
-            if (!allocate(texture, SE_TEXT("Water.FFTWork"), PixelFormat::R32G32B32A32_Float))
+            if (!AllocateTexture(texture, SE_TEXT("Water.FFTWork"), PixelFormat::R32G32B32A32_Float))
+            {
                 return;
+            }
         }
 
         pContext->ResetRenderTarget();
@@ -174,10 +199,10 @@ namespace SE
             if (!(bands & bit))
                 continue;
             auto& band = m_Bands[i];
-            if (!allocate(band.Initial, SE_TEXT("Water.InitialSpectrum"), PixelFormat::R32G32B32A32_Float) ||
-                !allocate(band.Displacement, SE_TEXT("Water.Displacement"), PixelFormat::R16G16B16A16_Float, true) ||
-                !allocate(band.Derivatives, SE_TEXT("Water.Derivatives"), PixelFormat::R16G16B16A16_Float, true) ||
-                !allocate(band.SlopeMoment, SE_TEXT("Water.SlopeMoment"), PixelFormat::R32_Float, true))
+            if (!AllocateTexture(band.Initial, SE_TEXT("Water.InitialSpectrum"), PixelFormat::R32G32B32A32_Float) ||
+                !AllocateTexture(band.Displacement, SE_TEXT("Water.Displacement"), PixelFormat::R16G16B16A16_Float, true) ||
+                !AllocateTexture(band.Derivatives, SE_TEXT("Water.Derivatives"), PixelFormat::R16G16B16A16_Float, true) ||
+                !AllocateTexture(band.SlopeMoment, SE_TEXT("Water.SlopeMoment"), PixelFormat::R32_Float, true))
             {
                 continue;
             }
@@ -240,7 +265,7 @@ namespace SE
         }
     }
 
-    void WaterSimulationRender::Bind(ShaderProgramInstance* pProgram, const WaterSimulation* pProvider, uint32 bands)
+    void WaterSimulationRender::Bind(ShaderProgramInstance* pProgram, const WaterSimulation* pProvider)
     {
         const auto* simulation = pProvider ? &pProvider->Simulation : nullptr;
         const Char* displacement[] = {SE_TEXT("FFTDisplacement0"), SE_TEXT("FFTDisplacement1"), SE_TEXT("FFTDisplacement2")};
@@ -254,7 +279,7 @@ namespace SE
         } data = {Float4::Zero, Float4::Zero};
         for (uint32 i = 0; i < 3; ++i)
         {
-            const bool active = simulation && (simulation->m_Published & bands & (1u << i));
+            const bool active = simulation && (simulation->m_Published & (1u << i)) && simulation->m_Amplitude.Raw[i] > 0;
             if (active)
             {
                 data.Amplitude.Raw[i]  = simulation->m_Amplitude.Raw[i];
