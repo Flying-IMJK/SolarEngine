@@ -1,6 +1,8 @@
 
 
 RUNTIME_ADD(
+    Spline.h
+    Spline.cpp
     Camera.h
     Camera.cpp
     ModelInstance.h

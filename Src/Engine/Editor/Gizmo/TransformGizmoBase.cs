@@ -109,7 +109,18 @@ namespace SE.Editor.Gizmo
             {
                 return false;
             }
-            ActiveAxis = fromControlPoint ? TranslationAxis : HitTest(Owner.MouseRay);
+            if (fromControlPoint)
+            {
+                ActiveAxis = TranslationAxis;
+                if (ActiveAxis == Axis.None)
+                {
+                    ActiveAxis = Axis.Center;
+                }
+            }
+            else
+            {
+                ActiveAxis = HitTest(Owner.MouseRay);
+            }
             if (ActiveAxis == Axis.None)
             {
                 return false;
@@ -189,13 +200,7 @@ namespace SE.Editor.Gizmo
             {
                 return;
             }
-            for (int i = 0; i < SelectionCount && i < m_StartTransforms.Count; i++)
-            {
-                if (!GetSelectedObject(i).IsDisposed)
-                {
-                    SetSelectedTransform(i, m_StartTransforms[i]);
-                }
-            }
+            // Roll back through the edit owner once, without applying a synthetic world-space drag.
             IsTransforming = false;
             OnEndTransforming(true, m_HasChange);
             m_StartTransforms.Clear();
@@ -204,7 +209,7 @@ namespace SE.Editor.Gizmo
         }
 
         protected virtual void OnStartTransforming() { }
-        protected virtual void OnEndTransforming(bool cancelled, bool changed) { }
+        protected abstract void OnEndTransforming(bool cancelled, bool changed);
 
         private void UpdateTransformation()
         {

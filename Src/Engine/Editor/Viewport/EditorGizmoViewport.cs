@@ -16,6 +16,8 @@ namespace SE.Editor
         private Float2 m_ClickPosition;
         private bool m_CanPick;
         private bool m_WaitForGizmoMouseRelease;
+        private bool m_ContextClick;
+        private float m_RightDragDistance;
 
         public GizmosCollection Gizmos { get; }
         public TransformGizmo TransformGizmo { get; }
@@ -104,11 +106,11 @@ namespace SE.Editor
                 {
                     continue;
                 }
-                if (node is PostFxVolumeGraphNode.FaceNode face)
+                if (node is ActorChildNode control)
                 {
-                    if (m_Scene.Selection.Contains(face))
+                    if (m_Scene.Selection.Contains(control))
                     {
-                        bounds = BoundingBox.Merge(bounds, face.Owner.Volume.Box);
+                        bounds = BoundingBox.Merge(bounds, control.FocusBounds);
                     }
                     continue;
                 }
@@ -170,6 +172,18 @@ namespace SE.Editor
                 m_WaitForGizmoMouseRelease = false;
             }
             base.Update(deltaTime);
+            if (m_ContextClick && m_Input.IsMouseRightDown)
+            {
+                m_RightDragDistance += m_MouseDelta.Length;
+                if (m_RightDragDistance > 4.0f || m_Input.IsMouseLeftDown || m_Input.IsMouseMiddleDown || m_Input.MouseWheelDelta != 0.0f)
+                {
+                    m_ContextClick = false;
+                }
+            }
+            if (m_Scene.SelectionCount > 0 && m_Scene.Selection[0] is ActorChildNode control && !control.IsDisposed)
+            {
+                control.UpdateSelection(this);
+            }
             foreach (GizmoBase gizmo in Gizmos)
             {
                 gizmo.Update(deltaTime);
@@ -184,8 +198,43 @@ namespace SE.Editor
             base.OnLeftMouseButtonDown();
             m_ClickPosition = m_ViewMousePos;
             m_CanPick = !m_WaitForGizmoMouseRelease && !m_Input.GetIsControllingMouse() && IsPointerOverScene;
-            if (m_CanPick && Gizmos.Active == TransformGizmo &&
-                (TransformGizmo.TryPickFace() || TransformGizmo.StartTransforming()))
+            if (!m_CanPick || Gizmos.Active != TransformGizmo || !TransformGizmo.Visible || TransformGizmo.IsTransforming)
+            {
+                return;
+            }
+
+            // Pick the nearest visible control before testing the transform axes.
+            Ray ray = MouseRay;
+            float closest = float.MaxValue;
+            ActorChildNode hit = null;
+            foreach (ScenesGraphNode selected in m_Scene.Selection)
+            {
+                if (selected.IsDisposed)
+                {
+                    continue;
+                }
+                if (selected is ActorChildNode child)
+                {
+                    // A child selection always belongs to one actor.
+                    hit = ((ActorGraphNode)child.ParentNode).PickControl(this, ray, out _);
+                    break;
+                }
+                if (selected is ActorGraphNode actor)
+                {
+                    ActorChildNode control = actor.PickControl(this, ray, out float distance);
+                    if (control != null && distance < closest)
+                    {
+                        hit = control;
+                        closest = distance;
+                    }
+                }
+            }
+            if (hit != null)
+            {
+                m_CanPick = false;
+                hit.OnControlPressed(this);
+            }
+            else if (TransformGizmo.StartTransforming())
             {
                 m_CanPick = false;
             }
@@ -213,12 +262,69 @@ namespace SE.Editor
             base.OnControlMouseBegin(window);
         }
 
+        protected override void OnRightMouseButtonDown()
+        {
+            base.OnRightMouseButtonDown();
+            m_RightDragDistance = 0.0f;
+            m_ContextClick = m_Scene.HasSthSelected && Gizmos.Active == TransformGizmo && !m_Input.IsAltDown;
+        }
+
+        protected override void OnRightMouseButtonUp()
+        {
+            base.OnRightMouseButtonUp();
+            // The camera restores the pre-capture pointer position before the button-up callback.
+            if (!m_ContextClick || !m_Scene.HasSthSelected || !IsPointerOverScene || !ContainsFocus || m_Input.GetIsControllingMouse())
+            {
+                return;
+            }
+            m_ContextClick = false;
+            ScenesGraphNode node = m_Scene.Selection[0];
+            if (node is ActorChildNode)
+            {
+                node = node.ParentNode;
+            }
+            else if (m_Scene.SelectionCount != 1)
+            {
+                return;
+            }
+            if (node is ActorGraphNode actor && !actor.IsDisposed)
+            {
+                actor.OnViewportContextMenu(this);
+            }
+        }
+
         public override bool OnKeyDown(KeyboardKeys key)
         {
             if (key == KeyboardKeys.Escape && TransformGizmo.IsTransforming)
             {
                 TransformGizmo.CancelTransforming();
                 return true;
+            }
+            if (!m_Input.GetIsControllingMouse() && !TransformGizmo.IsTransforming && m_Scene.HasSthSelected)
+            {
+                if (key == KeyboardKeys.F && !IsControlDown)
+                {
+                    FocusSelection();
+                    return true;
+                }
+                if (m_Scene.Selection[0] is ActorChildNode child && !child.IsDisposed)
+                {
+                    if (key == KeyboardKeys.Escape)
+                    {
+                        m_Scene.Select(child.ParentNode);
+                        return true;
+                    }
+                    if (key == KeyboardKeys.Delete && child.CanDelete)
+                    {
+                        m_Scene.Delete();
+                        return true;
+                    }
+                    if (key == KeyboardKeys.D && IsControlDown && child.CanDuplicate)
+                    {
+                        m_Scene.Duplicate();
+                        return true;
+                    }
+                }
             }
             if (!m_Input.GetIsControllingMouse() && !IsControlDown)
             {
@@ -237,6 +343,7 @@ namespace SE.Editor
         public override void OnLostFocus()
         {
             m_CanPick = false;
+            m_ContextClick = false;
             TransformGizmo.CancelTransforming();
             base.OnLostFocus();
         }
@@ -260,9 +367,9 @@ namespace SE.Editor
                 {
                     continue;
                 }
-                if (node is PostFxVolumeGraphNode.FaceNode face)
+                if (node is ActorChildNode child && child.ParentNode is ActorGraphNode parent)
                 {
-                    GizmoRenderer.SelectActor(context.list, face.Owner.Volume, face.Index);
+                    GizmoRenderer.SelectActor(context.list, parent.Actor, child.Index);
                 }
                 else if (node is ActorGraphNode actor)
                 {

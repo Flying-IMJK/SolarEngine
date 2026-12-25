@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace SE.Editor.SceneGraph
 {
@@ -19,6 +20,33 @@ namespace SE.Editor.SceneGraph
         public override bool CanCopyPaste => false;
         public override bool CanDrag => false;
         public virtual bool CanBeSelectedDirectly => false;
+
+        public virtual BoundingBox FocusBounds => ((ActorGraphNode)ParentNode).Actor.Box;
+
+        public override float RayCastSelf(EditorGizmoViewport viewport, Ray ray)
+        {
+            Float3 position = Transform.Translation;
+            return ActorGraphNode.PickSegment(viewport, ray, position, position, 7.0f, out _);
+        }
+
+        public virtual void OnControlPressed(EditorGizmoViewport viewport)
+        {
+            viewport.Select(new List<ScenesGraphNode> { this });
+            viewport.TransformGizmo.StartTransforming(fromControlPoint: true);
+        }
+
+        public virtual void UpdateSelection(EditorGizmoViewport viewport)
+        {
+        }
+
+        public virtual void Delete()
+        {
+        }
+
+        public virtual void Duplicate()
+        {
+        }
+
         public override string Name => $"{ParentNode?.Name ?? string.Empty}.{Index}";
 
         public override Transform Transform

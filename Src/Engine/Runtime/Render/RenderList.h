@@ -339,8 +339,8 @@ namespace SE
         List<SceneRendering*> Scenes;
 
 #if SE_EDITOR
-        // Selection belongs to this view only. -1 selects the actor itself.
-        Dictionary<UID, int32> GizmoSelection;
+        // A selected actor can have multiple selected controls in this view.
+        Dictionary<UID, List<int32>> GizmoSelection;
 #endif
 
         /// <summary>

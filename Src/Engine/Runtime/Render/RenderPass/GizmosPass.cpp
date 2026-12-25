@@ -49,7 +49,12 @@ namespace SE
         if (Context.view.RenderLayersMask.HasLayer(pActor->GetLayer()))
         {
             Draw.Face = -1;
-            Draw.Selected = Context.list->GizmoSelection.TryGet(pActor->GetID(), Draw.Face);
+            Draw.Selection = Context.list->GizmoSelection.TryGet(pActor->GetID());
+            Draw.Selected = Draw.Selection != nullptr;
+            if (Draw.Selected && Draw.Selection->HasItems())
+            {
+                Draw.Face = Draw.Selection->First();
+            }
             pActor->OnDebugDraw(Draw);
             if (Draw.Selected)
             {

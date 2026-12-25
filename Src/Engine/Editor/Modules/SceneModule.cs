@@ -378,6 +378,14 @@ namespace SE.Editor
         public void Duplicate()
         {
             FinishEditing();
+            if (Selection.Count > 0 && Selection[0] is ActorChildNode control)
+            {
+                if (control.CanDuplicate)
+                {
+                    control.Duplicate();
+                }
+                return;
+            }
             List<ActorGraphNode> roots = GetSelectedActorRoots(node => node.CanDuplicate);
             if (roots.Count != 0)
             {
@@ -388,6 +396,14 @@ namespace SE.Editor
         public void Delete()
         {
             FinishEditing();
+            if (Selection.Count > 0 && Selection[0] is ActorChildNode control)
+            {
+                if (control.CanDelete)
+                {
+                    control.Delete();
+                }
+                return;
+            }
             DeleteActors(GetSelectedActorRoots(node => node.CanDelete), "Delete Actors");
         }
 

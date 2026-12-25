@@ -52,7 +52,13 @@ namespace SE::Editor
     void GizmoRenderer::SelectActor(RenderList* pList, Actor* pActor, int32 face)
     {
         if (pList && pActor)
-            pList->GizmoSelection[pActor->GetID()] = face;
+        {
+            List<int32>& selection = pList->GizmoSelection[pActor->GetID()];
+            if (face >= 0)
+            {
+                selection.Add(face);
+            }
+        }
     }
 
     float GizmoRenderer::RayCast(Actor* pActor, const Ray& ray)

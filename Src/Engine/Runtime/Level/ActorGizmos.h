@@ -23,6 +23,7 @@ namespace SE
         const RenderContext& Context;
         const Viewport&      Output;
         List<Vertex>         Vertices;
+        const List<int32>*   Selection = nullptr;
         bool                 Selected = false;
         int32                Face = -1;
         

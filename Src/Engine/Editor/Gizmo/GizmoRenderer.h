@@ -33,7 +33,7 @@ namespace SE::Editor
         SE_FUNCTION(API())
         void Draw(SceneRenderTask* pTask, GPUContext* pContext, int32 modelIndex, const Matrix& world, const Color& color);
 
-        /// Borrowed during PreRender. Store only the ID and local face index (0-5, or -1 for the actor).
+        /// Borrowed during PreRender. Store only the ID and local control index (-1 for the actor).
         SE_FUNCTION(API())
         static void SelectActor(RenderList* pList, Actor* pActor, int32 face);
 

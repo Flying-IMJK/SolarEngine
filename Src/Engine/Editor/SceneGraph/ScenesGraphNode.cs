@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SE.Editor.GUI;
+using SE.Editor.Gizmo;
 
 namespace SE.Editor.SceneGraph
 {
@@ -53,6 +54,23 @@ namespace SE.Editor.SceneGraph
             get => m_Transform;
             set => m_Transform = value;
         }
+
+        public virtual TransformGizmoBase.Axis TranslationAxis => TransformGizmoBase.Axis.None;
+
+        // The node owns the exact editable state. A world transform alone may not be enough to cancel a drag.
+        public abstract void OnStartTransforming();
+
+        // The gizmo visits the selection in order. Controls with shared data can commit once at the end of the pass.
+        public virtual void ApplyTransform(Transform start, Transform value, bool lastInSelection)
+        {
+            if (Transform != value)
+            {
+                Transform = value;
+            }
+        }
+
+        public abstract IUndoAction OnEndTransforming(bool cancelled);
+
         public abstract SceneGraphNode ParentScene { get; }
         public virtual int OrderInParent
         {
